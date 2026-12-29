@@ -1,14 +1,18 @@
 // Step 135 (E2, design LT2 "Ledger by year", plus LT1's spine as a second look): the Timeline
 // view of Year in review. A "Jump to" year list, filter chips, then each year with a one-line
 // summary and a row per moment; clicking one opens where it lives (or edits your own moment).
-// On a phone: chips and a list by year.
+// On a phone: chips and a list by year. In the book (Step 246) the moments hang on a string, with the list a press away.
 import { useMemo, useState } from 'react'
 import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, saveMoment, shortWhen, timelineCounts, timelineYears } from '../lib/lifeTimeline'
 import { Modal } from './Modal'
-import { BookIcon, CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
+import { CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
 import { PageEyebrow } from './PageEyebrow'
+import { bringIntoView } from '../lib/fitPages'
+import { useJournalLook } from '../lib/journalLook'
+import { nameOn } from '../lib/journalLast'
+import { MomentLedger, MomentString } from './JournalYear'
 
-const ICONS = { trip: PlaneIcon, book: BookIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
+const ICONS = { trip: PlaneIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
 const StarGlyph = () => (
   <span aria-hidden="true" className="lt-star">
     ★
@@ -85,7 +89,9 @@ function MomentForm({ initial, today, onSave, onDelete, onClose }) {
 export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateMoments, deleteMoment, onNavigate }) {
   const events = useMemo(() => lifeTimeline(data, today), [data, today])
   const [group, setGroup] = useState('all')
-  const [look, setLook] = useState('list') // computer only: 'list' or 'spine'
+  const { shown: journal } = useJournalLook()
+  const [lookPicked, setLook] = useState(null)
+  const look = lookPicked ?? (journal ? 'string' : 'list') // computer only: 'list' or 'spine', and in the book 'string' or 'list'
   const [form, setForm] = useState(null) // null | {} (new) | moment (edit)
   const counts = timelineCounts(events)
   const shown = group === 'all' ? events : events.filter((e) => e.group === group)
@@ -107,7 +113,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
     deleteMoment(id)
     setForm(null)
   }
-  const jump = (y) => document.getElementById(`lt-year-${y}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const jump = (y) => bringIntoView(document.getElementById(`lt-year-${y}`), { behavior: 'smooth', block: 'start' })
 
   const chips = (
     <div className="lt-chips" role="group" aria-label="Show">
@@ -120,23 +126,31 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
       ))}
     </div>
   )
-  const row = (e) => (
-    <li key={e.id}>
-      <button type="button" className="lt-row" onClick={() => open(e)} data-testid="lt-row">
-        {!narrow && <span className="lt-when">{shortWhen(e.date)}</span>}
-        <Mark e={e} />
-        <span className="lt-what">
-          <b>{e.title}</b>
-          <small>{narrow ? `${shortWhen(e.date)} · ${e.detail}` : e.detail}</small>
-        </span>
-        {!narrow && <span className="lt-detail">{e.detail}</span>}
-        <ChevronIcon size={15} />
-      </button>
-    </li>
+  const line = (e) => (
+    <button type="button" className="lt-row" onClick={() => open(e)} data-testid="lt-row">
+      {!narrow && <span className="lt-when">{shortWhen(e.date)}</span>}
+      <Mark e={e} />
+      <span className="lt-what">
+        <b>{e.title}</b>
+        <small>{narrow ? `${shortWhen(e.date)} · ${e.detail}` : e.detail}</small>
+      </span>
+      {!narrow && <span className="lt-detail">{e.detail}</span>}
+      <ChevronIcon size={15} />
+    </button>
   )
+  // In the book a moment is written on the page (Step 255): a dot on the line of the years, its name and its date.
+  const written = (e) => (
+    <button type="button" className="ji-moment" onClick={() => open(e)} data-testid="lt-row">
+      <i className={`lt-dot is-${e.group}`} aria-hidden="true" />
+      <b>{nameOn(e.title, e.date)}</b> <small>{e.detail.replace(/^Trip · /, '')}</small>
+      <span className="ji-dots" aria-hidden="true" />
+      <span className="ji-when">{shortWhen(e.date)}</span>
+    </button>
+  )
+  const row = (e) => <li key={e.id}>{line(e)}</li>
   const empty = (
     <p className="lt-empty" data-testid="lt-empty">
-      {events.length ? 'Nothing of this kind yet.' : 'As trips, books, goals and check-ins add up, they appear here. You can also add your own moments.'}
+      {events.length ? 'Nothing of this kind yet.' : 'As trips, goals and check-ins add up, they appear here. You can also add your own moments.'}
     </p>
   )
   const formEl = form && <MomentForm initial={form.id ? form : null} today={today} onSave={save} onDelete={del} onClose={() => setForm(null)} />
@@ -167,8 +181,71 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
     )
   }
 
+  const lookSwitch = (
+    <div className="yr-seg" role="tablist" aria-label="Look">
+      {[...(journal ? [['string', 'String']] : []), ['list', 'List'], ...(journal ? [] : [['spine', 'Spine']])].map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={look === id} className={look === id ? 'is-on' : ''} onClick={() => setLook(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+  const jumpNav = (
+    <nav className="card lt-jump" aria-label="Jump to a year">
+      <p className="lt-jump-k">Jump to</p>
+      {years.map((y) => (
+        <button key={y.year} type="button" onClick={() => jump(y.year)}>
+          {y.year}
+          <span>{y.events.length}</span>
+        </button>
+      ))}
+    </nav>
+  )
+  const drawn = (years) =>
+    look === 'spine' ? (
+      <div className="lt-spine" data-testid="lt-spine">
+        {years.map((y) => (
+          <section key={y.year} id={`lt-year-${y.year}`} aria-label={String(y.year)}>
+            <h2 className="lt-pill">{y.year}</h2>
+            <ol>
+              {y.events.map((e, i) => (
+                <li key={e.id} className={i % 2 ? 'is-r' : 'is-l'}>
+                  <button type="button" className="card lt-card" onClick={() => open(e)}>
+                    <Mark e={e} />
+                    <span className="lt-what">
+                      <b>{e.title}</b>
+                      <small>
+                        {shortWhen(e.date)} · {e.detail}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    ) : (
+      years.map((y) => (
+        <section key={y.year} id={`lt-year-${y.year}`} className="lt-year" aria-label={String(y.year)}>
+          <h2 className="lt-year-head">
+            <b>{y.year}</b>
+            <span>{y.summary}</span>
+          </h2>
+          <ul className="lt-list">{y.events.map(row)}</ul>
+        </section>
+      ))
+    )
+  const controls = (
+    <div className="jy-controls">
+      <div className="yr-tabs">{lookSwitch}</div>
+      {chips}
+    </div>
+  )
+  const none = years.length === 0 && empty
+
   return (
-    <div className="view yr-view is-wide lt-view" data-testid="life-timeline">
+    <div className={`view yr-view is-wide lt-view ${journal ? 'is-ink' : ''}`} data-testid="life-timeline">
       <header className="nw-head page-head">
         <div>
           <PageEyebrow className="nw-eyebrow" section="Life" page="Year in review" />
@@ -183,66 +260,29 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
           </button>
         </div>
       </header>
-      <div className="yr-tabs">
-        {modeSwitch}
-        <div className="yr-seg" role="tablist" aria-label="Look">
-          {[['list', 'List'], ['spine', 'Spine']].map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={look === id} className={look === id ? 'is-on' : ''} onClick={() => setLook(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      {journal ? (
+        look === 'string' ? (
+          <MomentString years={years} when={shortWhen} onOpen={open} controls={controls} empty={none} />
+        ) : (
+          <MomentLedger years={years} row={written} controls={controls} empty={none} />
+        )
+      ) : (
+        <>
+          <div className="yr-tabs">
+            {modeSwitch}
+            {lookSwitch}
+          </div>
 
-      <div className="lt-layout">
-        <nav className="card lt-jump" aria-label="Jump to a year">
-          <p className="lt-jump-k">Jump to</p>
-          {years.map((y) => (
-            <button key={y.year} type="button" onClick={() => jump(y.year)}>
-              {y.year}
-              <span>{y.events.length}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="lt-main">
-          {chips}
-          {years.length === 0 && empty}
-          {look === 'list' &&
-            years.map((y) => (
-              <section key={y.year} id={`lt-year-${y.year}`} className="lt-year" aria-label={String(y.year)}>
-                <h2 className="lt-year-head">
-                  <b>{y.year}</b>
-                  <span>{y.summary}</span>
-                </h2>
-                <ul className="lt-list">{y.events.map(row)}</ul>
-              </section>
-            ))}
-          {look === 'spine' && years.length > 0 && (
-            <div className="lt-spine" data-testid="lt-spine">
-              {years.map((y) => (
-                <section key={y.year} id={`lt-year-${y.year}`} aria-label={String(y.year)}>
-                  <h2 className="lt-pill">{y.year}</h2>
-                  <ol>
-                    {y.events.map((e, i) => (
-                      <li key={e.id} className={i % 2 ? 'is-r' : 'is-l'}>
-                        <button type="button" className="card lt-card" onClick={() => open(e)}>
-                          <Mark e={e} />
-                          <span className="lt-what">
-                            <b>{e.title}</b>
-                            <small>
-                              {shortWhen(e.date)} · {e.detail}
-                            </small>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              ))}
+          <div className="lt-layout">
+            {jumpNav}
+            <div className="lt-main">
+              {chips}
+              {none}
+              {years.length > 0 && drawn(years)}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
       {formEl}
     </div>
   )

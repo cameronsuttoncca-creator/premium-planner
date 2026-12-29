@@ -4,6 +4,7 @@
 // - All bills: one table of every bill with this month's status, filter chips, search and ticks.
 // - Subscriptions: subscriptions with their price changes, and past ones.
 // - History: what you paid in the last 3 months (with Undo).
+// In the Heirloom (Step 243) the Overview is two pages: the next bills in their envelopes, then the pay slip and the month.
 // Add or edit a bill with the bill form; the one-time "move your bills out of tasks" panel and the
 // "Import bills" preview are here too.
 
@@ -29,6 +30,8 @@ import { ConfirmDialog, Modal } from './Modal'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PhoneBillsDue } from './MoneyPhone'
 import { useJournalLook } from '../lib/journalLook'
+import { billEnvelopes, nextPaySlip } from '../lib/journalMoney'
+import { Envelope, PaySlip, Spread } from './JournalMoney'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const money = (amount) => (amount == null ? '—' : formatMoney(amount))
@@ -67,7 +70,7 @@ function StatusChip({ status }) {
 const lateText = (date, today) => `${plural(daysBetween(date, today), 'day')} late`
 
 /** `actions`: { add, edit, remove, pay, undo, move, addFound, dismissFound }; `found`: see lib/chargeAlerts.js */
-export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [], startAdding = false, found = [] }) {
+export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [], startAdding = false, found = [], paychecks = null, onOpenPaychecks }) {
   const today = todayKey(now)
   const [picked, setView] = useState('overview')
   const [form, setForm] = useState(startAdding ? {} : null) // null | {} (new) | { bill }
@@ -152,7 +155,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
 
       {view === 'overview' && narrow && <PhoneBillsDue bills={bills} today={today} actions={actions} onEdit={edit} />}
       {view === 'overview' && !narrow && (
-        <Overview bills={bills} today={today} month={month} monthName={monthName} subs={subs} actions={actions} onEdit={edit} onView={setView} />
+        <Overview bills={bills} today={today} month={month} monthName={monthName} subs={subs} actions={actions} onEdit={edit} onView={setView} slip={nextPaySlip(paychecks, today)} onOpenPaychecks={onOpenPaychecks} />
       )}
       {view === 'all' && <AllBills bills={bills} today={today} monthName={monthName} actions={actions} onEdit={edit} />}
       {view === 'subs' && (
@@ -199,7 +202,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
 // ---------- Overview: one screen of tiles ----------
 
 
-function Overview({ bills, today, month, monthName, subs, actions, onEdit, onView }) {
+function Overview({ bills, today, month, monthName, subs, actions, onEdit, onView, slip, onOpenPaychecks }) {
   const next = nextUp(bills, today)
   const paidWay = howPaid(bills, today)
   const thisMonth = billsThisMonth(bills, today)
@@ -210,7 +213,160 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
   const first = next?.first
   const late = first && first.date < today
   const { shown: journal } = useJournalLook()
+  // In the book only the first rows may show (Step 250): what is still to pay, then what was paid last.
+  const listed = journal ? [...rows.filter((r) => r.status !== 'paid'), ...rows.filter((r) => r.status === 'paid').reverse()] : rows
 
+  const monthTable = (
+    <section className="bl-tile bl-card bl-table-card" data-of="bills" aria-labelledby="bl-month-title" data-testid="bills-this-month">
+      <h2 id="bl-month-title">
+        {monthName}, by due date
+        {rows.length > 0 && (
+          <button type="button" className="bl-link" onClick={() => onView('all')}>
+            All bills ›
+          </button>
+        )}
+      </h2>
+      {rows.length === 0 ? (
+        <p className="bl-muted">Nothing due or paid in {monthName}.</p>
+      ) : (
+        <table className="bl-due-table">
+          <thead>
+            <tr>
+              <th scope="col">Due</th>
+              <th scope="col">Bill</th>
+              <th scope="col">How</th>
+              <th scope="col">Status</th>
+              <th scope="col" className="num">
+                Amount
+              </th>
+              <th scope="col">
+                <span className="visually-hidden">Paid</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {listed.map((r) => (
+              <tr key={r.id} className={r.status === 'paid' ? 'is-paid' : undefined} data-testid="month-row">
+                <td className="bl-date">{journal && r.date.slice(0, 7) === today.slice(0, 7) ? Number(r.date.slice(8)) : monthDay(r.date)}</td>
+                <td>
+                  <button type="button" className="bill-name" onClick={() => onEdit(r.bill)}>
+                    {r.bill.name}
+                  </button>
+                </td>
+                <td className="bl-muted">{r.bill.autopay ? 'Autopay' : 'By hand'}</td>
+                <td>{r.status === 'overdue' ? <span className="bl-chip is-bad">{lateText(r.date, today)}</span> : <StatusChip status={r.status} />}</td>
+                <td className="num bl-amt">{money(r.amount)}</td>
+                <td className="bl-tick-cell">
+                  {r.status === 'paid' ? (
+                    <span className="bl-tick is-done" role="img" aria-label="Paid" />
+                  ) : (
+                    <button type="button" className="bl-tick" onClick={() => actions.pay(r.bill.id)} aria-label={`Pay "${r.bill.name}"`} title="Mark paid" />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+  const monthCard = (
+    <section className="bl-tile bl-card" aria-label={`${monthName} progress`} data-testid="bills-month-card">
+      <p className="bl-eyebrow">{fmt(month.monthStart, { month: 'long', year: 'numeric' })}</p>
+      <p className="bl-big">
+        {formatMoney(month.total)} <small data-testid="stat-total">in bills</small>
+      </p>
+      <div className="bd-meter bl-meter" role="img" aria-label={`${pct}% of ${monthName}'s bills paid`}>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      <p className="bl-muted bl-month-foot">
+        <span className="bl-pos" data-testid="stat-paid">
+          {formatMoney(month.paid)} paid
+        </span>
+        {' · '}
+        {left === 0 ? 'all paid' : `${left} to go`}
+        {paidWay.autopay + paidWay.byHand > 0 && (
+          <span data-testid="bills-autopay">
+            {' · '}
+            {paidWay.autopay} on autopay · {paidWay.byHand} by hand
+          </span>
+        )}
+      </p>
+      {paidWay.byHandDue > 0 && (
+        <p className="bl-muted" data-testid="bills-by-hand-due">
+          By hand still due: <b>{formatMoney(paidWay.byHandDue)}</b>
+        </p>
+      )}
+    </section>
+  )
+  const subsCard = (
+    <section className="bl-tile bl-card" aria-labelledby="bl-subs-title" data-testid="bills-subs-card">
+      <h2 id="bl-subs-title">
+        Subscriptions{' '}
+        {subs.active.length > 0 && (
+          <button type="button" className="bl-link" onClick={() => onView('subs')} data-testid="stat-subs-month">
+            {formatMoney(subs.monthlyTotal)}/mo ›
+          </button>
+        )}
+      </h2>
+      {subs.active.length === 0 ? (
+        <p className="bl-muted">No subscriptions yet. Open a bill and tick &ldquo;This is a subscription&rdquo;.</p>
+      ) : (
+        <>
+          <ul className="bl-subs">
+            {subs.active.slice(0, 5).map(({ bill }) => (
+              <li key={bill.id}>
+                <button type="button" className="bill-name" onClick={() => onEdit(bill)}>
+                  {bill.name}
+                </button>
+                <span>{money(bill.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="bl-muted bl-subs-year" data-testid="stat-subs-year">
+            {formatMoney(subs.yearlyTotal)} a year
+          </p>
+          {rises.map((r) => (
+            <p key={r.bill.id} className="bl-warn" data-testid="price-rise">
+              {r.bill.name} goes up {formatMoney(r.change)} in {fmt(r.date, { month: 'long' })}
+            </p>
+          ))}
+        </>
+      )}
+    </section>
+  )
+  const monthsCard = (
+    <section className="bl-tile bl-card" aria-labelledby="bl-months-title" data-testid="bills-months-card">
+      <h2 id="bl-months-title">Next 6 months</h2>
+      <MonthsChart months={nextMonths(bills, today)} />
+    </section>
+  )
+  if (journal)
+    return (
+      <Spread
+        className="bl-overview jm-bills"
+        data-testid="bills-overview"
+        left={
+          <>
+            {billEnvelopes(bills, today).map((e) => (
+              <Envelope key={e.id} item={e} today={today} onEdit={onEdit} onPay={actions.pay} />
+            ))}
+            {!first && <p className="jm-note">{bills.length ? 'Nothing due in the next 30 days.' : 'Add your bills to see what’s due next.'}</p>}
+            {monthsCard}
+          </>
+        }
+        right={
+          <>
+            {slip && <PaySlip slip={slip} onOpen={onOpenPaychecks} />}
+            {monthTable}
+            <div className="jm-pair">
+              {monthCard}
+              {subsCard}
+            </div>
+          </>
+        }
+      />
+    )
   return (
     <div className="bl-overview" data-testid="bills-overview">
       {/* Step 158 (BL1): a slim navy Next up line. */}
@@ -229,13 +385,6 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
             <button type="button" className="bl-pay" onClick={() => actions.pay(first.bill.id)} aria-label={`Mark "${first.bill.name}" paid`}>
               Mark paid
             </button>
-            {/* Step 237: the bill is an envelope, and its due date the stamp on it. */}
-            {journal && (
-              <span className="jw-stamp" aria-hidden="true">
-                <b>{Number(first.date.slice(8))}</b>
-                {fmt(first.date, { month: 'short' })}
-              </span>
-            )}
           </>
         ) : (
           <span className="bl-nextbar-when">{bills.length ? 'Nothing due in the next 30 days.' : 'Add your bills to see what’s due next.'}</span>
@@ -243,127 +392,11 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
       </section>
 
       <div className="bl-cols">
-        <section className="bl-tile bl-card bl-table-card" aria-labelledby="bl-month-title" data-testid="bills-this-month">
-          <h2 id="bl-month-title">
-            {monthName}, by due date
-            {rows.length > 0 && (
-              <button type="button" className="bl-link" onClick={() => onView('all')}>
-                All bills ›
-              </button>
-            )}
-          </h2>
-          {rows.length === 0 ? (
-            <p className="bl-muted">Nothing due or paid in {monthName}.</p>
-          ) : (
-            <table className="bl-due-table">
-              <thead>
-                <tr>
-                  <th scope="col">Due</th>
-                  <th scope="col">Bill</th>
-                  <th scope="col">How</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className="num">
-                    Amount
-                  </th>
-                  <th scope="col">
-                    <span className="visually-hidden">Paid</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className={r.status === 'paid' ? 'is-paid' : undefined} data-testid="month-row">
-                    <td className="bl-date">{monthDay(r.date)}</td>
-                    <td>
-                      <button type="button" className="bill-name" onClick={() => onEdit(r.bill)}>
-                        {r.bill.name}
-                      </button>
-                    </td>
-                    <td className="bl-muted">{r.bill.autopay ? 'Autopay' : 'By hand'}</td>
-                    <td>{r.status === 'overdue' ? <span className="bl-chip is-bad">{lateText(r.date, today)}</span> : <StatusChip status={r.status} />}</td>
-                    <td className="num bl-amt">{money(r.amount)}</td>
-                    <td className="bl-tick-cell">
-                      {r.status === 'paid' ? (
-                        <span className="bl-tick is-done" role="img" aria-label="Paid" />
-                      ) : (
-                        <button type="button" className="bl-tick" onClick={() => actions.pay(r.bill.id)} aria-label={`Pay "${r.bill.name}"`} title="Mark paid" />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
+        {monthTable}
         <div className="bl-side">
-          <section className="bl-tile bl-card" aria-label={`${monthName} progress`} data-testid="bills-month-card">
-            <p className="bl-eyebrow">{fmt(month.monthStart, { month: 'long', year: 'numeric' })}</p>
-            <p className="bl-big">
-              {formatMoney(month.total)} <small data-testid="stat-total">in bills</small>
-            </p>
-            <div className="bd-meter bl-meter" role="img" aria-label={`${pct}% of ${monthName}'s bills paid`}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
-            <p className="bl-muted bl-month-foot">
-              <span className="bl-pos" data-testid="stat-paid">
-                {formatMoney(month.paid)} paid
-              </span>
-              {' · '}
-              {left === 0 ? 'all paid' : `${left} to go`}
-              {paidWay.autopay + paidWay.byHand > 0 && (
-                <span data-testid="bills-autopay">
-                  {' · '}
-                  {paidWay.autopay} on autopay · {paidWay.byHand} by hand
-                </span>
-              )}
-            </p>
-            {paidWay.byHandDue > 0 && (
-              <p className="bl-muted" data-testid="bills-by-hand-due">
-                By hand still due: <b>{formatMoney(paidWay.byHandDue)}</b>
-              </p>
-            )}
-          </section>
-
-          <section className="bl-tile bl-card" aria-labelledby="bl-subs-title" data-testid="bills-subs-card">
-            <h2 id="bl-subs-title">
-              Subscriptions{' '}
-              {subs.active.length > 0 && (
-                <button type="button" className="bl-link" onClick={() => onView('subs')} data-testid="stat-subs-month">
-                  {formatMoney(subs.monthlyTotal)}/mo ›
-                </button>
-              )}
-            </h2>
-            {subs.active.length === 0 ? (
-              <p className="bl-muted">No subscriptions yet. Open a bill and tick &ldquo;This is a subscription&rdquo;.</p>
-            ) : (
-              <>
-                <ul className="bl-subs">
-                  {subs.active.slice(0, 5).map(({ bill }) => (
-                    <li key={bill.id}>
-                      <button type="button" className="bill-name" onClick={() => onEdit(bill)}>
-                        {bill.name}
-                      </button>
-                      <span>{money(bill.amount)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="bl-muted bl-subs-year" data-testid="stat-subs-year">
-                  {formatMoney(subs.yearlyTotal)} a year
-                </p>
-                {rises.map((r) => (
-                  <p key={r.bill.id} className="bl-warn" data-testid="price-rise">
-                    {r.bill.name} goes up {formatMoney(r.change)} in {fmt(r.date, { month: 'long' })}
-                  </p>
-                ))}
-              </>
-            )}
-          </section>
-
-          <section className="bl-tile bl-card" aria-labelledby="bl-months-title" data-testid="bills-months-card">
-            <h2 id="bl-months-title">Next 6 months</h2>
-            <MonthsChart months={nextMonths(bills, today)} />
-          </section>
+          {monthCard}
+          {subsCard}
+          {monthsCard}
         </div>
       </div>
     </div>

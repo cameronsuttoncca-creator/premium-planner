@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
+  STOP_NOTES,
   ANSWERS,
   experienceChips,
   filterExperiences,
@@ -16,6 +17,7 @@ import {
   journal,
   logFigures,
   loggedCounts,
+  placeOf,
   placePage,
   whenLabel,
   whereLabel,
@@ -37,14 +39,6 @@ function Score({ value }) {
       {value}
     </span>
   );
-}
-
-/** Where a stop is, linked to its place page (state for the U.S., country elsewhere). */
-function placeOf(x) {
-  if (x.country && x.country.toLowerCase() !== "united states")
-    return { kind: "country", name: x.country };
-  if (x.state) return { kind: "state", name: x.state };
-  return x.country ? { kind: "country", name: x.country } : null;
 }
 
 // ---------- Journal ----------
@@ -634,7 +628,7 @@ export function StopForm({ stop, tripNames, onSave, onDelete, onClose }) {
         </label>
         <label className="field">
           <span className="field-label">Notes</span>
-          <textarea value={f.notes} onChange={set("notes")} rows={2} maxLength={2000} />
+          <textarea value={f.notes} onChange={set("notes")} rows={2} maxLength={STOP_NOTES} />
         </label>
         {error && (
           <p className="field-error" role="alert">

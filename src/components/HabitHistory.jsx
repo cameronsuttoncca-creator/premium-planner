@@ -5,12 +5,16 @@ import { habitHeat, routineKept } from '../lib/habitHistory'
 import { describeStreak, describeTarget } from '../lib/habits'
 import { addDays, fromDateKey } from '../lib/dates'
 import { startOfWeek } from '../lib/planner'
+import { useJournalLook } from '../lib/journalLook'
+import { HabitQuilt } from './JournalPlan'
 
 const WEEKS = 12
 const day = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 export function HabitHistory({ habits, routines, today }) {
+  const journal = useJournalLook().shown
   const monday = startOfWeek(today)
+  if (journal) return <HabitQuilt habits={habits} routines={routines} today={today} />
   return (
     <div className="nw-grid">
       <section className="bl-card nw-main" aria-label="Habit history" data-testid="habit-history">

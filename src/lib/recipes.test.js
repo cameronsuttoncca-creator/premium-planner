@@ -9,7 +9,9 @@ import {
   filterRecipes,
   groceryGroups,
   groceryText,
+  isHighProtein,
   minutesText,
+  scaleLine,
   normalizeRecipes,
   parseRecipesFile,
   planRecipeIds,
@@ -63,10 +65,9 @@ describe('finding recipes', () => {
   it('sorts by section then name, filters and searches ingredients', () => {
     expect(sortRecipes(all).map((r) => r.name)).toEqual(['Herb Omelet', 'Lemon Pepper Chicken'])
     expect(filterRecipes(all, 'favorite').map((r) => r.name)).toEqual(['Herb Omelet'])
-    expect(filterRecipes(all, 'freezer').map((r) => r.name)).toEqual(['Lemon Pepper Chicken'])
-    expect(filterRecipes(all, 'protein').map((r) => r.name)).toEqual(['Lemon Pepper Chicken'])
+    expect(all.filter(isHighProtein).map((r) => r.name)).toEqual(['Lemon Pepper Chicken'])
     expect(filterRecipes(all, 'all', 'eggs').map((r) => r.name)).toEqual(['Herb Omelet'])
-    expect(recipeCounts(all)).toMatchObject({ all: 2, breakfast: 1, dinner: 1, favorite: 1, freezer: 1, protein: 1, sides: 0 })
+    expect(recipeCounts(all)).toMatchObject({ all: 2, breakfast: 1, dinner: 1, favorite: 1, freezer: 1, sides: 0 })
   })
   it('writes times', () => {
     expect([minutesText(null), minutesText(45), minutesText(60), minutesText(80)]).toEqual(['', '45 min', '1 h', '1 h 20 min'])
@@ -145,5 +146,20 @@ describe('importing a cookbook', () => {
     expect(next.plan.mon.snack).toEqual({ recipeId: null, text: 'Apple + almonds' })
     // A plan you've already filled in is left alone.
     expect(planRecipesImport(next, parsed).usePlan).toBe(false)
+  })
+})
+
+describe('scaleLine: an ingredient for more or fewer people (Step 245)', () => {
+  it('multiplies the amount and keeps the words in step with it', () => {
+    expect(scaleLine('2 lb ground beef', 1)).toBe('2 lb ground beef')
+    expect(scaleLine('2 lb ground beef', 1.5)).toBe('3 lb ground beef')
+    expect(scaleLine('1 cup orzo', 2)).toBe('2 cups orzo')
+    expect(scaleLine('2 cans black beans', 0.5)).toBe('1 can black beans')
+    expect(scaleLine('1/2 tsp salt', 3)).toBe('1 1/2 tsp salt')
+    expect(scaleLine('2–3 lemons', 2)).toBe('4–6 lemons')
+  })
+  it('leaves a line with no amount as it is written', () => {
+    expect(scaleLine('Salt, to taste', 3)).toBe('Salt, to taste')
+    expect(scaleLine('A square of chocolate', 2)).toBe('A square of chocolate')
   })
 })

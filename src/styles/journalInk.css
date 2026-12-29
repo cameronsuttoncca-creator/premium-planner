@@ -1,0 +1,1553 @@
+/* Step 255: pages that are written on the page itself, instead of on papers lying on it: a view with `is-ink`.
+   What you pick is ringed in red pencil, what you type stands on a line, and what you press is written in red.
+   Used by the timeline (903), the settings (990), the Agenda (107), the dates (108), the goals (406) and a trip's plan. */
+
+@media screen and (min-width: 761px) {
+  /* (Travel's pages are laid in columns for its scraps; the plan takes the whole opening.) */
+  :root[data-journal] .in-book .main.is-book.is-book.is-scrap[data-section]:has(> .itinerary-view) {
+    display: block;
+  }
+  :root[data-journal] .in-book .main:not(#hb) > .view.is-ink {
+    --ink: #33251c;
+    --ink-soft: #664e3c;
+    --ink-red: #a03524;
+    --ink-pen: #2f4a78;
+    --ink-rule: rgba(110, 78, 48, 0.32);
+    --ring: var(--circled);
+    --page: #f6edd9 var(--paper);
+    color: var(--ink);
+
+    /* ---------- The page ---------- */
+    & > .page-head {
+      padding: 0 !important;
+      background: none;
+      box-shadow: none;
+    }
+    & .page-head .nw-updated {
+      margin-top: 10px; /* clear of the tails of the title */
+    }
+    & section > :is(h2, .section-title) {
+      margin: 0;
+      padding: 0.22em 0 0;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font: 28px/1.05 var(--font-hand);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .ji-pen {
+      margin: 0;
+      color: var(--ink-pen);
+      font: 21px/1.1 var(--font-pen);
+    }
+    & :is(.empty-state, .section-empty) {
+      margin: 10px 0 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink-pen);
+      font: 22px/1.15 var(--font-pen);
+      text-align: left;
+    }
+    & .field-hint {
+      margin: 8px 0 0;
+      color: var(--ink-soft);
+    }
+    /* The dotted line from a name to what stands at the end of its row */
+    & .ji-dots {
+      flex: 1 1 14px;
+      min-width: 14px;
+      margin: 0 9px;
+      border-bottom: 1.6px dotted var(--ink-soft);
+      opacity: 0.55;
+      transform: translateY(-4px);
+    }
+    & .ji-when {
+      flex: none;
+      color: var(--ink-soft);
+      font: italic 17px/1.3 var(--font-serif);
+      white-space: nowrap;
+    }
+    & .ji-ringed {
+      position: relative;
+      color: var(--ink-red);
+    }
+    & .ji-ringed::after {
+      content: '';
+      position: absolute;
+      inset: -5px -8px -3px;
+      background: var(--ring) center / 100% 100% no-repeat;
+      pointer-events: none;
+    }
+
+    /* ---------- What you press: written in red, on a line ---------- */
+    & :is(.button, .itin-add, .ji-link):not(.is-page *) {
+      min-height: 0;
+      height: auto;
+      padding: 2px 0 1px;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink-red);
+      font: 18px/1.25 var(--font-serif);
+      letter-spacing: 0;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+      white-space: nowrap;
+    }
+    & :is(.button, .itin-add):is(:hover, :focus-visible) {
+      text-decoration-thickness: 2px;
+    }
+    & .button:disabled {
+      opacity: 0.6;
+    }
+    & .button svg {
+      width: 14px;
+      height: 14px;
+    }
+    & .page-tools {
+      gap: 8px 26px;
+      align-items: baseline;
+    }
+    & .page-tools :is(label, div, span):has(> select) {
+      width: auto;
+      min-width: 0;
+      margin: 0;
+    }
+
+    /* ---------- What you pick from: words, the one that is on ringed ---------- */
+    & :is(.look-pills, .segmented, .yr-seg, .lt-chips, .itin-tabs, .plx-show, .view-switch) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px 26px;
+      align-items: baseline;
+      padding: 3px 0 3px 10px;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & :is(.look-pill, .segment, .yr-seg > button, .lt-chip, .itin-tabs > button, .plx-key, .plx-all, .view-switch > button) {
+      position: relative;
+      display: inline-flex;
+      gap: 5px;
+      align-items: baseline;
+      width: auto;
+      min-width: 0;
+      min-height: 0;
+      margin: 0;
+      padding: 2px 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink);
+      font: 18px/1.25 var(--font-serif);
+      opacity: 1;
+      transform: none;
+      cursor: pointer;
+    }
+    & :is(.look-pill, .segment, .yr-seg > button, .lt-chip, .itin-tabs > button, .plx-key, .plx-all, .view-switch > button):hover {
+      color: var(--ink-red);
+    }
+    & :is(.look-pill.is-selected, .segment.is-selected, .yr-seg > .is-on, .lt-chip.is-on, .itin-tabs > [aria-selected='true'], .plx-all[aria-pressed='true'], .view-switch > [aria-pressed='true']) {
+      background: none;
+      color: var(--ink-red);
+    }
+    & :is(.look-pill.is-selected, .segment.is-selected, .yr-seg > .is-on, .lt-chip.is-on, .itin-tabs > [aria-selected='true'], .plx-all[aria-pressed='true'], .view-switch > [aria-pressed='true'])::after {
+      content: '';
+      position: absolute;
+      inset: -3px -11px -4px;
+      width: auto;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      background: var(--ring) center / 100% 100% no-repeat;
+      pointer-events: none;
+    }
+    & :is(.look-pill, .segment):has(input:focus-visible) {
+      outline: 2px solid var(--ink-red);
+      outline-offset: 6px;
+    }
+    & .lt-chip-n {
+      padding: 0;
+      background: none;
+      color: inherit;
+      font: 12.5px/1 var(--font);
+    }
+    & .plx-show {
+      margin: 0;
+    }
+    & .plx-show-label {
+      display: none;
+    }
+    & .plx-key::before {
+      display: none;
+    }
+    & .plx-key[aria-pressed='false'] {
+      color: var(--ink-soft);
+      text-decoration: line-through;
+    }
+
+    /* ---------- What you type: on a line, in blue ink ---------- */
+    & :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], .sc-find), textarea, select):not(.is-page *) {
+      box-sizing: border-box;
+      min-height: 0;
+      height: auto;
+      padding: 5px 4px 2px;
+      border: 0;
+      border-bottom: 1.4px solid var(--ink-soft);
+      border-radius: 0;
+      background-color: transparent;
+      box-shadow: none;
+      color: var(--ink-pen);
+      font: 24px/1.15 var(--font-pen);
+    }
+    & input:is([type='date'], [type='time'], [type='number'], [type='month']):not(.is-page *) {
+      font: 17px/1.5 var(--font-serif);
+    }
+    & :is(input, textarea)::placeholder {
+      color: color-mix(in srgb, var(--ink-soft) 88%, transparent);
+      opacity: 1;
+    }
+    & :is(input, textarea, select):focus-visible {
+      outline: 0;
+      border-bottom: 2.4px solid var(--ink-red);
+    }
+    & textarea:not(.itin-grow, #hb) {
+      padding: 0 4px;
+      border-bottom: 0;
+      background: repeating-linear-gradient(transparent 0 33px, var(--ink-soft) 33px 34px) local;
+      line-height: 34px;
+      resize: none;
+    }
+    & select:not(#hb) {
+      padding-right: 22px;
+      border-bottom-color: transparent;
+      background-position: right 2px center;
+      width: auto;
+      field-sizing: content;
+      color: var(--ink);
+      font: 18px/1.3 var(--font-serif);
+    }
+    & :is(.field, .field-row) {
+      min-width: 0;
+    }
+    & .field-label {
+      margin: 0;
+      color: var(--ink-soft);
+      font: italic 16px/1.2 var(--font-serif);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & input[type='checkbox']:not(.switch input, [role='switch']) {
+      flex: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px 2px 4px 2px;
+      background: none;
+      transform: rotate(-2deg);
+      cursor: pointer;
+    }
+    & input[type='checkbox']:not(.switch input, [role='switch']):checked {
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23a63d2a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9.500 7.500 14 15.500 2.500'/%3E%3C/svg%3E") center / 125% no-repeat;
+    }
+
+    /* ---------- 903: your life, down the line of the years ---------- */
+    &.lt-view {
+      --ink: #f6e3b8;
+      --ink-soft: #cdb993;
+      --ink-red: #ee907a;
+      --ink-pen: #bccde6;
+      --ink-rule: rgba(246, 227, 184, 0.2);
+      --ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 40' preserveAspectRatio='none' fill='none' stroke='%23ee907a' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M58 4C32 0 5 7 4 20s22 17 44 16 38-7 38-18S66 3 40 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+      --page: #2b201b;
+    }
+    & .jy-controls {
+      gap: 8px 30px;
+    }
+    & .jy-controls .yr-tabs {
+      padding: 0;
+    }
+    & .lt-dot {
+      align-self: center;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--dot, #e0a63c);
+    }
+    & .lt-dot.is-travel { --dot: #7fa6cf; }
+    & .lt-dot.is-money { --dot: #d9b04c; }
+    & .lt-dot.is-goals { --dot: #8fae5e; }
+    & .lt-dot.is-moments { --dot: #dd7a66; }
+    & .jy-ledger {
+      margin: 0;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jy-ledger li {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr);
+      align-items: stretch;
+    }
+    & .jy-ledger li h2 {
+      padding: 0.36em 0 0;
+      border: 0;
+      color: var(--ink-red);
+      font: 30px/1 var(--font-hand);
+      transform: rotate(-3deg);
+      transform-origin: 0 60%;
+    }
+    & .ji-moment {
+      position: relative;
+      display: flex;
+      align-items: baseline;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 43px;
+      padding: 9px 0 8px 22px;
+      border: 0;
+      border-left: 1.5px solid var(--ink-red);
+      background: none;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    & .ji-moment > .lt-dot {
+      position: absolute;
+      top: 17px;
+      left: -6.5px;
+      width: 11px;
+      height: 11px;
+      margin: 0;
+      box-shadow: 0 0 0 3px #2b201b;
+    }
+    & .ji-moment > b {
+      flex: 0 1 auto;
+      min-width: 0;
+      font: 20px/1.25 var(--font-serif);
+      overflow-wrap: anywhere;
+    }
+    & .ji-moment:is(:hover, :focus-visible) > b {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+    & .ji-moment > small {
+      flex: 0 9999 auto; /* gives way to the name */
+      min-width: 0;
+      margin-left: 12px;
+      overflow: hidden;
+      color: var(--ink-pen);
+      font: 20px/1.2 var(--font-pen);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* Its note is paper, so it is written in dark ink. */
+    & .jy-ledger:popover-open {
+      --ink: #33251c;
+      --ink-soft: #664e3c;
+      --ink-red: #a03524;
+      --ink-pen: #2f4a78;
+      color: var(--ink);
+    }
+    & .jy-ledger:popover-open .lt-dot {
+      box-shadow: 0 0 0 3px #efe6d0;
+    }
+
+    /* ---------- 990: the settings ---------- */
+    &.settings-view {
+      --left: linear-gradient(90deg, transparent 84%, rgba(60, 34, 14, 0.12)), var(--page);
+      --right: var(--endpaper);
+      grid-template-rows: auto auto 1fr;
+    }
+    &.settings-view::before {
+      background-blend-mode: normal, multiply;
+    }
+    & .sc-grid.jz-settings::before {
+      display: none;
+    }
+    &.settings-view > .view-header {
+      margin: 0;
+      padding: 0 0 6px;
+    }
+    & .jz-settings > .sc-panes {
+      margin: 0;
+      padding: 4px 0 20px;
+    }
+    & .sc-pane-head {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin: 0 0 2px !important;
+    }
+    & .sc-pane-head::before,
+    & .sc-pane-head::after {
+      content: '';
+      flex: 1;
+      border-top: 1px solid var(--ink-soft);
+    }
+    & .sc-pane-head h2 {
+      padding: 0;
+      font: italic 22px/1.2 var(--font-serif) !important;
+    }
+    & .sc-pane-head p {
+      display: none;
+    }
+    & .jz-settings .setting-row {
+      padding-block: 11px 12px;
+      border-top-color: var(--ink-rule);
+    }
+    & .sc-pane-head + * .setting-row:first-child {
+      border-top: 0;
+    }
+    & .setting-note {
+      color: var(--ink-soft);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    & :is(.setting-row, .trash-row) :is(.setting-controls, .setting-control, .trash-actions, .button-row) {
+      gap: 8px 20px;
+    }
+    & .setting-row .segmented {
+      padding-right: 11px;
+    }
+    & .category-list {
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    & .category-row {
+      padding-inline: 0;
+      border-color: var(--ink-rule);
+      background: none;
+    }
+    & :is(.category-name, .trash-name) {
+      color: var(--ink);
+      font: 18px/1.3 var(--font-serif);
+    }
+    & .inline-form {
+      gap: 20px;
+      align-items: baseline;
+    }
+
+    /* ---------- 107: the days ahead ---------- */
+    & .ji-next {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    & .ji-next > .ji-pen {
+      flex: none;
+      color: var(--ink-red);
+      font-size: 42px;
+      line-height: 1;
+      transform: rotate(-7deg);
+    }
+    & .ji-next > p {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+    }
+    & .ji-next > p > button {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: 20px/1.35 var(--font-serif);
+      text-align: left;
+      cursor: pointer;
+    }
+    & .ji-next mark {
+      background: linear-gradient(transparent 56%, rgba(224, 166, 60, 0.42) 56% 92%, transparent 92%);
+      color: var(--ink);
+    }
+    & .ji-next small {
+      display: block;
+      color: var(--ink-soft);
+      font-size: 13.5px;
+    }
+    &.upcoming-view .jm-page {
+      gap: 16px;
+    }
+    & .ji-day {
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: 0 12px;
+      padding: 3px 0;
+      border-top: 1px solid var(--ink-rule);
+    }
+    & .ji-date {
+      align-self: start;
+      padding: 7px 0 0;
+      border: 0;
+      background: none;
+      color: var(--ink-red);
+      text-align: center;
+      cursor: pointer;
+    }
+    & .ji-date b {
+      display: block;
+      font: 31px/1 var(--font-hand);
+    }
+    & .ji-date small {
+      display: block;
+      color: var(--ink-soft);
+      font-size: 13px;
+      line-height: 1.1;
+    }
+    & .task-list {
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .task-list :is(.task, .plx-row) {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .task-list :is(.task-row, .plx-row > button, .plx-row > .plx-still) {
+      position: relative;
+      display: flex;
+      gap: 0 12px;
+      align-items: baseline;
+      width: 100%;
+      min-height: 0;
+      padding: 5px 0;
+      border: 0;
+      background: none;
+      text-align: left;
+    }
+    & .task-list .task-body {
+      flex-wrap: wrap;
+      gap: 0 12px;
+      align-items: baseline;
+      text-align: left;
+    }
+    & .task-list .task-title {
+      flex: 0 1 auto;
+      max-width: none;
+      white-space: normal;
+    }
+    & .task-list .task-meta {
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      gap: 0 10px;
+    }
+    & .meta-priority:is(.prio-medium, .prio-low) {
+      display: none; /* only what is out of the ordinary */
+    }
+    & .task-list .task-actions {
+      position: absolute; /* over the row while the pointer is on it */
+      top: 50%;
+      right: 0;
+      width: auto;
+      transform: translateY(-50%);
+    }
+    & .task-row:not(:hover, :focus-within) .task-actions {
+      pointer-events: none; /* out of sight, so not in the way of a finger */
+    }
+    & .task-row:is(:hover, :focus-within) > .ji-when {
+      visibility: hidden;
+    }
+    & :is(.task-row, .nodate-row) > .check {
+      flex: none;
+      align-self: center;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px 2px 4px 2px;
+      transform: rotate(-2deg);
+    }
+    & .task-body,
+    & .plx-row-text {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      align-items: baseline;
+      min-width: 0;
+      padding: 0;
+    }
+    & :is(.task-title, .plx-row-title, .nodate-title, .waiting-title) {
+      color: var(--ink);
+      font: 19px/1.3 var(--font-serif);
+    }
+    & .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      align-items: baseline;
+      margin: 0;
+    }
+    & :is(.task-meta > *, .plx-row-sub, .nodate-sub, .waiting-when) {
+      display: inline;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink-pen);
+      font: 18px/1.2 var(--font-pen);
+    }
+    & :is(.waiting-when.is-overdue, .plx-row-sub.is-late, .meta-item.is-overdue) {
+      color: var(--ink-red);
+    }
+    & .task-meta svg {
+      display: none;
+    }
+    & .task-meta .dot {
+      display: none;
+    }
+    & .meta-item .diamond {
+      display: none;
+    }
+    & .plx-row .plx-row-dot {
+      flex: none;
+      align-self: center;
+      width: 9px;
+      height: 9px;
+      margin: 0 3.5px;
+      border-radius: 50%;
+    }
+    & .plx-row-amount {
+      color: var(--ink);
+      font: 17px/1.3 var(--font-serif);
+    }
+    & .task-actions {
+      --surface: #f2e8d2;
+      right: 0;
+    }
+    & :is(.waiting-card, .nodate-card) {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .waiting-card:popover-open,
+    & .nodate-card:popover-open {
+      padding: 18px 26px 30px 42px;
+    }
+    & .section-count {
+      padding: 0;
+      background: none;
+      color: var(--ink-soft);
+      font: 15px/1 var(--font);
+    }
+    & .nodate-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    & .nodate-head .section-title {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0;
+      padding: 0.22em 0 0;
+      border: 0;
+      color: var(--ink);
+      font: 28px/1.05 var(--font-hand);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & :is(.nodate-list, .waiting-list) {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .nodate-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 5px 0;
+      border: 0;
+      background: none;
+    }
+    & .nodate-body {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      align-items: baseline;
+      min-width: 0;
+    }
+    & .nodate-add {
+      font-size: 16px;
+    }
+    & .nodate-title {
+      overflow: visible;
+      white-space: normal;
+    }
+
+    /* ---------- 108: the dates ---------- */
+    & .ji-dates h3 {
+      margin: 16px 0 2px;
+      color: var(--ink-soft);
+      font: italic 20px/1.2 var(--font-serif);
+    }
+    & .ji-dates [data-testid='dates-month']:first-of-type > h3 {
+      margin-top: 0;
+    }
+    & .ji-dates ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .ji-daterow {
+      display: flex;
+      align-items: baseline;
+      padding: 8px 0 7px;
+      border-top: 1px solid var(--ink-rule);
+    }
+    & .ji-daterow > span:first-child {
+      flex: none;
+      min-width: 34px;
+      margin: 0 20px 0 6px;
+      color: var(--ink-red);
+      font: 30px/1.1 var(--font-hand);
+      text-align: center;
+    }
+    & .ji-daterow > p {
+      display: flex;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      align-items: baseline;
+      min-width: 0;
+      margin: 0;
+    }
+    & .ji-daterow > p > button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font: 20px/1.25 var(--font-serif);
+      text-align: left;
+      cursor: pointer;
+    }
+    & .ji-daterow small {
+      color: var(--ink-pen);
+      font: 19px/1.1 var(--font-pen);
+    }
+    & .ji-daterow.is-overdue .ji-when {
+      color: var(--ink-red);
+    }
+    & .ji-daterow > .button {
+      flex: none;
+      margin-left: 18px;
+      font-size: 17px;
+    }
+    & .ji-year > div {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 10px 30px;
+      margin-top: 8px;
+    }
+    & .ji-year h3 {
+      margin: 0 0 2px;
+      font-size: 17px;
+    }
+    & .ji-year p {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      margin: 0;
+      color: var(--ink-soft);
+      font-size: 11px;
+      line-height: 15px;
+      text-align: center;
+    }
+    & .ji-year .is-today {
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: underline;
+    }
+    & .ji-year p button {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: 700 11.5px/15px var(--font);
+      cursor: pointer;
+    }
+    & .ji-year p .ji-ringed::after {
+      inset: -2px -5px -1px;
+    }
+    & .ji-year p .ji-ringed::before {
+      content: '';
+      position: absolute;
+      inset: -4px -6px; /* easier to press */
+    }
+    & .dates-card {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .dates-mini-list > li {
+      padding: 6px 0;
+      border-color: var(--ink-rule);
+    }
+    & .dates-mini-name {
+      color: var(--ink);
+      font: 19px/1.3 var(--font-serif);
+    }
+    & .dates-mini-sub {
+      color: var(--ink-pen);
+      font: 18px/1.2 var(--font-pen);
+    }
+
+    /* ---------- 109: what is done ---------- */
+    &.completed-view::before {
+      border-radius: 0;
+      box-shadow: none; /* the page itself, not a sheet lying on it */
+    }
+    & h3.ji-date {
+      margin: 0;
+      font: inherit;
+      cursor: default;
+    }
+    &.completed-view .page-tools :is(.planner-filter, .filter-bar) {
+      flex: none;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+    }
+    & .ji-done .task-meta > .chip {
+      display: none;
+    }
+    & .ji-done .task-title {
+      text-decoration: line-through;
+      text-decoration-color: var(--ink-red);
+      text-decoration-thickness: 1.5px;
+      opacity: 1;
+    }
+    & .ji-done .task > .task-row > .check[aria-checked='true'],
+    & .ji-done .task.is-done .check {
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23a63d2a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9.500 7.500 14 15.500 2.500'/%3E%3C/svg%3E") center / 125% no-repeat;
+      color: transparent;
+    }
+    & .ji-done .check svg {
+      visibility: hidden;
+    }
+    & .ji-when.is-late {
+      color: var(--ink-red);
+    }
+    & .ji-strokes {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      align-items: end;
+      min-height: 90px;
+      margin-top: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1.6px solid var(--ink);
+    }
+    & .ji-strokes > span {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: end;
+    }
+    & .ji-strokes i {
+      width: 20px;
+      max-width: 72%;
+      background: linear-gradient(var(--ink-pen) 0 0) bottom / 100% min(2.8px, 70%) no-repeat;
+      transform: skewY(-14deg);
+    }
+    & .ji-strokes .is-today i {
+      background-image: linear-gradient(var(--ink-red) 0 0);
+    }
+    & .ji-axis {
+      display: flex;
+      justify-content: space-between;
+      margin: 6px 0 0;
+      color: var(--ink-soft);
+      font-size: 13.5px;
+    }
+    & .ji-remark {
+      margin-top: 16px;
+      font-size: 25px;
+      transform: rotate(-1deg);
+      transform-origin: 0 50%;
+    }
+
+    /* ---------- 306: the net worth ---------- */
+    &:has(.ji-worth) {
+      --left: linear-gradient(90deg, transparent 84%, rgba(60, 34, 14, 0.12)), var(--page);
+      --right: linear-gradient(270deg, transparent 84%, rgba(60, 34, 14, 0.12)), var(--page);
+      --blend: normal, multiply;
+    }
+    & .ji-worth h2 > small {
+      display: inline-block;
+      margin-left: 14px;
+      font-size: 24px;
+      transform: rotate(-1deg);
+    }
+    & .ji-worth .jm-page {
+      gap: 18px;
+    }
+    & .ji-worth ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .ji-worth li {
+      display: flex;
+      align-items: baseline;
+      min-height: 37px;
+      box-sizing: border-box;
+      padding: 6px 0 5px;
+    }
+    & .ji-worth li > :is(button, b) {
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font: 19px/1.35 var(--font-serif);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    & .ji-worth li > button {
+      cursor: pointer;
+    }
+    & .ji-worth li > button:is(:hover, :focus-visible) {
+      color: var(--ink-red);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+    & .ji-worth li > small {
+      flex: 0 9999 auto; /* gives way to the name */
+      min-width: 0;
+      margin-left: 11px;
+      overflow: hidden;
+      color: var(--ink-pen);
+      font: 19px/1.2 var(--font-pen);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .ji-worth li > small em {
+      color: var(--ink-red);
+      font-style: normal;
+    }
+    & .ji-worth li > i {
+      flex: none;
+      min-width: 34px;
+      margin-right: 16px;
+      color: var(--ink-soft);
+      font: 13.5px/1 var(--font);
+      text-align: right;
+    }
+    & .ji-amount {
+      flex: none;
+      min-width: 92px;
+      font: 18px/1.35 var(--font-serif);
+      font-variant-numeric: lining-nums tabular-nums;
+      text-align: right;
+    }
+    & .ji-left {
+      display: flex;
+      align-items: baseline;
+      margin: 0;
+      padding-top: 9px;
+      border-top: 1.4px solid var(--ink);
+      font: 20px/1.35 var(--font-serif);
+    }
+    & .ji-left b {
+      font-weight: 400;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    & .ji-worthline {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin-top: 4px;
+      overflow: visible;
+    }
+    & .ji-worthline path {
+      fill: none;
+      stroke: var(--ink-rule);
+    }
+    & .ji-worthline .is-floor {
+      stroke: var(--ink);
+      stroke-width: 1.5;
+    }
+    & .ji-worthline .is-line {
+      stroke: var(--ink-pen);
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    & .ji-worthline circle {
+      fill: var(--ink-pen);
+    }
+    & .ji-worthline .is-now {
+      fill: #a63d2a;
+    }
+    & .ji-worthline text {
+      fill: var(--ink-soft);
+      font: 16px var(--font-serif);
+    }
+    & .ji-worthline .is-pen {
+      fill: var(--ink-red);
+      font: 26px var(--font-pen);
+    }
+    & [data-testid='networth-story'] p {
+      margin: 7px 0 0;
+      font: 18px/1.45 var(--font-serif);
+    }
+    & .ji-months {
+      width: 100%;
+      margin-top: 6px;
+      border-collapse: collapse;
+      font: 17px/1.35 var(--font-serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    & .ji-months :is(th, td) {
+      padding: 6px 0 5px 10px;
+      border: 0;
+      border-bottom: 1px solid var(--ink-rule);
+      background: none;
+      text-align: right;
+      white-space: nowrap;
+    }
+    & .ji-months th {
+      color: var(--ink-soft);
+      font: italic 16px/1.2 var(--font-serif);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .ji-months :is(th, td):first-child {
+      padding-left: 0;
+      text-align: left;
+    }
+    & .ji-months .is-down {
+      color: var(--ink-red);
+    }
+    & .ac-stale {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink-pen);
+      font: 20px/1.2 var(--font-pen);
+    }
+    & .ac-stale b {
+      font-weight: 400;
+    }
+    & .ac-stale-go {
+      display: none; /* "Check in balances" is beside it */
+    }
+    & .ac-bar {
+      display: flex;
+      gap: 26px;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    /* ---------- 406: the goals ---------- */
+    &.bucket-view {
+      --left: var(--brown-page);
+      --right: var(--brown-page);
+      --blend: normal, multiply;
+      --ink-soft: #523a26;
+      --ink-red: #86281a;
+      --ink-pen: #263d66;
+      --ink-rule: rgba(80, 46, 18, 0.42);
+    }
+    & .ji-goals ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .ji-goals header {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      padding: 10px 0 0;
+    }
+    & .ji-goals li:first-child > header {
+      padding-top: 0;
+    }
+    & .ji-goals h2 {
+      padding-top: 0.22em;
+      color: var(--ink-red);
+      font: 29px/1.05 var(--font-hand);
+    }
+    & .ji-goals h2::first-letter {
+      text-transform: uppercase;
+    }
+    & .ji-goals header small {
+      flex: 1;
+      color: var(--ink-soft);
+      font-size: 13.5px;
+    }
+    & .ji-goals header .text-button {
+      padding: 0;
+      color: var(--ink-red);
+      font: 17px/1.25 var(--font-serif);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+    & .ji-goal {
+      display: flex;
+      gap: 0 14px;
+      align-items: center;
+      min-height: 40px;
+      box-sizing: border-box;
+      padding: 6px 0 3px;
+      border-bottom: 1px solid var(--ink-rule);
+    }
+    & .ji-goal > p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 14px;
+      align-items: baseline;
+      min-width: 0;
+      margin: 0;
+    }
+    & .ji-goal .bill-name {
+      min-width: 0;
+      overflow: visible;
+      white-space: normal;
+      padding: 0.24em 0 0;
+      color: var(--ink);
+      font: 23px/1.1 var(--font-hand);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    & .ji-goal small {
+      min-width: 0;
+      color: var(--ink-pen);
+      font: 20px/1.1 var(--font-pen);
+    }
+    & .ji-goal.is-done .bill-name {
+      color: var(--ink-soft);
+      text-decoration: line-through;
+      text-decoration-color: var(--ink-red);
+    }
+
+    /* ---------- A trip's plan: the form on the left page, the itinerary on the right ---------- */
+    &.itinerary-view {
+      --left: var(--brown-page);
+      --right: linear-gradient(transparent, transparent), #f9f2e2 var(--paper);
+      --blend: normal, multiply;
+      --ink-soft: #523a26;
+      --ink-red: #86281a;
+      --ink-pen: #263d66;
+      --ink-rule: rgba(80, 46, 18, 0.42);
+    }
+    &.itinerary-view {
+      display: block;
+      grid-area: auto;
+      grid-column: 1 / -1;
+      box-sizing: border-box;
+      min-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 6px);
+      max-width: none;
+      margin: 0;
+      padding: 16px var(--edge) 72px;
+    }
+    &.itinerary-view::before {
+      inset: -6px 50% 0 0;
+    }
+    &.itinerary-view::after {
+      inset: -6px 0 0 50%;
+    }
+    & .ji-plan .jm-page {
+      gap: 18px;
+    }
+    & .ji-plan .itin-back {
+      padding: 0;
+      color: var(--ink-soft);
+      font: 16px/1.2 var(--font-serif);
+    }
+    & .ji-plan h1 {
+      margin: 0;
+      padding-top: 0.2em;
+      font: 44px/1.1 var(--font-hand);
+    }
+    & .ji-plan .subtitle {
+      margin: 2px 0 0;
+      color: var(--ink-soft);
+      font: 16.5px/1.35 var(--font-serif);
+    }
+    & .ji-plan .itin-dot {
+      color: transparent; /* only room: the link may start a line */
+    }
+    & .ji-plan .itin-edit-trip {
+      padding: 0;
+      color: var(--ink-red);
+      font: inherit;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    & .ji-plan .itin-tabs {
+      padding: 10px 0 11px 10px;
+      border-block: 1px solid var(--ink-rule);
+    }
+    & .ji-plan .itin-tabs > button {
+      height: auto;
+      padding: 2px 0;
+      background: none;
+      box-shadow: none;
+      filter: none;
+      color: var(--ink);
+      font: 18px/1.25 var(--font-serif);
+    }
+    & .ji-plan .itin-tabs > button[aria-selected='true'] {
+      color: var(--ink-red);
+    }
+    & .ji-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    & .ji-fields .itin-hint {
+      margin: 0 0 14px;
+      font-size: 13px;
+    }
+    & .ji-fields h2 {
+      margin-bottom: 8px;
+    }
+    & .itin-rows {
+      display: block;
+    }
+    & .ji-fields textarea:not(.itin-grow) {
+      min-height: 68px; /* two lines, and more as they are written */
+      field-sizing: content;
+    }
+    & .ji-fields :is(.field, .field-row) {
+      margin-bottom: 12px;
+    }
+    & .ji-fields .field > :is(input, textarea) {
+      width: 100%;
+    }
+    & .ji-fields :is(.itin-line, .itin-flight, .itin-act, .itin-group) {
+      margin: 0;
+      padding: 5px 0 6px;
+      border: 0;
+      border-bottom: 1px solid var(--ink-rule);
+      border-radius: 0;
+      background: none;
+    }
+    & .ji-fields :is(.itin-line, .itin-act-top) :is(input, textarea) {
+      border-bottom-color: transparent;
+    }
+    & .ji-fields .itin-line :is(input, textarea):focus-visible {
+      border-bottom: 2.4px solid var(--ink-red);
+    }
+    & .ji-fields .itin-line.is-time input[aria-label='Time'] {
+      width: 100px;
+      color: var(--ink-red);
+      font: 18px/1.4 var(--font-serif);
+    }
+    & .ji-fields .itin-line input[aria-label='Amount'] {
+      flex: 0 0 84px;
+      font: 18px/1.4 var(--font-serif);
+    }
+    & .ji-fields .itin-group {
+      padding: 0 0 10px;
+      border-bottom: 0;
+    }
+    & .ji-fields .itin-booked {
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font: 16px/1.3 var(--font-serif);
+    }
+    & .ji-fields .itin-remove {
+      color: var(--ink-soft);
+    }
+    & .ji-fields .itin-days {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      margin: 0 0 14px;
+      padding: 0 0 0 4px;
+      border: 0;
+      background: none;
+    }
+    & .ji-fields .itin-days button {
+      position: relative;
+      min-width: 62px;
+      padding: 5px 10px;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink);
+      font: 18px/1.2 var(--font-serif);
+    }
+    & .ji-fields .itin-days button[aria-pressed='true'] {
+      color: var(--ink-red);
+    }
+    & .ji-fields .itin-days button[aria-pressed='true']::after {
+      content: '';
+      position: absolute;
+      inset: -1px -2px 0;
+      background: var(--ring) center / 100% 100% no-repeat;
+    }
+    & .ji-fields .itin-days i {
+      display: none;
+    }
+    & .ji-fields .itin-day h3 {
+      margin: 0 0 4px;
+      color: var(--ink);
+      font: 20px/1.3 var(--font-serif);
+    }
+    /* The itinerary */
+    & .ji-plan .jm-page:last-child > header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 22px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    & .ji-plan .jm-page:last-child > header > h2 {
+      margin: 0;
+      padding-top: 0.2em;
+      font: 33px/1.1 var(--font-hand);
+    }
+    & .ji-plan .itin-actions {
+      display: flex;
+      gap: 22px;
+    }
+    & .ji-plan .itin-drive-status {
+      flex-basis: 100%;
+      max-width: none;
+      margin: 8px 0 0;
+      color: var(--ink-soft);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    & .ji-plan .itin-paper {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink);
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    & .ji-plan :is(.itin-paper-title, .itin-paper-sub) {
+      display: none;
+    }
+    & .ji-paper.has-days {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 30px;
+      align-items: start;
+    }
+    & .ji-plan .itin-paper h2 {
+      margin: 0 0 6px;
+      padding: 0 0 2px;
+      border-bottom: 1px solid var(--ink-rule);
+      font: italic 20px/1.3 var(--font-serif);
+    }
+    & .ji-plan .itin-paper section section {
+      margin: 0;
+      padding: 0 0 14px;
+    }
+    & .ji-plan .itin-paper ul {
+      margin: 0;
+      padding-left: 15px;
+    }
+    & .ji-plan .itin-paper li {
+      margin: 0;
+    }
+    & .ji-plan .itin-paper-day {
+      padding-bottom: 9px;
+    }
+    & .ji-plan .itin-paper h3 {
+      margin: 0;
+      font: 700 13.5px/1.45 var(--font);
+    }
+    /* A narrow page */
+    @container (max-width: 520px) {
+      & .ji-plan .itin-tabs {
+        column-gap: 19px;
+        padding-inline: 8px 0;
+      }
+    }
+    @container (max-width: 430px) {
+      & .ji-plan .itin-tabs:not(#hb) {
+        gap: 6px 15px;
+        padding-left: 6px;
+      }
+      & .ji-plan .itin-tabs > button:not(#hb) {
+        font-size: 16.5px;
+      }
+      & .ji-plan .itin-tabs > [aria-selected='true']::after {
+        inset-inline: -8px;
+      }
+      & .ji-fields .itin-line.is-time input[aria-label='Time'] {
+        flex-basis: 76px;
+        width: 76px;
+      }
+      & .ji-fields .itin-days {
+        gap: 4px 6px;
+        padding: 0;
+      }
+      & .ji-fields .itin-days button {
+        min-width: 0;
+        padding: 5px 7px;
+        font-size: 16px;
+      }
+      & .ji-fields .itin-flight {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) 26px;
+      }
+      & .ji-fields .itin-flight > :nth-child(2) {
+        grid-column: auto;
+      }
+      & .ji-fields .itin-flight > .itin-remove {
+        grid-column: 3;
+      }
+      & .ji-fields .itin-act {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .ji-fields .itin-act > .itin-booked {
+        margin: 0;
+      }
+      & .ji-fields .itin-line.is-cost {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 84px 26px;
+        gap: 2px 8px;
+      }
+      & .ji-fields .itin-line.is-cost > .itin-remove {
+        grid-area: 1 / 3;
+      }
+      & .ji-fields .itin-line.is-cost > .itin-booked {
+        grid-area: 2 / 2 / auto / span 2;
+      }
+    }
+  }
+}
+
+/* A tablet held upright, or a narrow window */
+@media screen and (min-width: 761px) and (max-width: 1080px) {
+  :root[data-journal] .in-book .main:not(#hb) > .view.is-ink {
+    & :is(.look-pills, .segmented, .yr-seg, .lt-chips, .itin-tabs, .plx-show) {
+      column-gap: 22px;
+    }
+    & .jy-ledger li {
+      grid-template-columns: 60px minmax(0, 1fr);
+    }
+    & .jy-ledger li h2 {
+      font-size: 25px;
+    }
+    & .ji-moment {
+      padding-left: 16px;
+    }
+    /* the name and its date, what it was under them */
+    & .ji-moment {
+      flex-wrap: wrap;
+      min-height: 56px;
+      padding-block: 7px 6px;
+    }
+    & .ji-moment > b {
+      max-width: calc(100% - 74px);
+      font-size: 18px;
+    }
+    & .ji-moment > small {
+      flex: 1 1 100%;
+      order: 1;
+      margin: 0;
+      font-size: 19px;
+      line-height: 1;
+    }
+    & .ji-moment > .lt-dot {
+      top: 14px;
+    }
+    & .ji-day {
+      grid-template-columns: 44px minmax(0, 1fr);
+    }
+    & .plx-row-sub {
+      overflow: visible; /* on its own line, under the amount */
+      white-space: nowrap;
+    }
+    & .ji-daterow {
+      flex-wrap: wrap;
+    }
+    & .ji-daterow > span:first-child {
+      margin: 0 10px 0 2px;
+    }
+    & .ji-daterow > p {
+      flex: 1 1 calc(100% - 50px);
+    }
+    & .ji-daterow > .ji-dots {
+      display: none;
+    }
+    & .ji-daterow > .ji-when {
+      flex: 1;
+      margin-left: 46px;
+    }
+  }
+}
+
+@media screen and (min-width: 761px) and (max-width: 1080px) {
+  :root[data-journal] .in-book .main:not(#hb) > .view.is-ink {
+    & .ji-months {
+      font-size: 15px;
+    }
+    & .ji-months th {
+      font-size: 14px;
+    }
+    & .ji-months :is(th, td) {
+      padding-left: 5px;
+    }
+    & .ji-worth li > small {
+      display: none; /* it is in the account's own form */
+    }
+    & .ji-worthline text {
+      font-size: 24px;
+    }
+    & .ji-worthline .is-pen {
+      font-size: 36px;
+    }
+  }
+}
+
+/* The itinerary goes one part under another only where the page is tall. */
+@media screen and (min-width: 761px) and (max-width: 1080px) and (min-height: 900px) {
+  :root[data-journal] .in-book .main:not(#hb) > .view.is-ink .ji-paper.has-days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media screen and (min-width: 761px) and (max-height: 760px) {
+  :root[data-journal] .in-book .main:not(#hb) > .view.is-ink {
+    & .ji-plan .jm-page {
+      gap: 11px;
+    }
+    & .ji-plan h1 {
+      font-size: 36px;
+    }
+    & .ji-plan .itin-tabs {
+      padding-block: 6px;
+    }
+    & .ji-plan .itin-paper {
+      font-size: 12.5px;
+    }
+    & .ji-fields .itin-days {
+      margin-bottom: 6px;
+    }
+  }
+}

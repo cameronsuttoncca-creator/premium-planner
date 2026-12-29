@@ -4,6 +4,7 @@
 // latest spending; choosing a category shows that category there instead (its plan, last month and
 // this month's transactions). The header row, month picker and Edit plan live in Budget.jsx (BudgetView).
 
+import { bringIntoView } from '../lib/fitPages'
 import { useEffect, useRef, useState } from 'react'
 import { budgetMonth } from '../lib/budget'
 import { budgetHeadline, envelopes, fixedCosts, monthPosition, monthSpending, notPlanned, spendingByDay, spendingPace, worthKnowing } from '../lib/budgetDesk'
@@ -12,7 +13,7 @@ import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
 import { byAttention } from '../lib/moneyViews'
 import { ChevronIcon, CloseIcon } from './Icons'
-import { LedgerBook, LedgerPage, Receipts } from './JournalLedger'
+import { LedgerBook, LedgerPage, LedgerRight } from './JournalLedger'
 
 const dayLabel = (key) => {
   const d = fromDateKey(key)
@@ -186,7 +187,7 @@ function CategoryPanel({ row, month, transactions, onSetPlanned, onShowCategory,
   const over = row.planned > 0 && row.spent > row.planned
   const box = useRef(null)
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: 'nearest' })
+    bringIntoView(box.current, { block: 'nearest' })
   }, [])
   useEffect(() => {
     const onKey = (e) => {
@@ -437,7 +438,7 @@ function SpendingRail({ days, onShowAll, note }) {
 
 // ---------- The page ----------
 
-/** `ledger`: the Journal look's page (Step 241), given the month's buttons and where its tabs lead: { tools, onNavigate }. */
+/** `ledger`: the Journal look's page (Step 241), given the month's buttons: { tools }. */
 export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCategory, onShowTransactions, ledger = null }) {
   const [picked, setPicked] = useState(null) // the category shown on the right
   const [billsOpen, setBillsOpen] = useState(false)
@@ -466,8 +467,8 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   )
   if (ledger)
     return (
-      <LedgerBook side={panel || <Receipts days={days} onShowAll={onShowTransactions} />} onNavigate={ledger.onNavigate}>
-        <LedgerPage m={m} head={head} pos={pos} envs={envs} fc={fc} tools={ledger.tools} note={note} tags={TAGS} dueLine={dueLine} picked={picked} onPick={setPicked} today={today}>
+      <LedgerBook side={<LedgerRight fc={fc} dueLine={dueLine} picked={picked} onPick={setPicked} days={days} onShowAll={onShowTransactions} panel={panel} />}>
+        <LedgerPage m={m} head={head} pos={pos} envs={envs} fc={fc} tools={ledger.tools} note={note} tags={TAGS} picked={picked} onPick={setPicked} today={today}>
           <NotPlanned open={open} onSetPlanned={onSetPlanned} startOpen={!envs.length && !fc.rows.length} />
           {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
         </LedgerPage>

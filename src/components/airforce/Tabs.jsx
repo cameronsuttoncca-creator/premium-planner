@@ -1,12 +1,13 @@
 // The Overview, Study and Fitness tabs of the Air Force page (Step 225).
 
 import { useState } from 'react'
-import { LogCards, NotesCard } from '../Study'
+import { LogCards, LogDialogs, NotesCard } from '../Study'
 import { minutesText } from '../../lib/study'
 import { CHAPTERS } from '../../lib/airforce/curriculum'
-import { EXAMS, LEVELS, percentOf, studyMinutes, subjectProgress, weakest } from '../../lib/airforce/plan'
+import { EXAMS, LEVELS, percentOf, studyMinutes } from '../../lib/airforce/plan'
+import { overview } from '../../lib/airforce/overview'
 import { STUDY_LOOKS, dayText, titleOf } from '../../lib/airforce/looks'
-import { dayInfo, readyBy, studyPace } from '../../lib/airforce/schedule'
+import { dayInfo } from '../../lib/airforce/schedule'
 import { GROUPS, PASSING, limitsFor, runTime, scoreCheck } from '../../lib/airforce/standards'
 import { ADDED, LAST_WEEK, WEEKS, buildSession, currentReps, onDay, paceText, progress, records } from '../../lib/airforce/workouts'
 import { Bar, EntryRow } from './Parts'
@@ -18,10 +19,11 @@ const EVENTS = [
   { id: 'situps', name: 'Sit-ups in 1 minute' },
   { id: 'run', name: '2-mile run' },
 ]
+const sayDay = (d, today) => (d === today ? 'Today' : dayText(d, today))
 const latest = (af, k) => Object.keys(af.checks).sort().reverse().map((d) => ({ date: d, value: af.checks[d][k] })).find((x) => x.value != null)
 
 /** The three events against the minimum: the latest result, and how far along it is. */
-function Events({ af }) {
+export function Events({ af }) {
   const need = limitsFor(af.group)
   const best = records(af)
   return (
@@ -53,7 +55,7 @@ function Events({ af }) {
   )
 }
 
-function Rows({ entries, on, empty, date }) {
+export function Rows({ entries, on, empty, date }) {
   if (!entries.length) return <p className="bl-muted">{empty}</p>
   return (
     <ul className="af-rows">
@@ -69,107 +71,122 @@ function Rows({ entries, on, empty, date }) {
   )
 }
 
+export const AsvabFacts = ({ af, o }) => (
+  <dl className="af-facts">
+    <div>
+      <dt>Chapters finished</dt>
+      <dd>
+        {o.chapters} of {CHAPTERS.length}
+      </dd>
+    </div>
+    <div>
+      <dt>Subjects solid</dt>
+      <dd>
+        {o.solid} of {o.subjects.length}
+      </dd>
+    </div>
+    <div>
+      <dt>Pace</dt>
+      <dd>{Math.abs(o.pace.minutes) < 60 ? 'On track' : `${minutesText(Math.abs(o.pace.minutes))} ${o.pace.minutes > 0 ? 'ahead' : 'behind the first plan'}`}</dd>
+    </div>
+    <div>
+      <dt>Weakest</dt>
+      <dd>{o.weak.length ? o.weak.map((s) => `${s.name} ${s.pct}%`).join(', ') : 'No scores yet'}</dd>
+    </div>
+    {o.exams.map((x) => {
+      const parts = Object.values(af.items[x.id].parts ?? {})
+      const sum = { right: parts.reduce((n, p) => n + p.right, 0), total: parts.reduce((n, p) => n + p.total, 0) }
+      return (
+        <div key={x.id}>
+          <dt>{x.title}</dt>
+          <dd>{percentOf(sum) == null ? 'done' : `${percentOf(sum)}% right`}</dd>
+        </div>
+      )
+    })}
+  </dl>
+)
+export const CheckWords = ({ o, today }) => `${o.check ? `Last check ${dayText(o.check, today)}. ` : ''}${o.nextCheck ? `Next check ${sayDay(o.nextCheck.date, today)}.` : ''}`
+export const Milestones = ({ o, today }) => (
+  <ul className="af-rows">
+    {o.milestones.map(([name, date]) => (
+      <li key={name} className="af-next">
+        <span>{name}</span>
+        <span className="bl-muted">{sayDay(date, today)}</span>
+      </li>
+    ))}
+  </ul>
+)
+/** What was moved to another day, or wasn't done on its own. */
+export const Delayed = ({ o, on }) => (
+  <>
+    {o.delayed.length ? (
+      <ul className="af-rows">
+        {o.delayed.slice(0, 5).map((e) => (
+          <EntryRow key={e.id} e={e} onOpen={on.onOpen} onTick={on.onTick} />
+        ))}
+      </ul>
+    ) : (
+      <p className="bl-muted">Nothing. You’re up to date.</p>
+    )}
+    {o.delayed.length > 5 && <p className="bl-muted">And {o.delayed.length - 5} more.</p>}
+  </>
+)
+export const Away = ({ o, today }) =>
+  o.away.length ? (
+    <ul className="af-rows">
+      {o.away.map((b) => (
+        <li key={b.id} className="af-next">
+          <span>{b.name}</span>
+          <span className="bl-muted">
+            {dayText(b.start, today)} to {dayText(b.end, today)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="bl-muted">None planned.</p>
+  )
+
 export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
-  const { items, entries } = plan
-  const study = entries.filter((e) => e.type === 'study' && !e.part)
-  const sessions = entries.filter((e) => e.type === 'workout').sort((a, b) => (a.date < b.date ? -1 : 1))
-  const done = study.filter((e) => e.done).length
-  const workoutsDone = sessions.filter((e) => e.done).length
-  const settled = (id) => af.items[id]?.done || af.items[id]?.skip
-  const chapters = CHAPTERS.filter((c) => items.filter((x) => x.chapter === c.n).every((x) => settled(x.id))).length
-  const subjects = subjectProgress(af)
-  const solid = subjects.filter((s) => s.level === 'solid').length
-  const weak = weakest(af)
-  const exams = EXAMS.filter((x) => af.items[x.id]?.done)
-  const open = (list) => list.filter((e) => !e.done && e.date >= today).sort((a, b) => (a.date < b.date ? -1 : 1))
-  const say = (d) => (d === today ? 'Today' : dayText(d, today))
-  const month = entries.filter((e) => e.date.slice(0, 7) === today.slice(0, 7))
-  const monthDone = month.filter((e) => e.done).length
-  const delayed = entries.filter((e) => !e.done && (e.moved || e.late))
-  const state = onDay(progress(af), today, af)
-  const pace = studyPace(af, today)
-  const check = Object.keys(af.checks).sort().at(-1)
-  const nextCheck = sessions.find((e) => !e.done && e.session.kind === 'check')
-  const total = done + workoutsDone
-  const all = study.length + sessions.length
-  const milestones = [
-    ...open(study.filter((e) => e.item.kind === 'exam')).slice(0, 2).map((e) => [titleOf(e), e.date]),
-    nextCheck && ['Fitness check', nextCheck.date],
-    readyBy(af) && ['Ready by', readyBy(af)],
-    af.test && ['ASVAB', af.test],
-    af.ship && ['Basic Training', af.ship],
-    plan.finish && ['Study plan ends', plan.finish],
-    plan.end && [`Workout week ${LAST_WEEK} done`, plan.end],
-  ].filter((x) => x && x[1] >= today).sort((a, b) => (a[1] < b[1] ? -1 : 1))
-  const coming = af.breaks.filter((b) => b.end >= today)
+  const o = overview(af, plan, today)
+  const say = (d) => sayDay(d, today)
   return (
     <div data-testid="af-overview">
-      <StudyTrail stops={studyTrail(CHAPTERS, EXAMS, items, af.items)} />
+      <StudyTrail stops={studyTrail(CHAPTERS, EXAMS, plan.items, af.items)} />
       <section className="nw-strip af-strip" aria-label="Overall">
         <div>
           <span className="nw-label">Everything</span>
-          <b>{all ? Math.round((total / all) * 100) : 0}%</b>
+          <b>{o.allPct}%</b>
           <small>
-            {total} of {all} done
+            {o.total} of {o.all} done
           </small>
         </div>
         <div>
           <span className="nw-label">This month</span>
-          <b>{month.length ? Math.round((monthDone / month.length) * 100) : 0}%</b>
+          <b>{o.monthPct}%</b>
           <small>
-            {monthDone} of {month.length} done
+            {o.monthDone} of {o.monthAll} done
           </small>
         </div>
         <div>
           <span className="nw-label">Study</span>
-          <b>{study.length ? Math.round((done / study.length) * 100) : 0}%</b>
+          <b>{o.studyPct}%</b>
           <small>{minutesText(studyMinutes(af)) || '0 min'} so far</small>
         </div>
         <div>
           <span className="nw-label">Workouts</span>
-          <b>{workoutsDone}</b>
+          <b>{o.workoutsDone}</b>
           <small>
-            week {state.n} of {LAST_WEEK}
+            week {o.state.n} of {LAST_WEEK}
           </small>
         </div>
       </section>
       <div className="nw-grid af-even">
         <section className="bl-card" aria-label="ASVAB">
           <h2 className="nw-card-title">ASVAB</h2>
-          <dl className="af-facts">
-            <div>
-              <dt>Chapters finished</dt>
-              <dd>
-                {chapters} of {CHAPTERS.length}
-              </dd>
-            </div>
-            <div>
-              <dt>Subjects solid</dt>
-              <dd>
-                {solid} of {subjects.length}
-              </dd>
-            </div>
-            <div>
-              <dt>Pace</dt>
-              <dd>{Math.abs(pace.minutes) < 60 ? 'On track' : `${minutesText(Math.abs(pace.minutes))} ${pace.minutes > 0 ? 'ahead' : 'behind the first plan'}`}</dd>
-            </div>
-            <div>
-              <dt>Weakest</dt>
-              <dd>{weak.length ? weak.map((s) => `${s.name} ${s.pct}%`).join(', ') : 'No scores yet'}</dd>
-            </div>
-            {exams.map((x) => {
-              const parts = Object.values(af.items[x.id].parts ?? {})
-              const sum = { right: parts.reduce((n, p) => n + p.right, 0), total: parts.reduce((n, p) => n + p.total, 0) }
-              return (
-                <div key={x.id}>
-                  <dt>{x.title}</dt>
-                  <dd>{percentOf(sum) == null ? 'done' : `${percentOf(sum)}% right`}</dd>
-                </div>
-              )
-            })}
-          </dl>
+          <AsvabFacts af={af} o={o} />
           <h3 className="st-sub">Coming up</h3>
-          <Rows entries={open(study).slice(0, 4)} on={on} empty="Nothing left to study." date={say} />
+          <Rows entries={o.nextStudy.slice(0, 4)} on={on} empty="Nothing left to study." date={say} />
           <button type="button" className="text-button" onClick={() => onTab('study')}>
             Chapters, subjects and notes
           </button>
@@ -177,51 +194,22 @@ export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
         <section className="bl-card" aria-label="Fitness">
           <h2 className="nw-card-title">Fitness</h2>
           <Events af={af} />
-          <p className="bl-muted">{check ? `Last check ${dayText(check, today)}. ` : ''}{nextCheck ? `Next check ${say(nextCheck.date)}.` : ''}</p>
+          <p className="bl-muted"><CheckWords o={o} today={today} /></p>
           <h3 className="st-sub">Coming up</h3>
-          <Rows entries={open(sessions).slice(0, 3)} on={on} empty="No workouts planned." date={say} />
+          <Rows entries={o.nextWorkouts.slice(0, 3)} on={on} empty="No workouts planned." date={say} />
           <button type="button" className="text-button" onClick={() => onTab('fitness')}>
             Program, checks and records
           </button>
         </section>
         <section className="bl-card" aria-label="Milestones">
           <h2 className="nw-card-title">Milestones</h2>
-          <ul className="af-rows">
-            {milestones.map(([name, date]) => (
-              <li key={name} className="af-next">
-                <span>{name}</span>
-                <span className="bl-muted">{say(date)}</span>
-              </li>
-            ))}
-          </ul>
+          <Milestones o={o} today={today} />
         </section>
         <section className="bl-card" aria-label="Moved and away">
           <h2 className="nw-card-title">Moved or carried over</h2>
-          {delayed.length ? (
-            <ul className="af-rows">
-              {delayed.slice(0, 5).map((e) => (
-                <EntryRow key={e.id} e={e} onOpen={on.onOpen} onTick={on.onTick} />
-              ))}
-            </ul>
-          ) : (
-            <p className="bl-muted">Nothing. You’re up to date.</p>
-          )}
-          {delayed.length > 5 && <p className="bl-muted">And {delayed.length - 5} more.</p>}
+          <Delayed o={o} on={on} />
           <h3 className="st-sub">Vacations</h3>
-          {coming.length ? (
-            <ul className="af-rows">
-              {coming.map((b) => (
-                <li key={b.id} className="af-next">
-                  <span>{b.name}</span>
-                  <span className="bl-muted">
-                    {dayText(b.start, today)} to {dayText(b.end, today)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="bl-muted">None planned.</p>
-          )}
+          <Away o={o} today={today} />
           <button type="button" className="text-button" onClick={onVacations}>
             Add or change
           </button>
@@ -231,13 +219,9 @@ export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
   )
 }
 
-export function StudyTab({ af, plan, today, google, onChange, on, onPutBack }) {
-  const [open, setOpen] = useState(null)
-  const { items } = plan
+/** The plan's chapters or its practice tests: each opens, with its score and its day. */
+function PlanLines({ kind, af, plan, today, on }) {
   const at = new Map(plan.entries.map((e) => [e.id, e]))
-  const subjects = subjectProgress(af)
-  const skipped = items.filter((x) => af.items[x.id]?.skip && !af.items[x.id]?.done)
-  const answered = items.reduce((n, x) => n + (af.items[x.id]?.done ? (af.items[x.id].total ?? Object.values(af.items[x.id].parts ?? {}).reduce((a, p) => a + p.total, 0)) : 0), 0)
   const line = (x) => {
     const e = at.get(x.id)
     const r = af.items[x.id]
@@ -257,179 +241,239 @@ export function StudyTab({ af, plan, today, google, onChange, on, onPutBack }) {
       </li>
     )
   }
+  return <ul className="af-rows">{plan.items.filter((x) => x.kind === kind).map(line)}</ul>
+}
+
+export function Subjects({ af, plan, today }) {
+  const { subjects } = overview(af, plan, today)
+  const answered = plan.items.reduce((n, x) => n + (af.items[x.id]?.done ? (af.items[x.id].total ?? Object.values(af.items[x.id].parts ?? {}).reduce((a, p) => a + p.total, 0)) : 0), 0)
+  return (
+    <section className="bl-card" aria-label="Subjects" data-testid="af-subjects">
+      <div className="st-head">
+        <h2 className="nw-card-title">Subjects</h2>
+        <span className="bl-muted">{answered} questions answered</span>
+      </div>
+      <ul className="af-list">
+        {subjects.map((s) => (
+          <li key={s.id} data-testid="af-subject">
+            <span className="af-list-name">
+              {s.name}
+              <small>
+                {s.done} of {s.total} {s.total === 1 ? 'chapter' : 'chapters'}{s.pct != null ? ` · ${s.pct}% on recent questions` : ''}
+              </small>
+            </span>
+            <Bar value={s.done} total={s.total} color={STUDY_LOOKS[s.id].color} label={`${s.name}: ${s.done} of ${s.total} done`} />
+            <em className={`af-tag is-${s.level}`}>{LEVELS[s.level]}</em>
+          </li>
+        ))}
+      </ul>
+      <p className="bl-muted">Solid means every chapter is done and your last 20 or more questions average 80%.</p>
+    </section>
+  )
+}
+
+export const Chapters = ({ af, plan, today, on }) => (
+  <section className="bl-card" aria-label="Chapters" data-testid="af-chapters">
+    <h2 className="nw-card-title">Chapters</h2>
+    <PlanLines kind="chapter" af={af} plan={plan} today={today} on={on} />
+  </section>
+)
+
+export const Exams = ({ af, plan, today, on }) => (
+  <section className="bl-card" aria-label="Practice tests">
+    <h2 className="nw-card-title">Practice tests</h2>
+    <PlanLines kind="exam" af={af} plan={plan} today={today} on={on} />
+    <p className="bl-muted">The book’s tests give percent right, not an AFQT score.</p>
+  </section>
+)
+
+export function Skipped({ af, plan, onPutBack }) {
+  const skipped = plan.items.filter((x) => af.items[x.id]?.skip && !af.items[x.id]?.done)
+  if (!skipped.length) return null
+  return (
+    <section className="bl-card" aria-label="Skipped" data-testid="af-skipped">
+      <h2 className="nw-card-title">Skipped</h2>
+      <ul className="af-rows">
+        {skipped.map((x) => (
+          <li key={x.id} className="af-next">
+            <span>{x.title}</span>
+            <button type="button" className="text-button" onClick={() => onPutBack(x)}>
+              Put back
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function StudyTab({ af, plan, today, google, onChange, on, onPutBack }) {
+  const [open, setOpen] = useState(null)
   return (
     <div className="nw-grid" data-testid="af-study">
       <div className="nw-side">
-        <section className="bl-card" aria-label="Subjects" data-testid="af-subjects">
-          <div className="st-head">
-            <h2 className="nw-card-title">Subjects</h2>
-            <span className="bl-muted">{answered} questions answered</span>
-          </div>
-          <ul className="af-list">
-            {subjects.map((s) => (
-              <li key={s.id} data-testid="af-subject">
-                <span className="af-list-name">
-                  {s.name}
-                  <small>
-                    {s.done} of {s.total} {s.total === 1 ? 'chapter' : 'chapters'}{s.pct != null ? ` · ${s.pct}% on recent questions` : ''}
-                  </small>
-                </span>
-                <Bar value={s.done} total={s.total} color={STUDY_LOOKS[s.id].color} label={`${s.name}: ${s.done} of ${s.total} done`} />
-                <em className={`af-tag is-${s.level}`}>{LEVELS[s.level]}</em>
-              </li>
-            ))}
-          </ul>
-          <p className="bl-muted">Solid means every chapter is done and your last 20 or more questions average 80%.</p>
-        </section>
-        <section className="bl-card" aria-label="Chapters" data-testid="af-chapters">
-          <h2 className="nw-card-title">Chapters</h2>
-          <ul className="af-rows">{items.filter((x) => x.kind === 'chapter').map(line)}</ul>
-        </section>
+        <Subjects af={af} plan={plan} today={today} />
+        <Chapters af={af} plan={plan} today={today} on={on} />
         <NotesCard study={af} google={google} onChange={onChange} onEdit={(id) => setOpen({ kind: 'file', id })} />
       </div>
       <aside className="nw-side" aria-label="Exams, scores and study time">
-        <section className="bl-card" aria-label="Practice tests">
-          <h2 className="nw-card-title">Practice tests</h2>
-          <ul className="af-rows">{items.filter((x) => x.kind === 'exam').map(line)}</ul>
-          <p className="bl-muted">The book’s tests give percent right, not an AFQT score.</p>
-        </section>
-        {skipped.length > 0 && (
-          <section className="bl-card" aria-label="Skipped" data-testid="af-skipped">
-            <h2 className="nw-card-title">Skipped</h2>
-            <ul className="af-rows">
-              {skipped.map((x) => (
-                <li key={x.id} className="af-next">
-                  <span>{x.title}</span>
-                  <button type="button" className="text-button" onClick={() => onPutBack(x)}>
-                    Put back
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <LogCards study={af} today={today} onChange={onChange} open={open} onOpen={setOpen} />
+        <Exams af={af} plan={plan} today={today} on={on} />
+        <Skipped af={af} plan={plan} onPutBack={onPutBack} />
+        <LogCards study={af} today={today} onOpen={setOpen} />
+        <LogDialogs study={af} today={today} onChange={onChange} open={open} onOpen={setOpen} />
       </aside>
     </div>
   )
 }
 
-export function FitnessTab({ af, plan, today, on, onCheck, onDeleteCheck }) {
+export const Stand = ({ af, onCheck }) => (
+  <section className="bl-card" aria-label="Against the standard">
+    <div className="st-head">
+      <h2 className="nw-card-title">Where you stand</h2>
+      <button type="button" className="button button-ghost button-small" onClick={onCheck}>
+        Add results
+      </button>
+    </div>
+    <Events af={af} />
+    <p className="bl-muted">
+      Minimums for {(GROUPS.find((g) => g.id === af.group) ?? GROUPS[0]).name.replace(', ', ' ')}. Passing takes every minimum and at least {PASSING} of 100 points, and the minimums alone add up to less than that, so aim higher.
+    </p>
+  </section>
+)
+
+export function Program({ af, today }) {
   const state = onDay(progress(af), today, af)
   const reps = currentReps(af)
+  return (
+    <section className="bl-card" aria-label="Program" data-testid="af-program">
+      <h2 className="nw-card-title">
+        The program: week {state.n} of {LAST_WEEK}
+      </h2>
+      <p className="bl-muted">
+        {Math.min(state.count, 3)} of 3 sessions done this week. {dayInfo(af, today).away ? 'You’re on a break; it waits for you.' : ''}
+      </p>
+      <ol className="af-weeks">
+        {WEEKS.map((w) => {
+          const s = buildSession({ kind: 'main', week: w.n }, reps)
+          return (
+            <li key={w.n} className={w.n === state.n ? 'is-now' : w.n < state.n ? 'is-past' : ''}>
+              <b>
+                {w.n < state.n ? '✓ ' : ''}Week {w.n}
+                {w.added ? ' (added)' : ''}
+              </b>
+              <span>
+                {w.strength} min of intervals; {s.parts.find((p) => p.name === 'Run').amount}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+export const Added = () => (
+  <section className="bl-card" aria-label="What was changed" data-note="Added to the plan">
+    <h2 className="nw-card-title">What was added to the Air Force’s plan</h2>
+    <p className="bl-muted">
+      Weeks 1 to 14 follow{' '}
+      <a href="https://www.basictraining.af.mil/Portals/75/documents/Preparing%20for%20the%20Air%20Force/Get%20in%20Shape%20for%20Basic%20Training.pdf" target="_blank" rel="noopener noreferrer">
+        Get in Shape for Basic Training
+      </a>
+      . These parts aren’t in it:
+    </p>
+    {ADDED.map((a) => (
+      <details key={a.what} className="af-chapter">
+        <summary>{a.what}</summary>
+        <p>{a.why}</p>
+      </details>
+    ))}
+  </section>
+)
+
+const workoutsDone = (plan) => plan.entries.filter((e) => e.type === 'workout' && e.done).sort((a, b) => (a.date < b.date ? 1 : -1))
+
+export function Records({ af, plan, today }) {
   const best = records(af)
-  const done = plan.entries.filter((e) => e.type === 'workout' && e.done).sort((a, b) => (a.date < b.date ? 1 : -1))
-  const checks = Object.entries(af.checks).sort(([a], [b]) => (a < b ? 1 : -1))
+  const done = workoutsDone(plan)
   const miles = Object.values(af.workouts).reduce((n, w) => n + (w.miles ?? 0), 0)
+  return (
+    <section className="bl-card" aria-label="Personal records" data-testid="af-records">
+      <h2 className="nw-card-title">Personal records</h2>
+      <dl className="af-facts">
+        {[
+          ['Push-ups', best.pushups?.value, best.pushups?.date],
+          ['Sit-ups', best.situps?.value, best.situps?.date],
+          ['2 miles', best.run && runTime(best.run.value), best.run?.date],
+          ['Longest distance', best.miles && `${best.miles.value} miles`, best.miles?.date],
+          ['Miles in all', miles ? Math.round(miles * 10) / 10 : null],
+          ['Workouts done', done.length],
+        ].map(([name, value, date]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              {value ?? '—'}
+              {date ? <small> {dayText(date, today)}</small> : ''}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+export function Checks({ af, today, onDeleteCheck }) {
+  const checks = Object.entries(af.checks).sort(([a], [b]) => (a < b ? 1 : -1))
+  return (
+    <section className="bl-card" aria-label="Fitness checks" data-testid="af-checks">
+      <h2 className="nw-card-title">Fitness checks</h2>
+      {checks.length ? (
+        <ul className="af-rows">
+          {checks.map(([date, c]) => {
+            const s = scoreCheck(c, af.group)
+            return (
+              <li key={date} className="af-next">
+                <span>
+                  <b>{dayText(date, today)}</b>
+                  <br />
+                  {[c.pushups != null && `${c.pushups} push-ups`, c.situps != null && `${c.situps} sit-ups`, c.run && runTime(c.run)].filter(Boolean).join(' · ')}
+                  {s.total != null && ` · ${s.total} points`}
+                </span>
+                {af.workouts[date]?.kind !== 'check' && (
+                  <button type="button" className="text-button" onClick={() => onDeleteCheck(date)} aria-label={`Delete the check on ${dayText(date, today)}`}>
+                    Delete
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="bl-muted">One comes up every four weeks. You can also add results yourself.</p>
+      )}
+    </section>
+  )
+}
+
+export const WorkoutsDone = ({ plan, today, on }) => (
+  <section className="bl-card" aria-label="Workouts done">
+    <h2 className="nw-card-title">Workouts done</h2>
+    <Rows entries={workoutsDone(plan).slice(0, 12)} on={on} empty="None yet." date={(d) => dayText(d, today)} />
+  </section>
+)
+
+export function FitnessTab({ af, plan, today, on, onCheck, onDeleteCheck }) {
   return (
     <div className="nw-grid" data-testid="af-fitness">
       <div className="nw-side">
-        <section className="bl-card" aria-label="Against the standard">
-          <div className="st-head">
-            <h2 className="nw-card-title">Where you stand</h2>
-            <button type="button" className="button button-ghost button-small" onClick={onCheck}>
-              Add results
-            </button>
-          </div>
-          <Events af={af} />
-          <p className="bl-muted">
-            Minimums for {(GROUPS.find((g) => g.id === af.group) ?? GROUPS[0]).name.replace(', ', ' ')}. Passing takes every minimum and at least {PASSING} of 100 points, and the minimums alone add up to less than that, so aim higher.
-          </p>
-        </section>
-        <section className="bl-card" aria-label="Program" data-testid="af-program">
-          <h2 className="nw-card-title">
-            The program: week {state.n} of {LAST_WEEK}
-          </h2>
-          <p className="bl-muted">
-            {Math.min(state.count, 3)} of 3 sessions done this week. {dayInfo(af, today).away ? 'You’re on a break; it waits for you.' : ''}
-          </p>
-          <ol className="af-weeks">
-            {WEEKS.map((w) => {
-              const s = buildSession({ kind: 'main', week: w.n }, reps)
-              return (
-                <li key={w.n} className={w.n === state.n ? 'is-now' : w.n < state.n ? 'is-past' : ''}>
-                  <b>
-                    {w.n < state.n ? '✓ ' : ''}Week {w.n}
-                    {w.added ? ' (added)' : ''}
-                  </b>
-                  <span>
-                    {w.strength} min of intervals; {s.parts.find((p) => p.name === 'Run').amount}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-        <section className="bl-card" aria-label="What was changed">
-          <h2 className="nw-card-title">What was added to the Air Force’s plan</h2>
-          <p className="bl-muted">
-            Weeks 1 to 14 follow{' '}
-            <a href="https://www.basictraining.af.mil/Portals/75/documents/Preparing%20for%20the%20Air%20Force/Get%20in%20Shape%20for%20Basic%20Training.pdf" target="_blank" rel="noopener noreferrer">
-              Get in Shape for Basic Training
-            </a>
-            . These parts aren’t in it:
-          </p>
-          {ADDED.map((a) => (
-            <details key={a.what} className="af-chapter">
-              <summary>{a.what}</summary>
-              <p>{a.why}</p>
-            </details>
-          ))}
-        </section>
+        <Stand af={af} onCheck={onCheck} />
+        <Program af={af} today={today} />
+        <Added />
       </div>
       <aside className="nw-side" aria-label="Records">
-        <section className="bl-card" aria-label="Personal records" data-testid="af-records">
-          <h2 className="nw-card-title">Personal records</h2>
-          <dl className="af-facts">
-            {[
-              ['Push-ups', best.pushups?.value, best.pushups?.date],
-              ['Sit-ups', best.situps?.value, best.situps?.date],
-              ['2 miles', best.run && runTime(best.run.value), best.run?.date],
-              ['Longest distance', best.miles && `${best.miles.value} miles`, best.miles?.date],
-              ['Miles in all', miles ? Math.round(miles * 10) / 10 : null],
-              ['Workouts done', done.length],
-            ].map(([name, value, date]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>
-                  {value ?? '—'}
-                  {date ? <small> {dayText(date, today)}</small> : ''}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section className="bl-card" aria-label="Fitness checks" data-testid="af-checks">
-          <h2 className="nw-card-title">Fitness checks</h2>
-          {checks.length ? (
-            <ul className="af-rows">
-              {checks.map(([date, c]) => {
-                const s = scoreCheck(c, af.group)
-                return (
-                  <li key={date} className="af-next">
-                    <span>
-                      <b>{dayText(date, today)}</b>
-                      <br />
-                      {[c.pushups != null && `${c.pushups} push-ups`, c.situps != null && `${c.situps} sit-ups`, c.run && runTime(c.run)].filter(Boolean).join(' · ')}
-                      {s.total != null && ` · ${s.total} points`}
-                    </span>
-                    {af.workouts[date]?.kind !== 'check' && (
-                      <button type="button" className="text-button" onClick={() => onDeleteCheck(date)} aria-label={`Delete the check on ${dayText(date, today)}`}>
-                        Delete
-                      </button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="bl-muted">One comes up every four weeks. You can also add results yourself.</p>
-          )}
-        </section>
-        <section className="bl-card" aria-label="Workouts done">
-          <h2 className="nw-card-title">Workouts done</h2>
-          <Rows entries={done.slice(0, 12)} on={on} empty="None yet." date={(d) => dayText(d, today)} />
-        </section>
+        <Records af={af} plan={plan} today={today} />
+        <Checks af={af} today={today} onDeleteCheck={onDeleteCheck} />
+        <WorkoutsDone plan={plan} today={today} on={on} />
       </aside>
     </div>
   )

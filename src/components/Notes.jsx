@@ -8,9 +8,11 @@ import { fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import { filterNotes, noteCounts, notePreview, noteTitle, sortNotes } from '../lib/notes'
 import { useCategories } from '../hooks/useCategories'
 import { useBack } from '../hooks/useBack'
+import { useJournalLook } from '../lib/journalLook'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { NoteIcon, PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
+import { Spread } from './JournalMoney'
 
 const dayText = (key, today) =>
   fromDateKey(key).toLocaleDateString(undefined, {
@@ -37,6 +39,7 @@ function PinMark({ size = 14 }) {
 export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle: focusFirst = false }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
+  const journal = useJournalLook().shown
   const categories = useCategories()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('all')
@@ -110,8 +113,14 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
     </div>
   )
 
+  // Step 244: in the book the notes are pinned to a board, so each shows a few of its lines.
+  const lines = (n) => {
+    const all = n.body.split('\n').map((l) => l.trim()).filter(Boolean)
+    return (n.title.trim() ? all : all.slice(1)).slice(0, 5).join('\n')
+  }
+
   const list = (
-    <section className="dash-card notes-list-card" aria-label="All notes">
+    <section className="dash-card notes-list-card" data-of="notes" aria-label="All notes">
       <div className="notes-search-row">
         <label className="notes-search">
           <SearchIcon size={15} />
@@ -136,7 +145,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
         <ul className="notes-list">
           {shown.map((n) => {
             const cat = catOf(n)
-            const preview = notePreview(n)
+            const preview = journal ? lines(n) : notePreview(n)
             return (
               <li key={n.id}>
                 <button
@@ -160,6 +169,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
                   <span className="note-item-meta">
                     Edited {timeAgo(n.updatedAt, now)}
                     {n.day && <> · {dayText(n.day, today)}</>}
+                    {journal && n.id === selectedId && <em>Open on the right</em>}
                   </span>
                 </button>
               </li>
@@ -275,7 +285,11 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           </button>
         )}
       </header>
-      {narrow ? (selected ? page : list) : (
+      {narrow ? (
+        selected ? page : list
+      ) : journal ? (
+        <Spread className="jq-notes" left={list} right={page} />
+      ) : (
         <div className="notes-layout nt-desk">
           {list}
           {page}

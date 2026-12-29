@@ -60,7 +60,7 @@ async function step(name, fn) {
     ])
     results.push(`PASS  ${name}`)
   } catch (e) {
-    results.push(`FAIL  ${name}\n      ${process.env.VERBOSE ? e.message.split('\n').slice(0, 8).join(' | ') : e.message.split('\n')[0]}${(e.stack ?? '').match(/e2e\.mjs:\d+/) ? ` (${e.stack.match(/e2e\.mjs:\d+/)[0]})` : ''}`)
+    results.push(`FAIL  ${name}\n      ${process.env.VERBOSE ? e.message.split('\n').slice(0, 8).join(' | ') : e.message.split('\n')[0]}${e.stack?.includes('e2e.mjs:') ? ` (${e.stack.match(/e2e\.mjs:\d+/g).slice(0, 3).join(' < ')})` : ''}`)
     // A failed phone check must not leave the later computer checks at phone size.
     await page.setViewportSize({ width: 1280, height: 820 }).catch(() => {})
   } finally {
@@ -130,12 +130,70 @@ const NAV_ROUTES = {
   Travel: ['Travel', 'Travel'],
   'Bucket List': ['Travel', 'Someday'],
 }
+// In the Heirloom (Step 242) there is no sidebar: a page is opened by its number.
+const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
+async function openBook(pg = page) {
+  await pg.locator('.hb-jump').waitFor({ state: 'attached' }) // hidden while the cover is shut
+  if (await pg.getByTestId('heirloom-cover').count()) await pg.getByTestId('heirloom-cover').click()
+  await pg.getByTestId('heirloom-cover').waitFor({ state: 'detached' })
+}
+async function bookPage(n, pg = page) {
+  await openBook(pg)
+  await pg.locator('.hb-jump input').fill(String(n))
+  await pg.locator('.hb-jump input').press('Enter')
+  await pg.locator('.hb-turn').waitFor({ state: 'detached' }) // the leaf has turned
+}
+// Nothing scrolls in the Heirloom (Step 247). What doesn't fit is folded into a sticky note at the foot of its page, is
+// in the note on a long list (Step 250); this opens it.
+async function show(which) {
+  const what = which.first() // while a note is open, a still picture of the page lies behind it with the same words
+  await what.waitFor({ state: 'attached' })
+  // Asked again until it stays: a page is fitted once more a moment after its size or something on it changes.
+  let calm = 0
+  for (let i = 0; i < 60 && calm < 2; i++) {
+    const seen = await what.evaluate((el) => {
+      el.dispatchEvent(new CustomEvent('book:show', { bubbles: true }))
+      return new Promise((r) => setTimeout(() => {
+        const main = document.querySelector('.main').getBoundingClientRect()
+        const b = el.getBoundingClientRect()
+        r(b.height > 0 && b.top >= main.top - 1 && b.top < main.bottom)
+      }, 80))
+    })
+    calm = seen ? calm + 1 : 0
+  }
+  await what.waitFor()
+  return what
+}
+/** What still scrolls in the open book: there should be nothing. */
+const scrolls = () => {
+  const main = document.querySelector('.main')
+  const long = [...main.querySelectorAll('*')].filter((el) => {
+    const s = getComputedStyle(el)
+    return el.tagName !== 'TEXTAREA' && ((/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 2) || (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 2))
+  })
+  const over = main.getBoundingClientRect()
+  const held = (el) => el !== main && (el.style.clipPath || held(el.parentElement)) // on a paper that is itself cut at the leaf
+  const cut = [...main.querySelectorAll('*')].filter((el) => {
+    if (!el.matches('button, input, select, img') && ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false
+    const r = el.getBoundingClientRect()
+    // (What is folded away in a closed `details` has a size, though nothing of it is seen.)
+    return r.height > 1 && el.checkVisibility() && !held(el) && !el.closest('[aria-hidden="true"], .visually-hidden, svg') && r.bottom > over.bottom + 1
+  })
+  return [...long, ...cut].map((el) => String(el.className || el.tagName))
+}
+async function nothingScrolls(name) {
+  let found
+  // The pages are fitted again a moment after the window or something on them changes.
+  for (let i = 0; i < 20 && (found = await page.evaluate(scrolls)).length; i++) await page.waitForTimeout(100)
+  assert.equal(found.length, 0, `${name}: nothing scrolls (${found.slice(0, 4)})`)
+}
 async function nav(name, pg = page) {
   const [side, tab] = NAV_ROUTES[name] ?? [name]
-  await pg.locator('.sidenav-nav').waitFor() // after a reload the sidebar may not be drawn yet
+  await pg.locator('.sidenav-nav, .hb-jump').first().waitFor({ state: 'attached' }) // after a reload it may not be drawn yet
+  if (await pg.locator('.hb-jump').count()) return bookPage(BOOK_NUMBERS[name], pg)
   if (side === 'Settings') return pg.locator('.sidenav .nav-settings').click()
   await pg.locator('.sidenav-nav .nav-item:not(.nav-project)').filter({ has: pg.locator('.nav-label', { hasText: new RegExp(`^${side.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
-  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^(${tab}${side === 'Calendar' && tab === 'Calendar' ? '|Month' : ''})$`) }) }).click() // the Journal look says Month (Step 240)
+  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^(${tab})$`) }) }).click()
 }
 
 // The colour a design token (a CSS variable in src/index.css or src/styles/nav.css) stands for right now, the way the browser reports colours.
@@ -342,11 +400,10 @@ await step('Upcoming (Step 78): a countdown grouped This week / Next week / Late
   await nav('Upcoming')
   // Step 170 (UP1): the computer headline counts the open tasks ahead.
   assert.match(await page.getByTestId('upcoming-headline').textContent(), /^\d+ open tasks? ahead$/)
-  // Which group a date falls in depends on today's weekday (weeks start on Monday).
+  // Which group a date falls in depends on today's weekday (weeks start on Sunday, Step 247).
   const groupOf = (n) => {
-    const d = new Date()
-    const toSunday = (7 - d.getDay()) % 7
-    return n <= toSunday ? 'week' : n <= toSunday + 7 ? 'next' : 'later'
+    const toSaturday = 6 - new Date().getDay()
+    return n <= toSaturday ? 'week' : n <= toSaturday + 7 ? 'next' : 'later'
   }
   for (const [title, n] of [['Call recruiter', 1], ['Read chapter 5', 2], ['Book dentist', 4], ['Plan summer trip', 30]]) {
     assert.match(await page.getByTestId(`upcoming-${groupOf(n)}`).textContent(), new RegExp(title), title)
@@ -373,7 +430,7 @@ await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting ca
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
   const card = page.getByTestId('urgent-card')
   assert.equal(await card.count(), 1)
-  assert.match(await card.textContent(), /^Next up · HighBook dentist\w+, \w+ \d+ · in 4 days · Health & FitnessDone$/)
+  assert.match(await card.textContent(), /^Next up · HighBook dentist\w+, \w+ \d+(, \d{4})? · in 4 days · Health & FitnessDone$/)
   assert.match(await card.getAttribute('class'), /is-first/)
   // Mark it Waiting: it shows in the Waiting card too, and clicking it opens the task.
   await page.getByRole('button', { name: /(Status of|Change status of) "Book dentist"/ }).click({ force: true })
@@ -976,14 +1033,27 @@ const faintWords = () => {
     const layers = []
     for (let x = el; x; x = x.parentElement) {
       const s = getComputedStyle(x)
+      if (s.display === 'contents') continue // it paints nothing
       // The paper in Home's first folder on a phone (Step 239).
       if (x.matches('[data-journal] .phone-home > .phone-summary')) layers.push(rgba(getComputedStyle(x, '::before').backgroundColor))
+      // Settings' pockets (Step 246): the front of each is drawn behind its words.
+      if (x.matches('.jz-settings .sc-nav-text > span')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::after').backgroundColor))
+      if (x.matches('.jz-settings .sc-nav-text > b')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::before').backgroundColor))
+      // … and the page under its title and its settings (Step 255).
+      if (x.matches('.settings-view.is-ink > .view-header, .jz-settings > .sc-panes')) layers.push(rgba(getComputedStyle(x.closest('.settings-view'), '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
-      layers.push(rgba(s.backgroundColor))
+      // The Heirloom (Step 242): its dark wooden desk is a picture, and a torn paper lies behind the words on it.
+      const paper = x.querySelector(':scope > :is(.hb-scrap-paper, .hb-strip-paper)')
+      if (paper) layers.push(rgba(getComputedStyle(paper).backgroundColor))
+      layers.push(s.backgroundImage.includes('/wood') ? [60, 35, 20, 1] : rgba(s.backgroundColor))
       // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237),
       // but on the Calendar's and Today's sheets it is (Step 240).
-      if (x.matches('.main > .view') && !el.closest(x.matches('.is-book > .view') ? '.section-tabs' : '.page-head, .section-tabs')) {
+      // The Heirloom's Money pages (Step 243): each half of the view has a paper of its own behind it.
+      if (x.matches('.in-book .main > .view:has(.jm-spread)')) {
+        const half = x.getBoundingClientRect()
+        layers.push(rgba(getComputedStyle(x, box.left < half.left + half.width / 2 ? '::before' : '::after').backgroundColor))
+      } else if (x.matches('.main > .view') && !el.closest(x.matches('.is-book > .view') ? '.section-tabs' : '.page-head, .section-tabs')) {
         const folder = getComputedStyle(x, '::before')
         if (folder.content !== 'none') layers.push(rgba(folder.backgroundColor))
       }
@@ -1041,22 +1111,36 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   await nav('Today')
 })
 
-await step('Settings: the Journal look (Step 235) is a trial on this device only, and leaves nothing behind', async () => {
+// In the Heirloom (Step 242): the cards that lie across the fold in the middle of the book.
+const acrossTheFold = () => {
+  const b = document.querySelector('.hb-gutter').getBoundingClientRect()
+  const fold = b.x + b.width / 2
+  return [...document.querySelectorAll('.main :is(.bl-card, .dash-card, .nw-strip > div)')].filter((el) => {
+    const r = el.getBoundingClientRect()
+    return r.width && r.x < fold - 2 && r.right > fold + 2
+  }).map((el) => el.className)
+}
+
+await step('Settings: the Heirloom (Step 235) is on this device only, and leaves nothing behind', async () => {
   const root = () => page.evaluate(() => [document.documentElement.dataset.look, document.documentElement.hasAttribute('data-journal')])
   const saved = () => page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   const kept = () => page.evaluate(() => localStorage.getItem('premium-planner:journal-look'))
   const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('.app')).backgroundImage)
   assert.deepEqual(await root(), ['wealth', false], 'off until it is turned on')
-  assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).join())).includes('/journal'), 'nothing of it is read in before that')
+  // Its stylesheet, its textures and its handwriting; the small code files its pages share with the others may be there.
+  const early = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /\/(journalAll|(kraft|leather|linen|marble|paper|wood)-[^/]*\.webp|la-belle-aurore|reenie-beanie)/.test(n)))
+  assert.deepEqual(early, [], 'nothing of it is read in before that')
   await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await page.getByTestId('journal-note').count(), 0)
-  await card.getByText('Journal (trial)').click()
+  await card.getByText('The Heirloom').click()
   await page.locator('html[data-journal]').waitFor()
-  assert.equal(await card.getByRole('radio', { name: 'Journal (trial)' }).isChecked(), true)
-  await page.getByTestId('journal-note').getByText(/this device only/).waitFor()
+  await openBook() // the app closes into a book, which opens at its beginning (Step 251)
+  await openSettings('You')
+  assert.equal(await (await show(card.getByRole('radio', { includeHidden: true, name: 'The Heirloom' }))).isChecked(), true)
+  await show(page.getByTestId('journal-note').getByText(/this device only/))
   assert.equal(await saved(), 'wealth', 'the saved (synced) look is left alone')
-  assert.match(await bg(), /paper/)
+  assert.match(await bg(), /wood/, 'the book lies on a desk')
   await reloadToToday()
   assert.deepEqual(await root(), ['wealth', true], 'remembered after reopening')
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /La Belle Aurore/)
@@ -1071,13 +1155,92 @@ await step('Settings: the Journal look (Step 235) is a trial on this device only
   await deskAgain()
   await page.locator('html[data-journal]').waitFor()
   await openSettings('You')
-  await page.getByTestId('look-card').getByText('Midnight Gold (dark)').click()
+  await (await show(page.getByTestId('look-card').getByText('Midnight Gold (dark)'))).click()
   assert.deepEqual(await root(), ['navy', false])
+  assert.equal(await page.locator('.hb-still').count(), 0, 'no picture of the book is left behind')
   assert.equal(await saved(), 'navy', 'another look is picked as before')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.deepEqual(await root(), ['wealth', false])
   assert.equal(await kept(), null)
   assert.equal(await bg(), 'none')
+  await nav('Today')
+})
+
+await step('The Heirloom (Step 242): one book with a cover, a contents page, chapters, turning pages, ribbons and an index, and no side menu', async () => {
+  await page.evaluate(() => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    sessionStorage.removeItem('premium-planner:book-open')
+    localStorage.removeItem('premium-planner:ribbons')
+  })
+  await page.reload()
+  // The cover is shut, and nothing under it can be reached; it opens at the beginning (Step 251), before the contents.
+  const cover = page.getByTestId('heirloom-cover')
+  await cover.waitFor()
+  assert.equal(await page.locator('.main').evaluate((m) => m.inert), true)
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.main').evaluate((m) => m.inert), false)
+  assert.equal(await page.locator('.sidenav').count(), 0, 'no side menu')
+  await page.locator('.hb-bookplate').waitFor()
+  await page.locator('body').click({ position: { x: 640, y: 4 } })
+  await page.keyboard.press('ArrowRight')
+  const contents = page.getByTestId('book-contents')
+  await contents.waitFor()
+  assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on the contents')
+  assert.equal(await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button').count(), 9)
+  // The contents lead to a chapter's opening page, that to a page, and a folded corner to the next one.
+  const turned = async () => page.locator('.hb-turn').waitFor({ state: 'detached' })
+  await contents.getByRole('button', { name: /^Money/ }).click()
+  await turned()
+  await page.locator('.main').getByRole('heading', { level: 1, name: 'Money' }).waitFor()
+  assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on a chapter’s opening page')
+  await page.locator('.main').getByRole('button', { name: /^302 ?Budget/ }).click()
+  await turned()
+  await page.locator('.jg-book').waitFor()
+  assert.equal(await page.locator('.hb-tabs [aria-current]').textContent(), 'Budget')
+  await page.emulateMedia({ reducedMotion: 'no-preference' }) // with motion on, a leaf turns over the pages
+  const corner = page.locator('.hb-corner.is-right')
+  for (let leaf = 0; leaf < 6 && (await page.locator('.jg-book').count()); leaf++) {
+    await corner.click() // a long page is on more than one leaf (Step 247), so it can take more than one turn
+    await page.locator('.hb-turn').waitFor()
+    await turned()
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByTestId('tx-table').or(page.locator('.txl-page')).first().waitFor()
+  await page.locator('body').click({ position: { x: 640, y: 4 } })
+  await page.keyboard.press('ArrowLeft')
+  await turned()
+  await page.locator('.jg-book').waitFor()
+  // A ribbon stays where it is put, also after the app is opened again.
+  await page.getByRole('button', { name: 'Put a ribbon here' }).click()
+  await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name: 'Library' }).click()
+  await turned()
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Ribbons' }).getByRole('button', { name: 'Budget, 302' }).click()
+  await turned()
+  await page.locator('.jg-book').waitFor()
+  await page.getByRole('button', { name: 'Take the ribbon out' }).click()
+  assert.equal(await page.getByRole('navigation', { name: 'Ribbons' }).getByRole('button', { name: 'Budget, 302' }).count(), 0)
+  // A page number; one that isn't there says so. The index at the back finds a page by another name for it.
+  await page.locator('.hb-jump input').fill('abc')
+  await page.locator('.hb-jump button').click()
+  await page.getByText('There’s no page abc').waitFor()
+  await bookPage(970)
+  await page.locator('.hb-index').getByRole('button', { name: /Groceries/ }).click()
+  await turned()
+  await page.locator('.recipes-layout, .recipes-view').first().waitFor()
+  // The New menu, and Search from anywhere.
+  await page.locator('.hb-top .nav-new').click()
+  await page.getByRole('menu').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.hb-foot').getByRole('button', { name: 'Search' }).click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  // Another look brings the side menu back, also from a page only the book has.
+  await bookPage(300)
+  await page.evaluate(() => (localStorage.removeItem('premium-planner:journal-look'), localStorage.removeItem('premium-planner:ribbons')))
+  await page.reload()
+  await page.locator('.sidenav').waitFor()
   await nav('Today')
 })
 
@@ -1088,6 +1251,8 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     const t = (id, title, dueDate, more) => ({ ...d.tasks[0], id, title, dueDate, repeat: null, subtasks: [], completed: false, completedAt: null, status: 'not-started', time: null, duration: null, projectId: null, ...more })
     const plus = (n) => new Date(new Date(`${day}T12:00:00`).getTime() + n * 86400000).toLocaleDateString('en-CA')
+    const made = `${day}T08:00:00`
+    d.dates = [...(d.dates ?? []), { id: 'jl', title: 'Time away', date: `${day.slice(0, 7)}-03`, endDate: `${day.slice(0, 7)}-25`, category: '', remindDays: [], yearly: false, notes: '', done: false, createdAt: made, updatedAt: made }]
     d.projects = [...d.projects, { id: 'jp', name: 'Paint the porch', color: '#4fc4b8', createdAt: `${day}T08:00:00`, targetDate: plus(20) }]
     d.tasks = [...d.tasks, t('j1', 'Buy the paint', plus(4), { projectId: 'jp' }), t('j2', 'Sand the rail', plus(9), { projectId: 'jp' }), t('j3', 'Early walk', day, { time: '08:00', duration: 60 }), t('j4', 'Walk with Sam', day, { time: '08:30', duration: 60 }), t('j5', 'Fix the gate', null, { category: 'household', priority: 'critical' })]
     window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
@@ -1105,8 +1270,9 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
     assert.ok(over[0] <= 1 && over[1] <= 1, `${name}: only the page itself scrolls (${over} over)`)
   }
   // Today is an open book: the tabs on top, the day by the hour on the left page and the list on the right, on ruled lines.
-  const [tabs, left, right] = [await box('.main .section-tabs'), await box('.jb-book > .is-left'), await box('.jb-book > .is-right')]
-  assert.ok(tabs.bottom <= left.y + 1 && Math.abs(left.right - right.x) <= 1 && Math.abs(left.bottom - right.bottom) <= 1, 'two pages under the tabs')
+  const [tabs, left, right] = [await box('.hb-tabs'), await box('.jb-book > .is-left'), await box('.jb-book > .is-right')]
+  assert.ok(tabs.bottom <= left.y + 1 && Math.abs(left.right - right.x) <= 1, 'two pages under the tabs')
+  await nothingScrolls('Today')
   assert.ok((await box('.jb-hours-area')).height > 400, 'the day is drawn by the hour')
   const [a, b] = [await box('[data-testid="ribbon-block"][aria-label^="Early walk"]'), await box('[data-testid="ribbon-block"][aria-label^="Walk with Sam"]')]
   assert.ok(a.right <= b.x + 1 && b.y > a.y && b.y < a.bottom, 'two tasks at one time stand side by side')
@@ -1116,13 +1282,35 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((t) => t.id === 'j3').completed)
   await fitsWindow('Today')
 
-  // The month is a ring binder that fills the window: the rings stand between Thursday and Friday, the months down the side.
+  // The month is a ring binder that fills the window: its weeks start on Sunday (Step 247), so the rings stand between Wednesday and Thursday, the months down the side.
   await goTo('Calendar')
   await page.locator('.jb-binder .month-grid').waitFor()
   await fitsWindow('Calendar')
-  const [thu, seam, fri, panel, binder] = [await box('.month-weekday >> nth=3'), await box('.jb-seam'), await box('.month-weekday >> nth=4'), await box('.jb-binder .day-panel'), await box('.jb-binder')]
-  assert.ok(thu.right <= seam.x && seam.right <= fri.x, `the rings cover no day (${thu.right}, ${seam.x} to ${seam.right}, ${fri.x})`)
+  const [wed, seam, thu, panel, binder] = [await box('.month-weekday >> nth=3'), await box('.jb-seam'), await box('.month-weekday >> nth=4'), await box('.jb-binder .day-panel'), await box('.jb-binder')]
+  assert.ok(wed.right <= seam.x && seam.right <= thu.x, `the rings cover no day (${wed.right}, ${seam.x} to ${seam.right}, ${thu.x})`)
   assert.ok(panel.right <= binder.right && binder.bottom <= (await page.evaluate(() => innerHeight)), 'the day is on the same page')
+  // Something that lasts for weeks (Step 248): each of its bars ends on its own last day, and what else is on a day stays inside it.
+  const size = page.viewportSize()
+  for (const [width, height] of [[1280, 820], [1210, 834], [834, 1210]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(300)
+    const { bars, wrong } = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('.month-cell')]
+      const bars = [...document.querySelectorAll('.month-bar')]
+      const right = (el) => el.getBoundingClientRect().right
+      const low = (el) => el.getBoundingClientRect().bottom
+      return {
+        bars: bars.length,
+        wrong: [
+          ...bars.filter((b) => Math.abs(right(b) - right(cells[cells.findIndex((c) => c.dataset.day === b.dataset.from) + Number(b.dataset.span) - 1])) > 3).map((b) => `bar from ${b.dataset.from}`),
+          ...cells.filter((c) => [...c.querySelectorAll('.month-items > *, .month-more')].some((el) => low(el) > low(c) + 1)).map((c) => `too much on ${c.dataset.day}`),
+        ],
+      }
+    })
+    assert.ok(bars >= 4, `a bar in each of its weeks (${bars})`)
+    assert.deepEqual(wrong, [], `the month at ${width}`)
+  }
+  await page.setViewportSize(size)
   await page.getByRole('navigation', { name: `Months of ${today.slice(0, 4)}` }).getByRole('button', { name: `January ${today.slice(0, 4)}` }).click()
   await page.getByTestId('planner-summary').filter({ hasText: 'January' }).waitFor()
   await page.locator('.jb-binder').getByRole('button', { name: 'Finances' }).click()
@@ -1167,7 +1355,396 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await nav('Today')
 })
 
-await step('The Journal look on the Wealth pages (Step 237): one leather folder a page, and paying a bill still works', async () => {
+await step('The Heirloom’s Travels, Air Force, Year and Settings pages (Step 246): the suitcase, the trip journal, the passport, the days, the gauges, the drawers, the album and the wastebasket, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const today = plus(0)
+    const year = today.slice(0, 4)
+    const stop = (id, trip, city, state, start, m = {}) => ({ id, trip, destination: city, city, state, country: 'United States', start, end: start, rating: 9, cost: null, with: '', transport: 'Car', stay: '', purpose: '', type: '', highlights: '', notes: '', visitAgain: '', ...m })
+    const did = (id, name, trip, category, rating, favorite) => ({ id, name, trip, trips: [trip], city: '', state: '', country: 'United States', category, date: `${year}-01-01`, rating, favorite, recommend: 'yes', notes: '', venue: '' })
+    const trip = (id, name, m) => ({ id, name, destination: name, status: 'completed', budget: null, finalCost: null, stay: '', transport: '', companions: '', nextStep: '', notes: '', costs: [], excursions: [], ...m })
+    d.travel = {
+      trips: [
+        trip('ht1', 'Utah', { destination: 'Moab, Utah', startDate: plus(30), endDate: plus(33), status: 'booked', budget: 1500, stay: 'Desert Rose Inn', costs: [{ id: 'hc', category: 'Hotel', amount: 610 }], itinerary: { flights: [{ id: 'hf', route: 'CMH → SLC', date: plus(30), depart: '9:40', arrive: '11:55', seat: '14A' }], days: { [plus(30)]: [{ id: 'hi', time: '2:00', text: 'Pick up the car' }] } } }),
+        trip('ht2', 'The coast', { status: 'idea' }),
+        trip('ht3', 'Chicago', { startDate: `${year}-01-01`, endDate: `${year}-01-01`, finalCost: 486 }),
+      ],
+      bucket: [],
+      stops: [stop('hs1', 'Chicago', 'Chicago', 'Illinois', `${year}-01-01`, { highlights: 'Wind, pie and the river.', visitAgain: 'yes' }), stop('hs2', 'Lake cabin', 'Kuttawa', 'Kentucky', '2024-07-03', { rating: 10 })],
+      experiences: [did('hx1', 'River boat tour', 'Chicago', 'Tour', 9, true), did('hx2', 'Rope swing', 'Lake cabin', 'Outdoor Adventure', 8, false)],
+      places: { states: ['Illinois', 'Kentucky'], countries: [{ name: 'United States', continent: 'North America', territory: false }] },
+    }
+    d.airforce = { start: plus(-10), test: plus(60), workoutDays: '135', items: { ch01: { done: plus(-9), minutes: 55 } }, base: { pushups: 28, situps: 35 }, group: 'm0', afqt: 75, scores: [{ id: 'hq1', what: 'afqt', date: plus(-8), value: 48 }, { id: 'hq2', what: 'afqt', date: plus(-2), value: 61 }] }
+    d.books = { items: [{ id: 'hb', title: 'The Martian', author: 'Andy Weir', status: 'finished', finishedOn: today, rating: 5, notes: '', isbn: '', createdAt: `${year}-01-01T12:00:00` }], goals: {} }
+    d.moments = [{ id: 'hm', date: `${year}-01-01`, title: 'Garden beds', kind: 'Home', note: 'Worth it.', createdAt: `${year}-01-01T00:00:00Z`, updatedAt: `${year}-01-01T00:00:00Z` }]
+    d.trash = [{ id: 'htr', kind: 'task', at: new Date().toISOString(), index: 0, items: [{ id: 'hz', title: 'Call the plumber', category: 'personal', priority: 'medium', dueDate: today, completed: false, createdAt: `${today}T00:00:00` }] }]
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const size = page.viewportSize()
+  const data = (f) => page.waitForFunction(`(${f})(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))`)
+  /** Turn to a page and look at it at a computer's and a small window's size: its two halves side by side, nothing across the fold or off the side, no faint words. */
+  const lies = async (n, paper, halves = '.jm-spread > .jm-page') => {
+    await bookPage(n)
+    await page.locator(`.main ${paper}`).first().waitFor({ state: 'attached' })
+    for (const width of [size.width, 1000]) {
+      await page.setViewportSize({ width, height: size.height })
+      const at = await page.evaluate((sel) => {
+        const [l, r] = [...document.querySelectorAll(`.main ${sel}`)].map((el) => el.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+        const main = document.querySelector('.main')
+        return { beside: l.right < r.left, over: main.scrollWidth - main.clientWidth }
+      }, halves)
+      assert.ok(at.beside, `${n}: two pages side by side at ${width}`)
+      assert.ok(at.over <= 0, `${n}: fits at ${width} (${at.over} over)`)
+      await nothingScrolls(`${n} at ${width}`)
+      assert.deepEqual(await page.evaluate(acrossTheFold), [], `${n}: no paper lies across the fold at ${width}`)
+      assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${n} at ${width}`)
+    }
+    await page.setViewportSize(size)
+  }
+
+  // Trips: the label on the suitcase opens the next trip on 410, and a window still covers the whole book.
+  await lies(401, '.jt-case')
+  await show(page.getByTestId('trip-card').getByText('$486.00 final cost'))
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Edit trip Chicago' }))).click()
+  const over = await page.locator('.modal-backdrop').boundingBox()
+  assert.ok(over.x <= 0 && over.width >= size.width && over.height >= size.height, 'the form covers the whole window, not one page')
+  await page.keyboard.press('Escape')
+  await page.locator('.modal-backdrop').waitFor({ state: 'detached' })
+  await page.getByTestId('suitcase').getByRole('button', { name: /Utah/ }).click()
+  await show(page.locator('.js-receipt'))
+  await lies(410, '.js-receipt', '.js-spread > *')
+
+  // The journal: turn to another trip, and heart an experience.
+  await lies(402, '.jt-worth')
+  await page.getByTestId('journal-trip').getByText('Wind, pie and the river.').waitFor()
+  await (await show(page.getByTestId('journal-trips').getByRole('button', { includeHidden: true, name: 'Lake cabin' }))).click()
+  await page.getByTestId('journal-trip').getByText('Kuttawa').waitFor()
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Favourite: Rope swing' }))).click()
+  await data((d) => d.travel.experiences.find((e) => e.id === 'hx2').favorite)
+
+  // The passport: a state you press gets its stamp.
+  await lies(404, '.jt-visas')
+  assert.equal(await page.getByTestId('travel-stamp').count(), 2)
+  await (await show(page.getByTestId('places-states').getByRole('button', { includeHidden: true, name: 'Ohio', exact: true }))).click()
+  await show(page.getByTestId('travel-stamps').getByRole('button', { includeHidden: true, name: 'Open Ohio' }))
+  await data((d) => d.travel.places.states.includes('Ohio'))
+
+  // Day by day: the boarding pass, four days, and a day opens the trip plan.
+  await lies(412, '.jt-pass')
+  assert.equal(await page.getByTestId('trip-day').count(), 4)
+  await (await show(page.getByTestId('trip-day').getByRole('button', { includeHidden: true, name: 'Plan this day' }).first())).click()
+  await page.getByRole('tab', { name: 'Schedule', selected: true }).waitFor()
+
+  // Air Force: gauges, the road, a drawer of cards and the standards.
+  await lies(801, '.jf-panel')
+  assert.equal(await page.getByTestId('af-gauges').getByRole('listitem', { includeHidden: true }).count(), 4)
+  await lies(803, '.jf-road')
+  await show(page.getByRole('img', { includeHidden: true, name: 'Practice AFQT scores 48, 61, goal 75' }))
+  await lies(805, '.jf-drawers')
+  await (await show(page.getByTestId('af-deck').first().getByRole('button', { includeHidden: true }))).click()
+  await show(page.getByText('Press a drawer to practice that deck.'))
+  await lies(807, '.jf-taped')
+
+  // The Year: the album and the string of moments.
+  await lies(901, '.yr-six')
+  await show(page.getByRole('img', { includeHidden: true, name: 'Books finished: The Martian' }))
+  await lies(903, '.jy-card')
+  await show(page.getByTestId('lt-row').filter({ hasText: 'Garden beds' }).first())
+
+  // Settings: the pockets, and taking a task back out of the wastebasket.
+  await lies(990, '.jz-basket', '.jz-settings > *')
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Put back Call the plumber' }))).click()
+  await data((d) => d.tasks.some((t) => t.id === 'hz') && !d.trash?.length)
+  await show(page.getByTestId('wastebasket').getByText('Nothing in it.'))
+
+  // In Navy & gold: the pages as they were.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  for (const name of ['Travel', 'Air Force', 'Year in review']) {
+    await goTo(name)
+    await page.locator('.main h1').first().waitFor()
+    assert.equal(await page.locator('.jm-spread, [class*="jt-"], [class*="jf-"], [class*="jy-"]').count(), 0, `${name}: nothing of the Heirloom's`)
+  }
+  await nav('Today')
+})
+
+await step('The Heirloom’s Library, Kitchen and Health pages (Step 245): the shelf, a book’s own page, recipe cards, the chalkboard, the tape measure and the clipboard, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const today = plus(0)
+    const year = today.slice(0, 4)
+    const book = (id, title, author, status, m = {}) => ({ id, title, author, status, notes: '', isbn: '', createdAt: `${year}-01-01T12:00:00`, ...m })
+    d.books = {
+      items: [
+        book('hb1', 'Monte Cristo', 'A. Dumas', 'reading', { progress: 30, notes: 'Keep a list of names.' }),
+        book('hb2', 'The Martian', 'Andy Weir', 'finished', { finishedOn: today, rating: 5 }),
+        book('hb3', 'Project Hail Mary', 'Andy Weir', 'finished', { finishedOn: `${year}-01-01`, rating: 4 }),
+        book('hb4', 'Desert Solitaire', 'Edward Abbey', 'want'),
+      ],
+      goals: { [year]: 4 },
+    }
+    const recipe = (id, name, section, m = {}) => ({ id, name, section, summary: '', serves: '4', totalMin: 30, prepMin: 10, cookMin: 20, calories: 420, protein: 31, carbs: 30, fat: 12, ingredients: ['1 cup orzo'], steps: ['Cook it.'], swaps: [], storage: '', reheating: '', freezerLife: '', freezerReheat: '', tip: '', notes: '', favorite: false, createdAt: `${year}-01-01T12:00:00`, ...m })
+    const cell = (v) => (v?.startsWith('hr') ? { recipeId: v, text: '' } : { recipeId: null, text: v ?? '' })
+    const row = (...m) => ({ breakfast: cell(m[0]), lunch: cell(m[1]), dinner: cell(m[2]), snack: cell(m[3]) })
+    const week = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+    d.recipes = {
+      items: [recipe('hr1', 'Skillet chili', 'dinner', { ingredients: ['2 lb ground beef', '2 cans black beans', '1 onion'], steps: ['Brown the beef.', 'Simmer.'], swaps: ['Beef: turkey'], freezerLife: '3 months', tip: 'Double the beans.' }), recipe('hr2', 'Lemon orzo soup', 'dinner')],
+      plan: Object.fromEntries(week.map((w) => [w, row('', '', 'hr1', '')])),
+      grocery: [{ id: 'hg1', text: '3 lemons', aisle: 'produce', done: false, from: ['Lemon orzo soup'] }, { id: 'hg2', text: 'Paper towels', aisle: 'other', done: false, from: [] }],
+    }
+    const day = (n, m) => ({ date: plus(-n), bedtime: '22:45', wake: '06:15', energy: 6, weight: null, runMiles: null, runSeconds: null, pushups: null, situps: null, plankSeconds: null, workoutDone: false, notes: '', ...m })
+    const lift = { title: 'Legs', run: '', exercises: ['Squat 5 × 5', 'Plank 3 × 45 sec'] }
+    d.health = { ...d.health, entries: [day(0, { weight: 178, runMiles: 2.5, runSeconds: 1300, pushups: 28 }), day(1, { bedtime: '00:30', notes: 'up late' }), day(2, { weight: 180 })], workout: { enabled: true, days: Array.from({ length: 7 }, () => lift) } }
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const size = page.viewportSize()
+  const data = (f) => page.waitForFunction(`(${f})(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))`)
+  const turnTo = async (n) => {
+    const to = page.locator('.hb-jump input')
+    await to.fill(String(n))
+    await to.press('Enter')
+  }
+  /** Both pages side by side at a computer's and a small window's size, nothing across the fold or off the side, no faint words. */
+  const lies = async (name, paper, chapter) => {
+    await page.locator(`.main ${paper}`).first().waitFor({ state: 'attached' })
+    for (const width of [size.width, 1000]) {
+      await page.setViewportSize({ width, height: size.height })
+      const at = await page.evaluate(() => {
+        const [l, r] = [...document.querySelectorAll('.main .jm-spread > .jm-page')].map((el) => el.getBoundingClientRect())
+        const main = document.querySelector('.main')
+        return { beside: l.right < r.left && Math.abs(l.top - r.top) < 4, over: main.scrollWidth - main.clientWidth, chapter: main.dataset.chapter }
+      })
+      assert.ok(at.beside, `${name}: two pages side by side at ${width}`)
+      assert.ok(at.over <= 0, `${name}: fits at ${width} (${at.over} over)`)
+      assert.equal(at.chapter, chapter)
+      await nothingScrolls(`${name} at ${width}`)
+      assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold at ${width}`)
+      assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name} at ${width}`)
+    }
+    await page.setViewportSize(size)
+  }
+
+  // The Library: two spines and two gaps, reading on, and every book on 503.
+  await goTo('Books')
+  await page.getByRole('heading', { level: 1, name: 'Two of four' }).waitFor()
+  await lies('Books', '.jr-reading', 'library')
+  assert.equal(await page.getByTestId('book-shelf').getByRole('button').count(), 2)
+  assert.equal(await page.locator('.jr-gap').count(), 2)
+  await page.getByRole('button', { name: 'Monte Cristo: 5% further' }).click()
+  await page.getByTestId('reading-now').getByText('35%').waitFor()
+  await data((d) => d.books.items.find((b) => b.id === 'hb1').progress === 35)
+  await turnTo(503)
+  await page.getByRole('heading', { level: 1, name: 'Every book' }).waitFor()
+  await lies('All books', '.jr-all', 'library')
+  await show(page.getByTestId('book-authors').getByText('2 books'))
+  await page.getByRole('searchbox', { name: 'Search books' }).fill('monte')
+  assert.equal(await page.getByTestId('book-row').count(), 1)
+  await page.locator('.books-table').getByRole('button', { name: /Monte Cristo/ }).click()
+
+  // A book: its notes are written on the page and kept, and the form still opens.
+  await page.getByTestId('book-page').waitFor()
+  await lies('a book', '.jr-one', 'library')
+  await page.getByLabel('Your notes on this book').fill('Half of these people are the same man.')
+  await data((d) => d.books.items.find((b) => b.id === 'hb1').notes === 'Half of these people are the same man.')
+  await page.getByRole('button', { name: 'Edit book' }).click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await turnTo(501)
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Start reading Desert Solitaire' }))).click()
+  await data((d) => d.books.items.find((b) => b.id === 'hb4').status === 'reading')
+
+  // The Kitchen (Step 251): a page for each kind of recipe, with the one that is picked beside the list.
+  assert.deepEqual(await page.locator('.hb-tabs button').count(), 2)
+  await goTo('Recipes')
+  await page.getByText('No breakfast recipes yet.').waitFor()
+  assert.deepEqual(await page.locator('.hb-tabs button').allTextContents(), ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Sides', 'Meal prep', 'Favourites', 'Meal plan', 'Groceries'])
+  await turnTo(605)
+  await page.getByRole('heading', { level: 1, name: 'Dinner' }).waitFor()
+  await lies('Dinner', '.jk-one', 'kitchen')
+  const recipePage = page.getByTestId('recipe-page')
+  await recipePage.getByRole('heading', { name: 'Skillet chili' }).waitFor() // on tonight, so it is open
+  await page.getByTestId('recipe-item').filter({ hasText: 'Lemon orzo soup' }).click()
+  await recipePage.getByRole('heading', { name: 'Lemon orzo soup' }).waitFor()
+  assert.deepEqual(await recipePage.getByTestId('recipe-stamp').allTextContents(), ['High protein'])
+  await page.getByTestId('recipe-item').filter({ hasText: 'Skillet chili' }).click()
+  await recipePage.getByRole('heading', { name: 'Skillet chili' }).waitFor()
+  assert.deepEqual(await recipePage.getByTestId('recipe-stamp').allTextContents(), ['High protein', 'Freezer'])
+  // A star puts it on the page of favourites.
+  await recipePage.getByRole('button', { name: 'Add to favourites' }).click()
+  await turnTo(613)
+  await recipePage.getByRole('heading', { name: 'Skillet chili' }).waitFor()
+  assert.equal(await page.getByTestId('recipe-item').count(), 1)
+  await turnTo(605)
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More servings' }).click()
+  await show(page.getByTestId('recipe-page').getByText('4 lb ground beef'))
+  await page.getByRole('button', { name: 'Add to grocery list' }).click()
+  await data((d) => d.recipes.grocery.some((g) => g.text === '4 lb ground beef'))
+
+  // Changed in its form, the recipe starts again from what it is written for.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Serves').fill('2')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await page.getByTestId('recipe-page').getByText('serves 2').waitFor()
+  await show(page.getByTestId('recipe-page').getByText('2 lb ground beef'))
+
+  // The meal plan on the board, and the list by the parts of the store.
+  await turnTo(615)
+  await page.getByTestId('kitchen-tonight').getByText('Skillet chili').waitFor()
+  await lies('Meal plan', '.jk-plan', 'kitchen')
+  assert.equal(await page.getByTestId('plan-recipes').getByRole('listitem').count(), 1)
+  const lunch = page.getByLabel('Tue Lunch', { exact: true })
+  await lunch.fill('lemon orzo soup')
+  await lunch.press('Enter')
+  await data((d) => d.recipes.plan.tue.lunch.recipeId === 'hr2')
+  await show(page.getByTestId('plan-recipes').getByText('Tue lunch'))
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Clear week' }))).click()
+  const ask = page.locator('.modal-backdrop')
+  await ask.waitFor()
+  const over = await ask.boundingBox()
+  assert.ok(over.x <= 0 && over.width >= size.width && over.height >= size.height, 'the question covers the whole window, not one page')
+  await page.keyboard.press('Escape')
+  await ask.waitFor({ state: 'detached' })
+  await turnTo(617)
+  await lies('Groceries', '.jk-grocery', 'kitchen')
+  await (await show(page.getByTestId('grocery-pane').getByRole('checkbox', { includeHidden: true, name: 'Paper towels' }))).check()
+  await data((d) => d.recipes.grocery.find((g) => g.id === 'hg2').done)
+
+  // Health: the night circled, the tape at today's weight, and the workout ticked off on its ticket.
+  await goTo('Health')
+  await page.getByText('7h 30m', { exact: true }).first().waitFor()
+  await lies('Health', '.jv-health', 'health')
+  await show(page.getByRole('region', { includeHidden: true, name: 'Weight 178 pounds' }))
+  await (await show(page.getByTestId('workout-tickets').getByRole('button', { includeHidden: true, name: 'Mark done' }))).click()
+  await data((d) => d.health.entries[0].workoutDone)
+  await turnTo(703)
+  await page.getByRole('heading', { level: 1, name: 'Workouts' }).waitFor()
+  await lies('Workouts', '.jv-log', 'health')
+  await show(page.locator('.jv-sheet').getByText('Squat 5 × 5'))
+  assert.equal(await page.getByTestId('weekly-miles').getByRole('listitem').count(), 8)
+  await show(page.locator('.health-table').getByText('up late'))
+
+  // In Navy & gold: the pages as they were.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Recipes')
+  await page.locator('.recipes-layout').waitFor()
+  assert.equal(await page.locator('.jm-spread').count(), 0)
+  await nav('Today')
+})
+
+await step('The Heirloom’s Plan pages (Step 244): folders and the ruler, a project’s blueprint, notes on a board, the habit quilt, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const at = (n) => new Date(Date.now() + n * 86400000).toISOString()
+    const task = (id, title, projectId, dueDate, done) => ({ ...d.tasks[0], id, title, projectId, dueDate, notes: '', subtasks: [], repeat: null, status: done ? 'completed' : 'not-started', completed: Boolean(done), completedAt: done ? at(-1) : null, createdAt: at(-9), updatedAt: at(-1) })
+    const project = (id, name, targetDate, m = {}) => ({ id, name, color: '#4fc4b8', description: '', targetDate, completed: false, completedAt: null, createdAt: at(-20), updatedAt: at(-1), ...m })
+    d.projects = [project('q1', 'Paint the porch', plus(20)), project('q2', 'Photo boxes', null), project('q3', 'Hall closet', plus(0), { completed: true, completedAt: at(0), completedOn: plus(0) })]
+    d.tasks = [task('qt1', 'Sand the rails', 'q1', plus(-1), true), task('qt2', 'Buy the paint', 'q1', plus(3)), task('qt3', 'First coat', 'q1', plus(9)), task('qt4', 'Sort the boxes', 'q2', plus(-2))]
+    const note = (id, title, body, m = {}) => ({ id, title, body, category: null, day: null, pinned: false, taskId: null, createdAt: at(-3), updatedAt: at(-3), ...m })
+    d.notes = [note('qn1', 'Packing list', 'Boots\nHeadlamp\nMap', { pinned: true }), note('qn2', 'Tire size', '225/60 R17'), note('qn3', 'Gift ideas', 'Gloves')]
+    const log = Object.fromEntries([0, 1, 2, 3, 4].map((n) => [plus(-n), 20]))
+    d.habits = [{ id: 'qh', name: 'Read', target: 20, unit: 'pages', period: 'day', createdAt: at(-60), log }]
+    d.routines = [{ id: 'qr', name: 'Morning reset', timeOfDay: 'morning', days: [0, 1, 2, 3, 4, 5, 6], steps: [{ id: 's1', title: 'Make the bed' }], checks: { [plus(-1)]: ['s1'] }, createdAt: at(-4) }]
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const size = page.viewportSize()
+  /** Both pages side by side at a computer's and a small window's size, nothing across the fold or off the side, no faint words. */
+  const lies = async (name, paper) => {
+    await page.locator(`.main ${paper}`).first().waitFor({ state: 'attached' })
+    for (const width of [size.width, 1000]) {
+      await page.setViewportSize({ width, height: size.height })
+      const at = await page.evaluate(() => {
+        const [l, r] = [...document.querySelectorAll('.main .jm-spread > .jm-page')].map((el) => el.getBoundingClientRect())
+        const main = document.querySelector('.main')
+        return { beside: l.right < r.left && Math.abs(l.top - r.top) < 4, over: main.scrollWidth - main.clientWidth, chapter: main.dataset.chapter }
+      })
+      assert.ok(at.beside, `${name}: two pages side by side at ${width}`)
+      assert.ok(at.over <= 0, `${name}: fits at ${width} (${at.over} over)`)
+      assert.equal(at.chapter, 'plan')
+      await nothingScrolls(`${name} at ${width}`)
+      assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold at ${width}`)
+      assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name} at ${width}`)
+    }
+    await page.setViewportSize(size)
+  }
+
+  // Projects: the folders, the road, all of them side by side, what is late and what was finished on time.
+  await goTo('Projects')
+  await lies('Projects', '.jq-projects')
+  assert.equal(await page.getByTestId('project-row').count(), 2)
+  await show(page.getByTestId('project-road').getByText(/2 tasks left and 20 days to go/))
+  assert.equal(await page.getByTestId('projects-side').getByRole('listitem').count(), 2)
+  await show(page.getByTestId('projects-late').getByText('1 task late, in Photo boxes.'))
+  await show(page.getByText('1 of 1'))
+  await (await show(page.getByTestId('project-finished').filter({ hasText: 'Hall closet' }))).click()
+  await page.getByTestId('project-blueprint').getByText('Finished').waitFor()
+  await goTo('Projects')
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Write it down' }))).click()
+  await page.getByRole('dialog', { name: 'New project' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+
+  // A project: ticking a step lays a board in the house.
+  await (await show(page.getByTestId('projects-side').getByRole('button', { includeHidden: true, name: /Paint the porch/ }))).click()
+  await page.getByTestId('project-blueprint').getByRole('img', { name: '1 of 3 tasks done' }).waitFor()
+  await lies('a project', '.jq-project')
+  await show(page.getByTestId('blueprint-next').getByText('Buy the paint'))
+  const steps = page.getByTestId('project-tasks')
+  await show(steps.getByText('Sand the rails')) // a few finished steps show from the start
+  await page.keyboard.press('Escape') // (they can be on the list's note, which has only what the page doesn't)
+  await (await show(steps.getByRole('button', { includeHidden: true, name: 'Mark "Buy the paint" as done' }))).click()
+  await page.getByTestId('project-blueprint').getByRole('img', { name: '2 of 3 tasks done' }).waitFor()
+  await page.getByTestId('blueprint-next').getByText('First coat').waitFor()
+  assert.equal(await page.getByTestId('stat-project-done').locator('b').textContent(), '2 of 3')
+  await (await show(steps.getByRole('button', { includeHidden: true, name: /Hide 2 finished tasks/ }))).click()
+  await page.waitForFunction(() => ![...document.querySelectorAll('.main:not(.is-picture) [data-testid="project-tasks"] .task-title')].some((el) => el.textContent === 'Sand the rails'))
+  await page.keyboard.press('Escape')
+
+  // Notes: each pinned paper shows its lines; pick one, search, and write on the pad.
+  await goTo('Notes')
+  await lies('Notes', '.jq-notes')
+  await page.getByTestId('note-item').first().getByText(/Boots\s+Headlamp\s+Map/).waitFor()
+  await page.getByTestId('note-item').filter({ hasText: 'Tire size' }).click()
+  await page.getByTestId('note-item').filter({ hasText: 'Tire size' }).getByText('Open on the right').waitFor()
+  await page.getByLabel('Note text').fill('225/60 R17, four of them')
+  await page.getByTestId('note-item').filter({ hasText: 'four of them' }).waitFor()
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('gloves')
+  assert.equal(await page.getByTestId('note-item').count(), 1)
+
+  // Habits, History: the year as a quilt, with the last 12 weeks, the runs and the routines.
+  await goTo('Habits')
+  await page.getByRole('group', { name: 'Habits view' }).getByRole('button', { name: 'History' }).click()
+  await page.getByRole('heading', { level: 1, name: 'A year of habits' }).waitFor()
+  await lies('Habit history', '.jq-history')
+  assert.equal(await page.getByTestId('quilt-row').locator('td').count(), 12)
+  assert.equal(await page.getByTestId('history-row').getByTestId('history-streak').textContent(), '5 days')
+  await show(page.getByTestId('habit-runs').getByText('5 days'))
+  await show(page.getByTestId('routine-kept').getByText(/^1 of [34] days$/))
+
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Notes')
+  assert.equal(await page.locator('.jm-spread').count(), 0)
+  await nav('Today')
+})
+
+await step('The Heirloom’s Money pages (Steps 237, 243): two drawn pages each, with the same figures, and paying a bill still works', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -1197,45 +1774,69 @@ await step('The Journal look on the Wealth pages (Step 237): one leather folder 
 
   // Every page: its title first, then the folder's tabs, then its papers inside the folder; nothing runs off the side.
   const papers = {
-    'Wealth overview': '.wo-band',
+    'Wealth overview': '.jm-roll',
     Transactions: '[data-testid="tx-table"]',
-    Bills: '.bl-nextbar',
-    'Net worth': '.nw-strip',
-    Savings: '.sg-table',
-    Debt: '.nw-strip',
-    Investments: '.nw-strip',
-    'Card Guide': '.jw-wallet',
-    'Monthly Report': '.nw-strip',
+    Bills: '.jm-envelope',
+    'Net worth': '.ji-worth',
+    Savings: '.jm-jar',
+    Debt: '.jm-paying',
+    Investments: '.jm-certificate',
+    'Card Guide': '.jm-wallet',
+    'Monthly Report': '.jm-story',
   }
   for (const [name, paper] of Object.entries(papers)) {
     await goTo(name)
-    await page.locator(`.main ${paper}`).first().waitFor()
+    await page.locator(`.main ${paper}`).first().waitFor({ state: 'attached' })
     const at = await page.evaluate((sel) => {
       const rect = (el) => el.getBoundingClientRect()
       const main = document.querySelector('.main')
-      const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
-      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: document.documentElement.scrollWidth - innerWidth }
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, chapter: main.dataset.chapter, wide: document.documentElement.scrollWidth - innerWidth }
     }, paper)
     assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
-    assert.ok(at.folder, `${name}: the papers lie in the leather folder`)
+    assert.equal(at.chapter, 'money', `${name}: on Money's green paper`)
+    assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold`)
     assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
+    assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
+    if (name === 'Transactions') continue
+    // Its two pages stay beside each other in a small window too, and nothing sticks out of them (a tilted paper may, by a hair).
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 1000, height: 760 })
+    const pages = await page.locator('.jm-page').evaluateAll((list) => list.map((el) => ({ x: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right, over: el.scrollWidth - el.clientWidth })))
+    assert.equal(pages.length, 2, `${name}: a left and a right page`)
+    assert.ok(pages[0].right < pages[1].x, `${name}: side by side at 1000px`)
+    assert.ok(pages.every((p) => p.over <= 8), `${name}: fits its pages at 1000px (${pages.map((p) => p.over)})`)
+    await page.setViewportSize(size)
   }
 
-  // The parts only this look has: the drawn line, the wallet, and the stamp on the next bill.
-  assert.match(await page.locator('.rp-budget-row .jw-bar').first().locator('i').getAttribute('style'), /width/)
+  // What is drawn holds the real figures: the headline, the till roll, the jar, the certificate, the cards.
+  assert.match(await page.getByTestId('report-headline').textContent(), /You kept \$1,556/)
+  await goTo('Wealth overview')
+  assert.match(await page.locator('.jm-roll-net').textContent(), /1,813\.60/)
+  assert.match(await page.locator('.jm-roll').textContent(), /Checking2,840\.00\+.*Everyday card86\.40−.*Car loan3,150\.00−/)
+  await page.locator('.jm-turnto').getByRole('button', { name: /^Goals/ }).click()
+  await page.getByTestId('goal-jar').filter({ hasText: '33%' }).getByRole('button', { name: 'Change New laptop' }).waitFor()
+  await goTo('Investments')
+  assert.equal(await page.getByTestId('stat-investments').textContent(), '$2,210')
   await goTo('Card Guide')
-  await page.locator('.jw-wallet').getByText('Everyday card').waitFor()
+  await page.locator('.jm-wallet').getByText('Everyday card').waitFor()
+  await page.getByRole('button', { name: 'Edit rates for Everyday card' }).waitFor()
+  // The next bill's envelope: marked paid, it is stamped and its line is ticked.
   await goTo('Bills')
-  await page.locator('.bl-nextbar .jw-stamp').waitFor()
-  await page.locator('.bl-nextbar').getByRole('button', { name: 'Mark "Water" paid' }).click()
+  const water = page.getByTestId('bill-envelope').filter({ hasText: 'Water' })
+  await water.getByText('$38.00').waitFor()
+  await water.getByRole('button', { name: 'Mark "Water" paid' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Record $38.00' }).click()
   await page.locator('.bl-due-table tr.is-paid').filter({ hasText: 'Water' }).waitFor()
+  await page.locator('.jm-envelope.is-paid .jm-paid').waitFor()
+  await page.locator('.page-tools').getByRole('button', { name: 'History' }).click()
+  await page.getByTestId('paid-row').first().waitFor()
+  assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on the bill history')
 
   // Back in Navy & gold none of it is there, and the money is as it was.
   await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
   await reloadToToday()
   await goTo('Wealth overview')
-  assert.equal(await page.locator('[class*="jw-"]').count(), 0)
+  assert.equal(await page.locator('[class*="jw-"], [class*="jm-"]').count(), 0)
   assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget)), JSON.stringify(JSON.parse(before).budget))
   await nav('Today')
 })
@@ -1292,7 +1893,7 @@ await step('The Journal look on Budget and Habits (Step 241): the ledger with it
   await page.locator('.jg-page').getByLabel('Planned for Groceries').waitFor()
   await fits('Budget, the plan')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Reports' }).click()
+  await page.getByRole('navigation', { name: 'Pages in Money' }).getByRole('button', { name: 'Reports' }).click()
   await page.locator('.jg-book').waitFor({ state: 'detached' })
 
   // Habits: a square for every day of the month; one opens that day, and a step of a routine ticks right here.
@@ -1308,9 +1909,9 @@ await step('The Journal look on Budget and Habits (Step 241): the ledger with it
   await page.getByTestId('sheet-panel').getByRole('button', { name: 'Add', exact: true }).click()
   await page.locator(`.jh-sq.is-met[data-day="${today}"]`).waitFor()
   await page.getByTestId('sheet-panel').getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Tick "Plan the day" (Morning reset)' }).click()
-  await page.getByTestId('routine-count').getByText('1 of 2 steps today').waitFor()
-  await page.getByTestId('jh-sleep').getByText('7h 30m').first().waitFor()
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Tick "Plan the day" (Morning reset)' }))).click()
+  await show(page.getByTestId('routine-count').getByText('1 of 2 steps today'))
+  await show(page.getByTestId('jh-sleep').getByText('7h 30m').first())
   await page.waitForFunction((day) => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     return d.habits[0].log[day] === 20 && d.routines[0].checks[day]?.join() === 's2'
@@ -1331,13 +1932,13 @@ await step('The Journal look on Budget and Habits (Step 241): the ledger with it
   await reloadToToday()
   await goTo('Budget')
   await page.getByTestId('budget-hero').waitFor()
-  assert.equal(await page.locator('[class*="jg-"], [class*="jh-"], [class*="je-"]').count(), 0)
+  assert.equal(await page.locator('[class*="jg-"], [class*="jh-"]').count(), 0)
   await goTo('Habits & Routines')
   assert.deepEqual(await page.getByRole('group', { name: 'Habits view' }).getByRole('button').allTextContents(), ['Week', 'History'])
   await nav('Today')
 })
 
-await step('The Journal look on the Life pages (Step 238): one olive folder a page, the trip as a scrapbook (Step 240), and starting a book and ticking a goal still work', async () => {
+await step('The Journal look on the Life pages (Step 238): each chapter on its own paper, the trip as a scrapbook (Step 240), and starting a book and ticking a goal still work', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -1350,7 +1951,7 @@ await step('The Journal look on the Life pages (Step 238): one olive folder a pa
       bucket: [{ id: 'jb', title: 'Ride a zip line', category: 'Adventure', priority: 'medium', status: 'not-started' }],
     }
     d.books = { items: [book('jk1', 'Atomic Habits', 'finished', { rating: 5, finishedOn: today }), book('jk2', 'Deep Work', 'want')], goals: { [today.slice(0, 4)]: 12 } }
-    d.recipes = { ...d.recipes, items: [{ id: 'jr', title: 'Lemon chicken and rice', section: 'dinner', summary: '', ingredients: ['1 lb chicken breasts', '1 lemon'], steps: ['Bake until done.'] }] }
+    d.recipes = { ...d.recipes, items: [{ id: 'jr', name: 'Lemon chicken and rice', section: 'dinner', summary: '', ingredients: ['1 lb chicken breasts', '1 lemon'], steps: ['Bake until done.'] }] }
     d.health = { ...d.health, entries: [{ date: today, bedtime: '22:45', wake: '06:15', energy: 6, pushups: 28 }] }
     d.airforce = { start: plus(-2), test: plus(60), workoutDays: '456', items: {}, base: { pushups: 28, situps: 35 }, group: 'm0' }
     window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
@@ -1361,49 +1962,48 @@ await step('The Journal look on the Life pages (Step 238): one olive folder a pa
 
   // Every page: its title first, then its papers inside the folder; nothing runs off the side or past the end.
   const papers = {
-    Travel: '.js-receipt',
+    Travel: '[data-testid="suitcase"]',
     'Bucket List': '[data-testid="bucket-row"]',
     Books: '[data-testid="jl-slip"]',
-    Recipes: '.recipes-layout',
+    Recipes: '.recipe-list-card',
     Health: '[data-testid="jl-energy"]',
-    'Air Force': '[data-testid="af-today"]',
+    'Air Force': '[data-testid="af-gauges"]',
     'Year in review': '.yr-six',
   }
+  const chapters = { Travel: 'travels', 'Bucket List': 'travels', Books: 'library', Recipes: 'kitchen', Health: 'health', 'Air Force': 'airforce', 'Year in review': 'year' }
   for (const [name, paper] of Object.entries(papers)) {
     await goTo(name)
-    await page.locator(`.main ${paper}`).first().waitFor()
+    await page.locator(`.main ${paper}`).first().waitFor({ state: 'attached' })
     const at = await page.evaluate((sel) => {
       const rect = (el) => el.getBoundingClientRect()
       const main = document.querySelector('.main')
-      const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
       const root = document.documentElement
-      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: main.matches('.is-scrap') ? getComputedStyle(main).backgroundImage.includes('kraft') : folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, chapter: main.dataset.chapter, wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
     }, paper)
     if (name !== 'Travel') assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
-    assert.ok(at.folder, `${name}: the papers lie in the olive folder, or on Travel's kraft pages`)
+    assert.equal(at.chapter, chapters[name], `${name}: on its own chapter's paper`)
     assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
     assert.ok(at.long <= 0, `${name}: only the page scrolls, not the window (${at.long} over)`)
   }
 
   // The parts only this look has, and the pages still doing their work.
-  await goTo('Travel')
-  const hotel = page.getByRole('checkbox', { name: 'Hotel is booked' })
-  await hotel.check()
+  await bookPage(410)
+  const hotel = page.getByRole('checkbox', { includeHidden: true, name: 'Hotel is booked' })
+  await (await show(hotel)).check()
   await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.trips[0].costs[0].booked)
-  await page.getByTestId('js-ruler').waitFor()
-  await page.getByRole('button', { name: 'Trip costs: open costs and budget' }).click()
+  await show(page.getByTestId('js-ruler'))
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Trip costs: open costs and budget' }))).click()
   await page.getByRole('tab', { name: 'Costs', selected: true }).waitFor()
   await goTo('Books')
-  await page.getByTestId('jl-slip').getByText('Atomic Habits').waitFor()
-  await page.getByRole('button', { name: 'Start reading Deep Work' }).click()
+  await show(page.getByTestId('jl-slip').getByText('Atomic Habits'))
+  await (await show(page.getByRole('button', { includeHidden: true, name: 'Start reading Deep Work' }))).click()
   await page.locator('.bo-reading').getByText('Deep Work').waitFor()
   await goTo('Bucket List')
-  await page.getByTestId('bucket-row').getByRole('checkbox').click()
+  await (await show(page.getByTestId('bucket-row').getByRole('checkbox', { includeHidden: true }))).click()
   await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.bucket[0].status === 'done')
   await goTo('Health')
   assert.equal(await page.locator('.jl-tally').count(), 1, 'the push-ups are tallied')
-  await goTo('Air Force')
-  await page.locator('.af-tabs').getByText('Overview', { exact: true }).click()
+  await bookPage(803)
   assert.match(await page.getByTestId('jl-trail').getAttribute('aria-label'), /^0 of 17 chapters done; you are at chapter 1$/)
 
   // Back in Navy & gold none of it is there, and the lists are as they were.
@@ -1430,7 +2030,7 @@ await step('The Journal look on a phone (Step 239): picked in its Settings, ever
   await bar('Home')
   await page.locator('.top-settings').click()
   await page.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
-  await page.getByTestId('look-card').getByText('Journal (trial)').click()
+  await page.getByTestId('look-card').getByText('The Heirloom').click()
   await page.locator('html[data-journal]').waitFor()
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.tab-bar')).backgroundImage), /leather/)
   assert.equal(await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look), JSON.parse(before).settings.look, 'the synced look is left alone')
@@ -1599,10 +2199,11 @@ await step('Upgrade: data saved by the old version gets projects automatically',
 
 // ---------- Planner (Week & Month) ----------
 const TODAY = plus(0)
-const todayIdx = (new Date().getDay() + 6) % 7 // Monday = 0
+const todayIdx = new Date().getDay() // the calendar's weeks start on Sunday (Step 247)
+const mondayIdx = (todayIdx + 6) % 7 // habits, workouts and the meal plan still run Monday to Sunday
 const weekKeys = Array.from({ length: 7 }, (_, i) => plus(i - todayIdx))
-// Another day this week, in the same month as today (the next day if it can be; on a Sunday at the
-// start of a month, Monday can be in last month, so pick a day from this month instead).
+// Another day this week, in the same month as today (the next day if it can be; on a Saturday at the
+// start of a month, Sunday can be in last month, so pick a day from this month instead).
 const otherDay =
   weekKeys.find((k) => k > TODAY && k.slice(0, 7) === TODAY.slice(0, 7)) ??
   weekKeys.filter((k) => k < TODAY && k.slice(0, 7) === TODAY.slice(0, 7)).pop() ??
@@ -2435,7 +3036,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 50)
+  assert.equal((await stored()).version, 52)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2494,8 +3095,8 @@ await step('Habits: +1, −1 and typed amounts update progress', async () => {
 
 await step('Habits: you can log a past day this week, but not a future day', async () => {
   const card = habitCard('Run')
-  if (todayIdx < 6) assert.equal(await square(card, plus(1)).isDisabled(), true)
-  if (todayIdx > 0) {
+  if (mondayIdx < 6) assert.equal(await square(card, plus(1)).isDisabled(), true)
+  if (mondayIdx > 0) {
     const yesterday = plus(-1)
     await openDay(card, yesterday)
     await sheetPanel().getByRole('button', { name: /^Add 1 to "Run" for / }).click()
@@ -2514,7 +3115,7 @@ await step('Habits: streak and history come from past weeks', async () => {
     run.log[w2] = 3
     run.createdAt = new Date(2020, 0, 1).toISOString()
     localStorage.setItem('premium-planner:data', JSON.stringify(d))
-  }, { w1: plus(-todayIdx - 7), w2: plus(-todayIdx - 14) })
+  }, { w1: plus(-mondayIdx - 7), w2: plus(-mondayIdx - 14) })
   await page.reload()
   await goHabits()
   const card = habitCard('Run')
@@ -2523,7 +3124,7 @@ await step('Habits: streak and history come from past weeks', async () => {
   assert.equal(await page.getByRole('button', { name: 'Next week' }).isDisabled(), true)
   await page.getByRole('button', { name: 'Previous week' }).click()
   assert.match(await card.getByTestId('habit-progress').textContent(), /3 \/ 3 that week/)
-  assert.equal((await square(card, plus(-todayIdx - 7)).textContent()).trim(), '3')
+  assert.equal((await square(card, plus(-mondayIdx - 7)).textContent()).trim(), '3')
   assert.match(await habitCard('Water').getByTestId('habit-progress').textContent(), /0 \/ 7 days hit/)
   assert.equal(await card.getByRole('button', { name: 'Add 1 to "Run" for today' }).count(), 0, 'no quick +1 on an earlier week')
   await page.getByRole('button', { name: 'This week' }).click()
@@ -2589,7 +3190,7 @@ await step('Routines: ticking steps; a routine for another day waits under "Not 
   assert.match(await card.getByTestId('routine-count').textContent(), /2\/3/)
   assert.match(await page.getByTestId('sheet-steps-today').textContent(), /2\/3/)
 
-  const other = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][(todayIdx + 2) % 7]
+  const other = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][(mondayIdx + 2) % 7]
   await page.getByRole('button', { name: 'Add routine' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Routine name').fill('Gym')
@@ -2609,7 +3210,7 @@ await step('Routines: ticking steps; a routine for another day waits under "Not 
 await step('Habits (computer): one week sheet, Monday to Sunday, today\'s column marked; squares line up across rows', async () => {
   const heads = page.locator('.sheet-table thead th.sheet-cell')
   assert.equal(await heads.count(), 7)
-  assert.match(await heads.nth(todayIdx).getAttribute('class'), /is-today/)
+  assert.match(await heads.nth(mondayIdx).getAttribute('class'), /is-today/)
   const a = await square(habitCard('Morning run'), plus(0)).boundingBox()
   const b = await square(habitCard('Water'), plus(0)).boundingBox()
   assert.ok(Math.abs(a.x - b.x) < 2, 'today\'s squares in one column')
@@ -3892,7 +4493,7 @@ await step('Notes (Step 80): write notes, pin, filter by category, search, link 
   assert.equal(await page.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Plumber questions')
   // The month shows a note mark on that day, and the day panel lists the note.
   await goTo('Planner')
-  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]`)
+  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]:not(.is-outside)`)
   if (await cell.count()) {
     await cell.getByTestId('month-note-mark').waitFor()
     await cell.locator('.month-date').click()
@@ -4085,13 +4686,13 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
   assert.equal(await toggle.isChecked(), false)
   await page.getByTestId('workout-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"chores"}') })
   await card.getByText('This is not a Premium Planner workout plan import file.').waitFor()
-  const today = DAY_NAMES[todayIdx]
+  const today = DAY_NAMES[mondayIdx]
   const file = {
     app: 'premium-planner',
     kind: 'workout',
     days: [
       { day: today, title: 'Test Legs', run: '2 miles', exercises: ['Squats – 2×15', 'Wall Sit – 2×30 seconds'] },
-      { day: DAY_NAMES[(todayIdx + 1) % 7], title: 'Rest Day' },
+      { day: DAY_NAMES[(mondayIdx + 1) % 7], title: 'Rest Day' },
     ],
   }
   await page.getByTestId('workout-import-input').setInputFiles({ name: 'w.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
@@ -4116,11 +4717,11 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
   // Step 82: today's workout first, the week as a strip of 7 marks beside it.
   const plan = page.getByTestId('health-week-plan')
   assert.equal(await plan.locator('ol > li').count(), 7)
-  assert.equal(await plan.locator('ol > li').nth(todayIdx).getAttribute('data-testid'), 'health-plan-today')
-  assert.match(await plan.locator('ol > li').nth(todayIdx).textContent(), /✓Test LegsDone$/)
+  assert.equal(await plan.locator('ol > li').nth(mondayIdx).getAttribute('data-testid'), 'health-plan-today')
+  assert.match(await plan.locator('ol > li').nth(mondayIdx).textContent(), /✓Test LegsDone$/)
   assert.match(await page.getByTestId('health-plan-summary').textContent(), /^1 done/)
-  if (todayIdx < 6) assert.match(await plan.locator('ol > li').nth(todayIdx + 1).textContent(), /Rest DayRest day/)
-  if (todayIdx > 0) assert.match(await plan.locator('ol > li').nth(todayIdx - 1).textContent(), /Nothing planned/)
+  if (mondayIdx < 6) assert.match(await plan.locator('ol > li').nth(mondayIdx + 1).textContent(), /Rest DayRest day/)
+  if (mondayIdx > 0) assert.match(await plan.locator('ol > li').nth(mondayIdx - 1).textContent(), /Nothing planned/)
   // The day's form shows the planned workout too.
   await page.getByRole('button', { name: 'Edit today' }).click()
   assert.equal(await healthForm().getByRole('checkbox', { name: /Did the planned workout/ }).isChecked(), true)
@@ -4150,19 +4751,19 @@ await step('Workout routine: edit a day\'s plan in Settings; switching it off hi
   const card = page.getByTestId('workout-settings')
   await card.getByRole('button', { name: 'Edit plan…' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: DAY_NAMES[todayIdx].slice(0, 3), exact: true }).click()
+  await dialog.getByRole('button', { name: DAY_NAMES[mondayIdx].slice(0, 3), exact: true }).click()
   assert.equal(await dialog.getByLabel('Focus').inputValue(), 'Test Legs')
   await dialog.getByLabel('Focus').fill('Test Legs & Core')
   await dialog.getByLabel('Exercises').fill('Squats – 2×15\nPlank – 2×30 seconds\n')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await dialog.waitFor({ state: 'detached' })
-  const day = (await storedHealth()).workout.days[todayIdx]
+  const day = (await storedHealth()).workout.days[mondayIdx]
   assert.deepEqual(day, { title: 'Test Legs & Core', run: '2 miles', exercises: ['Squats – 2×15', 'Plank – 2×30 seconds'] })
   await openSettings('Health')
   await card.getByRole('switch', { name: 'Show my workout plan' }).uncheck()
   await goHealth()
   assert.equal(await page.getByTestId('workout-today').count(), 0)
-  assert.equal((await storedHealth()).workout.days[todayIdx].title, 'Test Legs & Core', 'plan kept')
+  assert.equal((await storedHealth()).workout.days[mondayIdx].title, 'Test Legs & Core', 'plan kept')
   // Saved after a reload, and the page fits a phone.
   await page.reload()
   await goHealth()
@@ -4286,7 +4887,7 @@ await step('Travel (Step 86/88): the trip plan updates the page as you type, pri
   const item = page.getByTestId('itin-item').first()
   await item.getByLabel('Time').fill('10:00 AM')
   await item.getByLabel('What').fill('Kayak tour')
-  await item.getByLabel('Booked').check()
+  assert.equal(await item.getByLabel('Booked').count(), 0, 'nothing on the schedule needs booking (Step 247)')
   await page.getByRole('tab', { name: 'Trip' }).click()
   await page.getByLabel('Next step').fill('Pack the snorkel gear')
   // The live page, in the Google Docs' order, with booked items in bold.
@@ -4295,7 +4896,7 @@ await step('Travel (Step 86/88): the trip plan updates the page as you type, pri
   assert.match(text, /Flight information.*AAA to BBB – Flight 12.*Depart: 9:00 AM.*Test Air \(reservation number: XYZ789\)/)
   assert.match(text, /Prices.*Hotel: \$450\.50.*Food: \$100\.00.*Activities: \$100\.00.*Total = \$650\.50 \(budget \$1,000\.00\).*Activities.*Test kayak tour \(Test Bay, 2 hrs\): \$100\.00.*Daily schedule.*10:00 AM – Kayak tour/)
   assert.ok(!/Transportation|Hotel information/.test(text), 'empty sections are left out')
-  assert.deepEqual(await paper.locator('li.is-booked').allTextContents(), ['Hotel: $450.50', 'Total = $650.50 (budget $1,000.00)', '10:00 AM – Kayak tour'])
+  assert.deepEqual(await paper.locator('li.is-booked').allTextContents(), ['Hotel: $450.50', 'Total = $650.50 (budget $1,000.00)'])
   // Step 223: the hotel can have its own dates; the page follows, and one press goes back to the trip's.
   await page.getByRole('tab', { name: 'Hotel' }).click()
   assert.equal(await page.getByLabel('Check in date').inputValue(), plus(30))
@@ -4922,9 +5523,9 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.equal(await pageTabOn().textContent(), 'Calendar')
   assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
   await page.getByTestId('fincal-next').waitFor()
-  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
+  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer|\+\d+ more/) // the 1st of a month can be too full to show it
   const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
-  assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
+  if (new Date().getDate() > 1) assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
   // Step 219: the switch keeps the month, and the side is remembered.
   await page.getByRole('button', { name: 'Previous month' }).click()
   const shownMonth = await page.getByLabel('Month', { exact: true }).inputValue()
@@ -5091,10 +5692,10 @@ const fakeSheet = {
     ['Vacation', '$250.25', '-$50.00', '$1.15', '-$4.17'],
     ['Total', '$1,750.25'],
     [],
-    // Step 85.2: planned and actual contributions by month (the same every month, so any test date works).
+    // Step 85.2: planned and actual contributions by month (the same every month so far, so any test date works).
     ['  ACTUAL CONTRIBUTIONS BY MONTH (YOUR "ACTUAL DISTRIBUTION")'],
     ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
-    ['Test Fund', ...Array(12).fill('$120'), '$1,440'],
+    ['Test Fund', ...Array.from({ length: 12 }, (_, i) => (i <= new Date().getMonth() ? '$120' : '')), '$1,440'],
     ['Total', ...Array(12).fill('$120')],
     [],
     ['  PLANNED CONTRIBUTIONS BY MONTH (YOUR "PROJECTED DISTRIBUTION")'],
@@ -5827,8 +6428,8 @@ await step('One calendar (Steps 54, 219): Schedule has your Google events (read-
   await page.screenshot({ path: `${OUT}/219-phone-money.png` })
   // The month grid is one tap away; tapping a day lists its money below.
   await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Month', exact: true }).click()
-  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`).click()
-  assert.match(await page.getByTestId('fincal-daylist').textContent(), /Spent\$[\d,.]+/)
+  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${new Date().getDate() > 1 ? '02' : '01'}"]`).click()
+  assert.match(await page.getByTestId('fincal-daylist').textContent(), new Date().getDate() > 1 ? /Spent\$[\d,.]+/ : /Paycheck.*\$/)
   await noSideways()
   await page.screenshot({ path: `${OUT}/219-phone-money-month.png` })
   // Schedule on a phone: a dot per thing, and the day's events under the month.
@@ -6002,7 +6603,7 @@ await step('Calendar, Finances (Steps 233, 234): shows every task and event Sche
   try {
     const t = (id, title, category, extra = {}) => ({ id, title, category, status: 'todo', completed: false, priority: 'medium', dueDate: plus(0), createdAt: new Date().toISOString(), ...extra })
     await p.addInitScript((d) => localStorage.getItem('premium-planner:data') ?? localStorage.setItem('premium-planner:data', d), JSON.stringify({
-      version: 50,
+      version: 51,
       settings: { name: '', backupAuto: false },
       projects: [],
       categories: [{ id: 'finance', label: 'Finance', color: '#5fd47f' }, { id: 'mine', label: 'Test bills', color: '#ffa25e' }, { id: 'personal', label: 'Personal', color: '#6fa0f0' }],
@@ -6883,13 +7484,14 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await form.getByLabel('Counts money in').selectOption({ label: 'Test Savings ($1,000)' })
     await form.getByLabel('You plan to add each month').fill('100')
     assert.equal(await form.getByTestId('goal-need').count(), 0, 'no date, no "you need" line')
-    await form.getByLabel('By (optional)').fill('2027-12')
+    const inAYear = `${Number(thisMonthKey.slice(0, 4)) + 1}${thisMonthKey.slice(4)}`
+    await form.getByLabel('By (optional)').fill(inAYear)
     await form.getByTestId('goal-need').getByText('$84 a month').waitFor() // $1,000 to go over 12 months
     await form.getByRole('button', { name: 'Add goal' }).click()
     await form.waitFor({ state: 'detached' })
     const savingsId = (await stored()).budget.accounts.list.find((a) => a.name === 'Test Savings').id
     let g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
-    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, '2027-12', 100])
+    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, inAYear, 100])
     // Step 121: switching to Spreadsheet and reading it again keeps the account's id, so the goal stays linked.
     await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
@@ -6979,11 +7581,11 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     const h = (await plans()).holdings.find((x) => x.ticker === 'TSTX')
     assert.equal(h.shares, 3)
 
-    // Which card?: December's card comes from the rotation.
+    // Which card?: this month's card comes from the rotation.
     await nav('Card Guide')
-    await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
+    await page.getByTestId('rotation').getByLabel(`${new Date().toLocaleDateString('en-US', { month: 'short' })} card`).selectOption('Test Plain Card')
     await page.getByTestId('cg-headline').getByText('Use the Test Plain Card this month').waitFor()
-    assert.equal((await plans()).rotation['12'], 'Test Plain Card')
+    assert.equal((await plans()).rotation[String(new Date().getMonth() + 1)], 'Test Plain Card')
     // Batch 3 (CW6): on App you type every card's rewards balance in one place.
     await page.getByRole('button', { name: 'Rewards balances' }).click()
     const rw = page.getByTestId('cg-rewards-form')
@@ -7387,8 +7989,10 @@ await step('Budget: the Year view (Steps 55, 168) now lives in the Report: a til
   // A tile for every month: kept, overspent, or nothing yet.
   const tiles = page.getByTestId('year-month')
   assert.equal(await tiles.count(), 12)
-  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'])
-  assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
+  // (The month it is now says neither yet, if it has numbers.)
+  const nowIn2027 = new Date().getFullYear() === 2027 ? new Date().getMonth() : -1
+  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'].map((x, i) => (i === nowIn2027 && x !== 'empty' ? 'current' : x)))
+  if (nowIn2027 !== 2) assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
   assert.equal(await tiles.nth(3).textContent(), 'AprNothing yet')
   // Where it went is the Report's own table (checked in the Report's Year step).
   assert.equal(await page.getByTestId('year-categories').count(), 0)
@@ -8116,6 +8720,61 @@ await step('Install: when Chrome offers it, an "Install app" button shows; after
   await button.waitFor({ state: 'detached' })
   await appPage.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
   await card.getByTestId('install-done').getByText('Installed ✓').waitFor()
+})
+
+await step('Add to iPhone or iPad (Step 257): Settings shows the taps, on an iPad that says it is a Mac, on an iPhone and on a computer', async () => {
+  const iPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
+  const kinds = [
+    { name: 'ipad', viewport: { width: 1210, height: 834 }, platform: 'MacIntel', touch: 5 },
+    { name: 'iphone', viewport: { width: 390, height: 844 }, platform: 'iPhone', touch: 5, userAgent: iPhone },
+    { name: 'computer', viewport: { width: 1280, height: 820 }, platform: 'Win32', touch: 0 },
+    { name: 'added', viewport: { width: 390, height: 844 }, platform: 'iPhone', touch: 5, userAgent: iPhone, added: true },
+  ]
+  for (const k of kinds) {
+    const own = await browser.newContext({ viewport: k.viewport, reducedMotion: 'reduce', serviceWorkers: 'block', ...(k.userAgent ? { userAgent: k.userAgent } : {}) })
+    try {
+      const p = await own.newPage()
+      p.setDefaultTimeout(8000)
+      p.on('pageerror', (e) => errors.push(`${k.name}: ${e.message}`))
+      await p.addInitScript((d) => {
+        Object.defineProperty(navigator, 'platform', { get: () => d.platform })
+        Object.defineProperty(navigator, 'maxTouchPoints', { get: () => d.touch })
+        if (d.added) Object.defineProperty(navigator, 'standalone', { get: () => true })
+      }, k)
+      await p.goto(URL)
+      assert.equal(await p.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content'), 'Planner')
+      if (k.viewport.width < 760) {
+        await phoneGo(p, 'Settings')
+        await p.getByTestId('settings-section').filter({ hasText: 'Devices & sync' }).click()
+      } else {
+        await p.getByRole('button', { name: 'Settings', exact: true }).first().click()
+        await p.locator('.sc-nav-item').filter({ hasText: 'Devices & sync' }).click()
+      }
+      if (k.added) {
+        // Opened from the home screen: nothing left to add, and what to do when it is empty.
+        await p.getByTestId('install-done').getByText('Turn on “Sync across devices” above', { exact: false }).waitFor()
+        assert.equal(await p.getByTestId('apple-card').count(), 0)
+        continue
+      }
+      // Android's steps are only for other devices.
+      assert.equal(await p.getByTestId('install-steps').count(), k.name === 'computer' ? 1 : 0, k.name)
+      await p.getByTestId('apple-card').getByRole('button', { name: 'Show me how' }).click()
+      const box = p.getByRole('dialog', { name: 'Add to iPhone or iPad' })
+      await box.getByTestId('apple-sync').getByText('Turn on sync first.').waitFor()
+      const steps = box.getByTestId('apple-steps').getByRole('listitem')
+      assert.equal(await steps.count(), 5)
+      await steps.nth(2).getByText('Add to Home Screen').waitFor()
+      // Elsewhere the first step gives the address to open.
+      assert.equal(await steps.nth(0).locator('code').count(), k.name === 'computer' ? 1 : 0, k.name)
+      if (k.name === 'computer') assert.equal(await steps.nth(0).locator('code').textContent(), URL)
+      assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${k.name}: fits across`)
+      await p.screenshot({ path: `${OUT}/257-${k.name}.png` })
+      await box.getByRole('button', { name: 'Done' }).click()
+      await box.waitFor({ state: 'detached' })
+    } finally {
+      await own.close()
+    }
+  }
 })
 
 await step('Install: a newly published version waits, shows "Reload", and switches when pressed', async () => {
@@ -9537,7 +10196,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 50)
+  assert.equal((await stored()).version, 52)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -9547,7 +10206,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   await page.getByTestId('recipe-item').filter({ hasText: 'Test Pepper Chicken' }).click()
   const pg = page.getByTestId('recipe-page')
   await pg.getByRole('heading', { name: 'Test Pepper Chicken' }).waitFor()
-  assert.match(await pg.getByTestId('recipe-facts').innerText(), /^Prep 10 min · Cook 20 min · Total 30 min · Serves 4 · Easy\s*❄ Freezes 3 months$/)
+  assert.match(await pg.getByTestId('recipe-facts').innerText(), /^Prep 10 min · Cook 20 min · Total 30 min · Serves 4 · Easy\s*❄ Freezes 3 months\s*High protein$/)
   assert.deepEqual(await pg.getByTestId('recipe-nutrition').locator('dd').allTextContents(), ['410', '46 g', '6 g', '22 g'])
   assert.equal(await pg.locator('.recipe-ing-heading').textContent(), 'For the chicken')
   assert.equal(await pg.locator('.recipe-steps li').count(), 3)
@@ -9563,7 +10222,8 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   let rec = (await stored()).recipes.items.find((r) => r.name === 'Test Pepper Chicken')
   assert.equal(rec.favorite, true)
   assert.equal(rec.notes, 'Extra lemon')
-  // Filters: favourites, high protein, search by ingredient.
+  // Filters: favourites, search by ingredient. (High protein and Freezer are marks on a recipe, Step 251.)
+  assert.equal(await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /protein|Freezer/ }).count(), 0)
   await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /Favourites/ }).click()
   assert.deepEqual(await page.locator('.recipe-item-name').allTextContents(), ['Test Pepper Chicken'])
   await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /Favourites/ }).click()
@@ -9787,6 +10447,13 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   const now = new Date()
   const year = now.getFullYear()
   await goTo('Year in review')
+  // Until January 15 it opens on last year, to finish it.
+  const early = now.getMonth() === 0 && now.getDate() <= 15
+  const thisYear = async () => {
+    await page.getByTestId('yr-year').waitFor()
+    if (early) await page.getByTestId('yr-year').selectOption(String(year))
+  }
+  await thisYear()
   await page.getByRole('heading', { name: `Your ${year} in review`, level: 1 }).waitFor()
 
   // The six numbers come from what the app holds: tasks done this year match the saved tasks.
@@ -9824,7 +10491,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 50)
+  assert.equal(saved.version, 52)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9854,6 +10521,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   try {
     await phoneGo(page, 'Year in review')
     await page.getByTestId('yr-band').waitFor()
+    await thisYear()
     assert.equal(await page.getByTestId('yr-band').locator('[data-testid^="yr-six-"]').count(), 4)
     await page.getByTestId('yr-row-planner').click()
     const sheet = page.getByRole('dialog', { name: `Planner & habits · ${year}` })
@@ -9882,10 +10550,9 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   assert.match(await page.getByTestId('lt-subtitle').innerText(), /moments? from \d{4} to today/)
 
   // A filter chip narrows the list; All brings everything back.
-  await page.getByTestId('lt-chip-books').click()
-  const books = await rows.count()
-  assert.ok(books <= before)
-  for (const t of await rows.allInnerTexts()) assert.match(t, /Book|Finished/)
+  await page.getByTestId('lt-chip-goals').click()
+  assert.ok((await rows.count()) <= before)
+  for (const t of await rows.allInnerTexts()) assert.match(t, /goal|Project|date/)
   await page.getByTestId('lt-chip-all').click()
   assert.equal(await rows.count(), before)
 
@@ -9901,7 +10568,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 50)
+  assert.equal(saved.version, 52)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9932,14 +10599,13 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await page.screenshot({ path: `${OUT}/135-life-timeline-spine.png`, fullPage: true })
   await page.getByRole('tab', { name: 'List' }).click()
 
-  // A finished book opens the Books page.
-  await page.getByTestId('lt-chip-books').click()
-  const book = rows.filter({ hasText: /^.*Finished/ }).first()
-  if (await book.count()) {
-    await book.click()
-    await page.getByTestId('books-subtitle').waitFor()
-    await goTo('Year in review')
-    await page.getByRole('tab', { name: 'Timeline' }).click()
+  // Books are not on it (Step 251); a goal or a project opens where it lives.
+  assert.equal(await page.getByTestId('lt-chip-books').count(), 0)
+  assert.equal(await rows.filter({ hasText: /Book by/ }).count(), 0)
+  await page.getByTestId('lt-chip-goals').click()
+  if (await rows.count()) {
+    await rows.first().click()
+    await tl.waitFor({ state: 'detached' })
   }
 
   // Important dates can now be marked as a Milestone.
@@ -10175,6 +10841,7 @@ await step('Balances (Step 210): accounts follow transactions, on a phone and a 
       await form.waitFor({ state: 'detached' })
       // Deleting a transaction puts its money back.
       await go('Transactions')
+      if (new Date().getDate() === 1) await p.getByRole('button', { name: 'Previous month' }).click() // yesterday was in it
       await p.getByTestId('tx-item').filter({ hasText: 'Test Shop' }).click()
       const tx = p.getByRole('dialog')
       await tx.getByRole('button', { name: 'Delete', exact: true }).click()
@@ -11226,6 +11893,974 @@ await step('Only known sites (Step 220): the app can’t send anything to, or lo
   assert.deepEqual(got, { other: 'blocked', google: 'reached', script: 'blocked', picture: 'blocked', bad: null })
   assert.deepEqual(reached, [])
   await own.close()
+})
+
+await step('The Heirloom on an 11-inch iPad (Step 247): the arrow keys go from cover to cover, nothing scrolls on the way, and its settings, endpaper, month and closing work', async () => {
+  const own = await browser.newContext({ viewport: { width: 1210, height: 834 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  await own.addInitScript(() => localStorage.setItem('premium-planner:journal-look', 'on'))
+  await p.goto(URL)
+  const cover = p.locator('.hb-cover') // the front one or the back one
+  await cover.waitFor()
+  assert.equal((await cover.innerText()).replace(/\s+/g, ' ').trim(), 'Premium Planner', 'the cover says only the planner’s name')
+
+  // From the front cover to the back one, and back again.
+  const number = () => p.locator('.hb-jump input').getAttribute('placeholder')
+  const walk = async (key, look) => {
+    const seen = []
+    await p.keyboard.press(key)
+    await cover.waitFor({ state: 'detached' })
+    for (let i = 0; i < 160 && !(await cover.count()); i++) {
+      const n = await number()
+      if (seen.at(-1) !== n) seen.push(n)
+      if (look) {
+        let found
+        for (let t = 0; t < 20 && (found = await p.evaluate(scrolls)).length; t++) await p.waitForTimeout(80)
+        assert.equal(found.length, 0, `${n}: nothing scrolls (${found.slice(0, 4)})`)
+      }
+      await p.keyboard.press(key)
+      await p.waitForTimeout(20)
+    }
+    await cover.waitFor()
+    return seen
+  }
+  const there = await walk('ArrowRight', true)
+  assert.ok(there.length > 30, `every page is passed (${there})`)
+  assert.deepEqual((await walk('ArrowLeft', false)).reverse(), there, 'the same pages on the way back')
+
+  // Settings from any page, and another endpaper.
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  const foot = p.locator('.hb-foot')
+  await foot.getByRole('button', { name: 'Settings' }).click()
+  await p.getByTestId('settings-section').first().waitFor()
+  const behind = () => p.evaluate(() => getComputedStyle(document.querySelector('.settings-view')).getPropertyValue('--endpaper'))
+  const cloth = await behind()
+  await (await show(p.getByTestId('endpaper').getByText('Cream'))).click()
+  assert.notEqual(await behind(), cloth)
+
+  // The month starts on Sunday, and keeps its place when it shows the finances.
+  await bookPage(105, p)
+  await p.locator('.jb-binder .month-grid').waitFor()
+  assert.match(await p.locator('.month-weekday').first().textContent(), /^Sun/)
+  const place = (sel) => p.locator(sel).first().boundingBox()
+  const [title, grid] = [await place('.jb-binder h1'), await place('.jb-binder .month-grid')]
+  await p.locator('.jb-binder').getByRole('button', { name: 'Finances' }).click()
+  await p.locator('.jb-binder .fc-grid').waitFor()
+  const [title2, grid2] = [await place('.jb-binder h1'), await place('.jb-binder .fc-grid')]
+  assert.ok(Math.abs(title.x - title2.x) < 2 && Math.abs(title.y - title2.y) < 2, 'the title stays where it is')
+  assert.ok(Math.abs(grid.x - grid2.x) < 2 && Math.abs(grid.y - grid2.y) < 2 && Math.abs(grid.width - grid2.width) < 2, `the days stay where they are (${JSON.stringify([grid, grid2])})`)
+
+  await foot.getByRole('button', { name: 'Close book' }).click()
+  await cover.waitFor()
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 249): all of "Next up" is on the left page of the Agenda, and Health has no empty leaf', async () => {
+  const at = `${plus(0)}T08:00:00`
+  const task = (id, over) => ({ id, title: `Test errand ${id}`, priority: 'medium', category: 'personal', status: 'not-started', completed: false, createdAt: at, updatedAt: at, ...over })
+  const tasks = [task('first', { title: 'Test: pack the bags', priority: 'high', dueDate: plus(3) }), ...Array.from({ length: 30 }, (_, i) => task(`t${i}`, { dueDate: plus(4 + i) }))]
+  const entries = Array.from({ length: 30 }, (_, n) => ({ date: plus(-n), bedtime: '22:45', wake: '06:15', energy: 4 + (n % 6), notes: '' }))
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 834, height: 1210 }]) {
+    const own = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    await p.addInitScript((d) => {
+      localStorage.setItem('premium-planner:journal-look', 'on')
+      localStorage.setItem('premium-planner:data', d)
+    }, JSON.stringify({ version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks, health: { entries } }))
+    await p.goto(URL)
+    await p.locator('.hb-cover').click()
+    await p.locator('.hb-cover').waitFor({ state: 'detached' })
+    await bookPage(107, p)
+    const card = p.getByTestId('urgent-cards')
+    await card.waitFor()
+    const middle = await p.evaluate(() => { const r = document.querySelector('.main').getBoundingClientRect(); return r.left + r.width / 2 })
+    const b = await card.boundingBox()
+    assert.ok(b.x + b.width < middle, `the slip is on the left page (${b.x + b.width} of ${middle})`)
+    assert.ok(await card.evaluate((el) => !el.style.clipPath), 'all of it shows')
+
+    // The chart's table for screen readers doesn't count: the page would have a second leaf with nothing on it.
+    await bookPage(701, p)
+    await p.locator('.health-sleep').waitFor()
+    await p.waitForTimeout(300)
+    assert.equal(await p.getByTestId('overleaf-left').count(), 0, 'Health has no empty leaf')
+    await own.close()
+  }
+})
+
+await step('The Heirloom (Step 250): every page is one opening, and a long list opens as a sticky note that scrolls', async () => {
+  const at = `${plus(0)}T08:00:00`
+  const task = (id, over) => ({ id, title: `Test errand ${id}`, priority: 'medium', category: 'personal', status: 'not-started', completed: false, createdAt: at, updatedAt: at, ...over })
+  const tasks = Array.from({ length: 45 }, (_, i) => task(`t${i}`, { dueDate: plus(1 + i) }))
+  const books = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, title: `Test book ${i}`, author: 'A. Writer', status: 'finished', finishedOn: plus(-i * 5), rating: 4, notes: '', isbn: '', createdAt: at }))
+  const entries = Array.from({ length: 60 }, (_, n) => ({ date: plus(-n), bedtime: '22:45', wake: '06:15', energy: 4 + (n % 6), notes: 'Test note' }))
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1210, height: 834 }, { width: 834, height: 1210 }]) {
+    const own = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    await own.route(/openlibrary/, (route) => route.abort())
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    const wrong = []
+    p.on('pageerror', (e) => wrong.push(e.message))
+    await p.addInitScript((d) => {
+      localStorage.setItem('premium-planner:journal-look', 'on')
+      if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+    }, JSON.stringify({ version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks, books: { items: books, goals: {} }, health: { entries } }))
+    await p.goto(URL)
+    await p.locator('.hb-cover').click()
+    await p.locator('.hb-cover').waitFor({ state: 'detached' })
+    const size = `${viewport.width}x${viewport.height}`
+    for (const n of [1, 101, 103, 107, 108, 201, 202, 301, 304, 305, 404, 501, 503, 701, 703, 801, 803, 807, 901, 990]) {
+      await bookPage(n, p)
+      await p.waitForFunction(() => !document.querySelector('.main').innerText.trim().startsWith('Loading'))
+      await p.waitForTimeout(60)
+      assert.equal(await p.getByTestId(/^overleaf-/).count(), 0, `page ${n} is one opening at ${size}`)
+      assert.deepEqual(await p.evaluate(scrolls), [], `page ${n} doesn't scroll at ${size}`)
+    }
+
+    // The Agenda: the first tasks show, the note has the rest of them (Step 251), and the page lies still under it.
+    await bookPage(107, p)
+    const list = p.locator('.main:not(.is-picture)').getByTestId('countdown-list')
+    const last = list.getByText('Test errand t44', { exact: true })
+    assert.ok(await list.getByText('Test errand t0', { exact: true }).isVisible(), 'the first task is on the page')
+    assert.equal(await last.isVisible(), false, 'the last one is not')
+    const note = p.locator('.hb-note').first()
+    const more = async () => Number(((await note.textContent()) ?? '').match(/^(\d+) more/)?.[1])
+    const rest = await more()
+    assert.ok(rest > 0 && rest < 45, `the note says how many more there are (${await note.textContent()})`)
+    const beside = p.locator('.main h1:not(.hb-still *)')
+    const before = await beside.boundingBox()
+    await note.click()
+    await p.waitForFunction(() => document.querySelector('.main [data-testid="countdown-list"]').matches(':popover-open'))
+    assert.ok(await list.evaluate((el) => el.scrollHeight > el.clientHeight + 100), 'the note scrolls')
+    await last.scrollIntoViewIfNeeded()
+    assert.ok(await last.isVisible(), 'the last task is on it')
+    assert.equal(await list.getByText('Test errand t0', { exact: true }).isVisible(), false, 'what the page shows is not on it again')
+    assert.ok(await p.locator('.hb-still').getByText('Test errand t0', { exact: true }).isVisible(), 'the page still shows its own')
+    const [red, , blue] = (await list.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/[\d.]+/g).map(Number)
+    assert.ok(red - blue < 45, `notebook paper, not yellow (${red}, ${blue})`)
+    const b = await list.boundingBox()
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= viewport.width && b.y + b.height <= viewport.height, `the note is on the screen (${JSON.stringify(b)})`)
+    assert.deepEqual(await beside.boundingBox(), before, 'the page behind it stays where it is')
+
+    // Ticking off on the note works, and it stays open.
+    await list.getByRole('button', { name: 'Mark "Test errand t40" as done' }).click()
+    await list.getByText('Test errand t40', { exact: true }).waitFor({ state: 'detached' })
+    assert.ok(await list.evaluate((el) => el.matches(':popover-open')), 'the note stays open')
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !document.querySelector('.main :popover-open'))
+    await p.waitForFunction((n) => document.querySelector('.hb-note')?.textContent.startsWith(`${n} more`), rest - 1)
+    assert.equal(await last.isVisible(), false, 'back to the first tasks')
+
+    // The cross in its corner closes it too.
+    await note.click()
+    await p.waitForFunction(() => document.querySelector('.main :popover-open'))
+    const open = await list.boundingBox()
+    await p.mouse.click(open.x + open.width - 26, open.y + 26)
+    await p.waitForFunction(() => !document.querySelector('.main :popover-open'))
+    assert.deepEqual(wrong, [])
+    await own.close()
+  }
+})
+
+await step('The Heirloom (Step 251): notes with only the rest on notebook paper, five paychecks, steady Settings, and the timeline without books or a Spine', async () => {
+  const at = `${plus(0)}T08:00:00`
+  const [year, month] = [Number(plus(0).slice(0, 4)), plus(0).slice(0, 7)]
+  const transactions = Array.from({ length: 95 }, (_, i) => ({ id: `x${i}`, date: plus(0), description: `Test shop ${i}`, amount: -5 - i, category: 'Groceries', type: 'expense', origin: 'manual' }))
+  const line = (name, i) => ({ id: `l${i}`, name, amount: 100 })
+  const checks = [1, 8, 15, 22, 28].map((d, i) => ({ id: `p${i}`, name: `Paycheck ${i + 1}`, projected: 900, actual: null, date: `${month}-${String(d).padStart(2, '0')}`, lines: ['Rent', 'Gas', 'Food', 'Car', 'Fun', 'Phone', 'Trip', 'Gym', 'Gifts'].map(line) }))
+  const own = await browser.newContext({ viewport: { width: 1210, height: 834 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  await own.route(/openlibrary/, (route) => route.abort())
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [],
+    airforce: { start: plus(-10), test: plus(80), workoutDays: '135', items: {} },
+    budget: { transactions }, paychecks: { months: { [month]: { readAt: null, edited: true, planned: true, checks } } },
+    books: { items: [{ id: 'b1', title: 'Test book', author: 'A. Writer', status: 'finished', finishedOn: plus(0), rating: 4, notes: '', isbn: '', createdAt: at }], goals: {} },
+    moments: [{ id: 'm1', date: plus(0), title: 'Test: a new job', kind: 'Work', note: '', createdAt: at }],
+  }))
+  await p.goto(URL)
+  const cover = p.locator('.hb-cover')
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  await p.locator('.hb-bookplate').waitFor()
+  const main = p.locator('.main:not(.is-picture)')
+
+  // Transactions: the button for more is not on the page any more; the note has every one that isn't, and loads them.
+  await bookPage(303, p)
+  const note = p.getByTestId('list-note').first()
+  await note.waitFor()
+  assert.equal(await main.getByRole('button', { name: /^Show more/ }).count(), 0, '"Show more" is a part of the note')
+  await note.click()
+  await p.waitForFunction(() => document.querySelector('.main:not(.is-picture) :popover-open'))
+  await p.waitForFunction(() => {
+    const paper = document.querySelector('.main:not(.is-picture) :popover-open')
+    paper.scrollTop = paper.scrollHeight // the next ones come by themselves near the end
+    return [...paper.querySelectorAll('*')].some((el) => el.childElementCount === 0 && el.textContent === 'Test shop 0')
+  }, null, { polling: 100 })
+  await p.keyboard.press('Escape')
+  await p.waitForFunction(() => !document.querySelector('.main :popover-open') && !document.querySelector('.hb-still'))
+
+  // Paychecks: a month with five of them, there and back.
+  await bookPage(305, p)
+  await main.getByText('Rent', { exact: true }).first().waitFor()
+  await p.waitForTimeout(200)
+  const cards = await p.getByTestId('list-note').count()
+  assert.ok(cards >= 4, `each long paycheck has its note (${cards})`)
+  await main.getByRole('button', { name: /^Next month/ }).first().click()
+  await p.waitForTimeout(250)
+  assert.equal(await p.getByTestId('list-note').count(), 0, 'no note is left behind by the month before')
+  await main.getByRole('button', { name: /^Previous month/ }).first().click()
+  await p.waitForFunction((n) => document.querySelectorAll('[data-testid="list-note"]').length === n, cards)
+
+  // Settings: the pages keep their size whatever is picked.
+  await bookPage(990, p)
+  const items = main.locator('.sc-nav-item')
+  const sizes = new Set()
+  for (let i = 0; i < (await items.count()); i++) {
+    await items.nth(i).click()
+    await p.waitForTimeout(120)
+    sizes.add(await main.locator('.view').first().evaluate((v) => v.style.zoom || '1'))
+  }
+  assert.equal(sizes.size, 1, `one size for every card (${[...sizes]})`)
+
+  // The Air Force calendar: the copy for Google Sheets stays where it is from month to month.
+  await bookPage(801, p)
+  const copy = p.locator('.hb-note', { hasText: 'Copy in Google Sheets' })
+  const place = await copy.boundingBox()
+  for (let i = 0; i < 3; i++) {
+    await main.getByRole('button', { name: /^Next month/ }).first().click()
+    await p.waitForTimeout(150)
+    const now = await copy.boundingBox()
+    assert.ok(Math.abs(now.x - place.x) < 2 && Math.abs(now.y - place.y) < 2, `it stays there (${JSON.stringify([place, now])})`)
+  }
+
+  // The timeline has your moments and no books, on a string or as a list. The year itself keeps its reading.
+  await bookPage(903, p)
+  await main.getByText('Test: a new job').first().waitFor()
+  assert.deepEqual(await main.getByRole('tablist', { name: 'Look' }).getByRole('tab').allTextContents(), ['String', 'List'])
+  assert.equal(await main.getByText('Finished Test book').count(), 0)
+  await bookPage(901, p)
+  await main.getByText(String(year)).first().waitFor()
+  await main.getByText(/books? finished/).first().waitFor({ state: 'attached' })
+
+  // Closed and opened again, it is at its beginning.
+  await p.locator('.hb-foot').getByRole('button', { name: 'Close book' }).click()
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  await p.locator('.hb-bookplate').waitFor()
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 252): every note stays in the window, has a cross, and has the whole list on it', async () => {
+  const files = Array.from({ length: 17 }, (_, i) => ({ id: `f${i}`, fileId: `test-file-${i}`, name: `Ch ${String(i + 1).padStart(2, '0')} - Test chapter`, size: 100, subject: null, addedAt: `${plus(0)}T08:00:00` }))
+  const own = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [],
+    airforce: { start: plus(-10), test: plus(80), workoutDays: '135', items: {}, files, scores: [48, 55, 61].map((value, i) => ({ id: `s${i}`, what: 'afqt', date: plus(i * 3 - 9), value })) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  const open = main.locator(':popover-open')
+  const shut = () => p.waitForFunction(() => !document.querySelector('.main :popover-open') && !document.querySelector('.hb-still'))
+
+  // The chapter notes: 8 at first, all 17 between the page and its note, whether the whole paper is on the note (a
+  // small window) or only the rest of the list (a big one).
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+    await p.setViewportSize({ width, height })
+    await bookPage(803, p)
+    await p.waitForTimeout(400)
+    const names = () => main.locator('.st-files li:visible').evaluateAll((rows) => rows.map((r) => r.textContent.slice(0, 5)))
+    const onPage = await names()
+    const note = p.locator('.hb-note').and(p.locator('[title*="Chapter notes"], [aria-label*="Chapter notes"]'))
+    await note.click()
+    await open.waitFor()
+    await p.waitForFunction(() => [...document.querySelectorAll('.main:not(.is-picture) :popover-open li')].some((li) => li.checkVisibility() && li.textContent.startsWith('Ch 17')))
+    const onNote = await names()
+    if (width === 1920) assert.equal(onPage.length, 8, 'all that the app shows at first is on the page')
+    assert.equal(new Set([...onPage, ...onNote]).size, 17, `every chapter can be reached at ${width} (${onPage.length} on the page, ${onNote.length} on the note)`)
+    // The cross in its corner closes it.
+    const b = await open.boundingBox()
+    await p.mouse.click(b.x + b.width - 26, b.y + 26)
+    await shut()
+  }
+
+  // Fitness: the lines that open keep to the width of the note, and the note to the window.
+  for (const [width, height] of [[1366, 768], [1210, 834], [1920, 1080]]) {
+    await p.setViewportSize({ width, height })
+    await bookPage(807, p)
+    await p.waitForTimeout(400)
+    await p.locator('.hb-note').and(p.locator('[title*="Added to the plan"], [aria-label*="Added to the plan"]')).click()
+    await open.waitFor()
+    const before = await open.boundingBox()
+    for (const line of await open.locator('summary:visible').all()) await line.click()
+    const b = await open.boundingBox()
+    assert.ok(Math.abs(b.width - before.width) < 2 && b.x >= 0 && b.x + b.width <= width, `it keeps its width at ${width} (${before.width} to ${b.width}, from ${b.x})`)
+    for (const line of await open.locator('summary:visible').all()) await line.click()
+    await p.keyboard.press('Escape')
+    await shut()
+  }
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 253): cooking covers the whole book, a day of a trip shows its times, and the week of habits keeps to its pages', async () => {
+  const own = await browser.newContext({ viewport: { width: 1210, height: 834 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const at = `${plus(-30)}T08:00:00`
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [],
+    habits: ['Test brush', 'Test read', 'Test walk'].map((name, i) => ({ id: `h${i}`, name, target: 2, unit: 'times', period: 'day', createdAt: at, log: {} })),
+    recipes: { items: [{ id: 'r1', name: 'Test pancakes', section: 'breakfast', ingredients: ['1 egg'], steps: ['Blend it.', 'Bake it.'], createdAt: at }] },
+    travel: { trips: [{ id: 't1', name: 'Test cruise', destination: 'Test port', startDate: plus(10), endDate: plus(11), status: 'booked', createdAt: at,
+      itinerary: { days: { [plus(10)]: [{ id: 'a', time: '11:00 AM', text: 'Test drive to the port' }, { id: 'b', time: '12:00 PM - 12:30 PM', text: 'Test arrival' }] } } }] },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+
+  // Cooking lies over the fold, the corners and the notes, and the arrows are the steps', not the book's.
+  await bookPage(601, p)
+  await main.getByRole('button', { name: 'Start cooking' }).first().click()
+  const cook = p.getByTestId('cooking-mode')
+  await cook.getByText('Blend it.').waitFor()
+  assert.deepEqual(await p.evaluate(() => {
+    const over = document.querySelector('.cooking-mode')
+    return [['.hb-corner.is-left'], ['.hb-corner.is-right'], ['.hb-number'], ['.hb-gutter'], ['.hb-foot button']].flatMap(([s]) => {
+      const b = document.querySelector(s)?.getBoundingClientRect()
+      return !b || over.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)) ? [] : [s]
+    })
+  }), [], 'nothing of the book shows through')
+  assert.ok(await cook.evaluate((el) => !el.closest('.main')), 'it is on top of the book, not on its page')
+  await p.keyboard.press('ArrowRight')
+  await cook.getByText('Bake it.').waitFor()
+  await p.keyboard.press('Escape')
+  await cook.waitFor({ state: 'detached' })
+  assert.equal(await p.locator('.hb-number').first().textContent(), '601')
+
+  // A day of the trip: both things on it show, each time on one line.
+  await bookPage(412, p)
+  const day = main.getByTestId('trip-day').first()
+  await day.getByText('Test arrival').waitFor()
+  const time = day.getByText('12:00–12:30 PM')
+  assert.ok((await time.boundingBox()).height < 30, 'the time is on one line')
+
+  // The week of habits: inside its paper, on its own page, wide or narrow.
+  await bookPage(202, p)
+  await main.getByRole('button', { name: 'Week', exact: true }).click()
+  for (const [width, height] of [[1210, 834], [1600, 900], [834, 1210]]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(400)
+    const [paper, ...parts] = await main.getByTestId('habit-sheet').evaluate((el) => {
+      const b = (x) => (({ left, right }) => ({ left, right }))(x.getBoundingClientRect())
+      return [b(el), ...[...el.querySelectorAll('h3, .sheet-sq, .sheet-sofar')].filter((x) => x.checkVisibility()).map(b)]
+    })
+    assert.ok(paper.right < width / 2 - 10, `the paper ends before the fold at ${width}`)
+    assert.ok(parts.length > 9 && parts.every((x) => x.left >= paper.left + 10 && x.right <= paper.right - 10), `there is a margin on both sides at ${width}`)
+  }
+  await p.setViewportSize({ width: 1210, height: 834 })
+  await main.locator('.sheet-sq').first().click()
+  const panel = await main.getByTestId('sheet-panel').boundingBox()
+  assert.ok(panel.x > 605, 'a day opens on the right page')
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 254): the timeline is one opening, in order from the left page to the right, and Settings is one sheet', async () => {
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const moments = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, title: `Test moment ${i + 1}`, date: `${2024 - Math.floor(i / 4)}-${String(12 - (i % 4) * 2).padStart(2, '0')}-10`, kind: 'Home', note: i % 5 ? '' : 'A longer note, so that some of the cards are taller than others are.', createdAt: `${plus(-9)}T08:00:00` }))
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({ version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [], moments }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  await bookPage(903, p)
+  for (const [width, height] of [[1440, 900], [1210, 834], [834, 1210], [1000, 700], [1900, 1050]]) {
+    await p.setViewportSize({ width, height })
+    for (const look of ['String', 'List']) {
+      await main.getByRole('tab', { name: look }).click()
+      await p.waitForTimeout(300)
+      const at = `${look} at ${width}`
+      assert.equal(await p.getByTestId(/^overleaf-/).count(), 0, `there is nothing overleaf: ${at}`)
+      const rows = await main.getByTestId('lt-row').evaluateAll((all) => all.map((el) => ({ n: Number(el.textContent.match(/Test moment (\d+)/)[1]), on: el.checkVisibility(), left: el.getBoundingClientRect().left < innerWidth / 2 - 20, bottom: el.getBoundingClientRect().bottom })))
+      assert.deepEqual(rows.map((r) => r.n), moments.map((_, i) => i + 1), `newest first: ${at}`)
+      const seen = rows.filter((r) => r.on)
+      assert.ok(rows.slice(0, seen.length).every((r) => r.on), `only the oldest are on the note: ${at}`)
+      assert.ok(seen.some((r) => r.left) && seen.some((r) => !r.left), `both pages are used: ${at}`)
+      assert.ok(seen.every((r) => r.bottom < height - 60), `they are on the page: ${at}`)
+      const notes = await p.locator('.app > .hb-note').allTextContents()
+      assert.deepEqual(notes, seen.length === 30 ? [] : [`${30 - seen.length} more moments`], at)
+    }
+  }
+
+  // The settings are written on the left page, with no box of their own on it.
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await bookPage(990, p)
+  await main.locator('.settings-group-card').first().waitFor()
+  assert.equal(await main.locator('.settings-group-card').first().evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+  const page990 = await main.locator('.settings-view').evaluate((el) => Number.parseFloat(getComputedStyle(el, '::before').height))
+  assert.ok(page990 > 700, `the paper is the whole page (${page990})`)
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 255): pages are written on the page itself, and the trip plan keeps its tabs, its form and its itinerary', async () => {
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const day = (n) => plus(n)
+  const row = { note: '', amount: null, createdAt: `${plus(-9)}T08:00:00` }
+  const trip = {
+    id: 'tp1', name: 'Test Canyon', destination: 'Test City', startDate: day(20), endDate: day(25), status: 'booked', budget: 900, stay: 'Test Inn',
+    costs: Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, category: `Test cost ${i + 1}`, amount: 40 + i })),
+    excursions: Array.from({ length: 4 }, (_, i) => ({ id: `x${i}`, name: `Test walk ${i + 1}`, listPrice: 10 })),
+    itinerary: {
+      flights: [{ id: 'f1', route: 'AAA to BBB', date: day(20), depart: '9:00' }, { id: 'f2', route: 'BBB to AAA', date: day(25), depart: '15:00' }],
+      days: Object.fromEntries([20, 21, 22, 23, 24, 25].map((n) => [day(n), Array.from({ length: 7 }, (_, i) => ({ id: `i${n}${i}`, time: `${8 + i}:00`, text: `Test thing ${i + 1}` }))])),
+    },
+  }
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [],
+    tasks: Array.from({ length: 24 }, (_, i) => ({ ...row, id: `t${i}`, title: `Test task ${i + 1}`, category: 'personal', priority: i ? 'medium' : 'high', status: 'not-started', completed: false, dueDate: i < 20 ? plus(1 + i) : null })),
+    dates: Array.from({ length: 14 }, (_, i) => ({ id: `d${i}`, title: `Test date ${i + 1}`, category: 'Personal', date: plus(3 + i * 20), remindDays: 7, notes: '', done: false, createdAt: `${plus(-9)}T08:00:00` })),
+    travel: { trips: [trip], wishlist: [], bucket: Array.from({ length: 24 }, (_, i) => ({ id: `b${i}`, title: `Test goal ${i + 1}`, category: i % 2 ? 'Places' : 'Milestones', status: 'not-started', priority: 'medium' })) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  const notes = () => p.locator('.app > .hb-note').allTextContents()
+  const bare = (sel) => main.locator(sel).evaluateAll((all) => all.filter((el) => getComputedStyle(el).boxShadow !== 'none' || !/, 0\)$/.test(getComputedStyle(el).backgroundColor)).length)
+
+  for (const [width, height] of [[1440, 900], [1210, 834], [834, 1210]]) {
+    await p.setViewportSize({ width, height })
+    // The Agenda: what's next, the days, and the filters as words.
+    await bookPage(107, p)
+    await main.getByTestId('urgent-card').getByText('Test task 1', { exact: true }).waitFor()
+    assert.equal(await bare('.task, .nodate-card, .waiting-card, .plx-key'), 0, `no boxes on the Agenda at ${width}`)
+    const show = main.getByTestId('plan-show')
+    assert.equal(await show.getByRole('button', { name: 'Everything' }).getAttribute('aria-pressed'), 'true')
+    await show.getByRole('button', { name: 'Tasks' }).click()
+    assert.equal(await main.getByTestId('countdown-list').getByTestId('task').count(), 0)
+    await show.getByRole('button', { name: 'Everything' }).click()
+    assert.equal(await main.getByTestId('countdown-list').getByTestId('task').count(), 20)
+    // Dates: a year of days, the ones with a date on them ringed.
+    await bookPage(108, p)
+    const year = main.getByTestId('dates-year')
+    await year.getByRole('group').first().waitFor()
+    assert.equal(await year.getByRole('group').count(), 12)
+    assert.ok(await year.getByRole('button', { name: /Test date 1$/ }).isVisible(), `the year is on the page at ${width}`)
+    assert.ok((await main.getByTestId('date-row').count()) === 14)
+    // Goals: over both pages, all of them on the page or on the note.
+    await bookPage(406, p)
+    await p.waitForTimeout(300)
+    const goals = await main.getByTestId('bucket-row').evaluateAll((all) => all.map((el) => ({ on: el.checkVisibility(), left: el.getBoundingClientRect().left < innerWidth / 2 - 20 })))
+    assert.equal(goals.length, 24)
+    assert.ok(goals.some((g) => g.on && g.left) && goals.some((g) => g.on && !g.left), `goals on both pages at ${width}`)
+
+    // The trip plan: the tabs, the form and the itinerary are always there, whichever part is open.
+    await bookPage(410, p)
+    await main.locator('.trip-plan-button').first().evaluate((el) => el.click())
+    for (const [tab, field] of [['Trip', 'Destination'], ['Getting there', 'Mode of transportation'], ['Hotel', 'Hotel name'], ['Costs', 'Trip budget'], ['Activities', 'Activity'], ['Schedule', 'Time']]) {
+      await main.getByRole('tab', { name: tab }).click()
+      await p.waitForTimeout(250)
+      const at = `${tab} at ${width}`
+      assert.equal(await main.getByRole('tab').evaluateAll((all) => all.filter((el) => el.checkVisibility()).length), 6, `all the tabs: ${at}`)
+      const form = await main.getByLabel(field, { exact: true }).first().boundingBox()
+      assert.ok(form && form.x + form.width < width / 2, `the form is on the left page: ${at}`)
+      const paper = await main.getByTestId('itin-page').evaluate((el) => ({ x: el.getBoundingClientRect().left, days: [...el.querySelectorAll('.itin-paper-day')].filter((d) => d.checkVisibility()).length }))
+      assert.ok(paper.x > width / 2 && paper.days > 0, `the itinerary is on the right page: ${at}`)
+      assert.ok(await main.getByRole('button', { name: /^(Add (a group|a cost|an activity|a time)|Edit trip)$/ }).last().isVisible(), `what adds one is on the page: ${at}`)
+    }
+    // A time you add opens where it landed.
+    await main.getByRole('button', { name: 'Add a time' }).click()
+    await p.waitForTimeout(500)
+    const last = main.getByTestId('itin-item').last()
+    await last.getByLabel('What').fill('Test stars')
+    assert.ok(await last.isVisible(), 'the new time can be seen and written on')
+    await last.getByRole('button', { name: /^Remove/ }).click()
+    await p.keyboard.press('Escape')
+    assert.ok((await notes()).some((n) => /more days?$/.test(n)), 'the later days are on a note')
+    await main.getByRole('button', { name: /Back to Travel/ }).click()
+  }
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 256): what is done, the net worth and the recipes are written on the page', async () => {
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const account = (i, group, balance) => ({ id: `a${i}`, name: `Test account ${i}`, group, balance, updatedOn: plus(i === 2 ? -40 : 0), closed: i === 12 })
+  const recipe = (i, section, more = {}) => ({ id: `r${i}`, name: `Test dish ${i}`, section, totalMin: 30, servings: 2, ingredients: ['1 test onion'], steps: ['Cook it.'], ...more })
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false, moneySource: 'app' }, projects: [],
+    tasks: Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, title: `Test task ${i + 1}`, category: 'personal', priority: 'medium', status: 'completed', completed: true, note: '', amount: null, dueDate: plus(-Math.floor(i / 5) - (i === 1 ? 2 : 0)), createdAt: `${plus(-60)}T08:00:00`, completedAt: `${plus(-Math.floor(i / 5))}T12:00:00` })),
+    budget: {
+      categories: [], plans: {}, transactions: [],
+      accounts: { list: [...[1, 2, 3, 4, 5, 6].map((i) => account(i, i % 2 ? 'cash' : 'investments', 1000 * i)), account(7, 'cards', 250), account(8, 'loans', 4000), account(12, 'cash', 999)] },
+      netWorth: { history: [['Oct', 14000], ['Nov', 15500], ['Dec', 16750]].map(([m, netWorth], i) => ({ month: `${m} 2025`, assets: 21000, liabilities: 21000 - netWorth, netWorth, change: i ? 1500 : null })) },
+    },
+    recipes: { items: [recipe(1, 'dinner', { freezerLife: '3 months' }), recipe(2, 'dinner', { protein: 40, favorite: true }), recipe(3, 'lunch'), ...Array.from({ length: 24 }, (_, i) => recipe(10 + i, 'snacks'))], grocery: [], plan: {} },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  const seen = (locator) => locator.evaluateAll((all) => all.filter((el) => el.checkVisibility()).length)
+
+  for (const [width, height] of [[1440, 900], [1210, 834], [834, 1210]]) {
+    await p.setViewportSize({ width, height })
+    // Done: crossed off day by day, and a stroke for each of them.
+    await bookPage(109, p)
+    await main.getByTestId('done-14').waitFor()
+    assert.equal(await main.locator('.ji-strokes > span').count(), 14)
+    assert.equal(await main.locator('.ji-strokes i').count(), 30, 'a stroke for every task')
+    assert.equal(await main.getByTestId('journal-day').first().getByTestId('task').count(), 5)
+    assert.ok((await main.getByTestId('finish-note').allTextContents()).includes('2 days late'))
+    assert.deepEqual(await p.evaluate(faintWords), [], `faint words on Done at ${width}`)
+
+    // Net worth: every open account is on the page, or on the note of its own list.
+    await bookPage(306, p)
+    await main.getByTestId('worth-line').waitFor()
+    assert.equal(await main.getByTestId('assets-list').getByTestId('account-row').count(), 6)
+    assert.equal(await main.getByTestId('liabilities-list').getByTestId('account-row').count(), 2)
+    assert.equal(await seen(main.getByTestId('account-row')), 8, `every account is on the page at ${width}`)
+    assert.equal(await main.getByTestId('register-total').textContent(), '$16,750.00')
+    assert.deepEqual(await p.evaluate(acrossTheFold), [])
+    assert.deepEqual(await p.evaluate(faintWords), [], `faint words on Net worth at ${width}`)
+
+    // The recipes: a menu on the left, the one that is picked beside it.
+    await bookPage(605, p)
+    await main.getByRole('heading', { level: 1, name: 'Dinner' }).waitFor()
+    await main.getByTestId('recipe-item').filter({ hasText: 'Test dish 2' }).click()
+    await main.getByTestId('recipe-page').getByRole('heading', { name: 'Test dish 2' }).waitFor()
+    assert.match(await main.getByTestId('recipe-item').filter({ hasText: 'Test dish 2' }).textContent(), /high protein/)
+    assert.equal(await main.locator('.ji-menu [aria-current]').count(), 1)
+    const find = main.getByLabel('Search recipes')
+    await find.fill('dish 3')
+    await main.getByTestId('recipe-item').filter({ hasText: 'Test dish 3' }).first().waitFor()
+    assert.ok(await find.evaluate((el) => el === document.activeElement), 'you can go on typing')
+    await find.fill('')
+    // A long menu goes on on its note.
+    await bookPage(607, p)
+    await p.waitForTimeout(300)
+    const rows = main.getByTestId('recipe-item')
+    assert.equal(await rows.count(), 24)
+    assert.ok((await seen(rows)) >= 5, `recipes on the page at ${width}`)
+    if ((await seen(rows)) < 24) await p.locator('.hb-note', { hasText: /more recipes/ }).waitFor()
+    assert.equal(await p.locator('[data-testid^="overleaf"]').count(), 0)
+  }
+
+  // An account opens in its form, and what you change is on the page.
+  await bookPage(306, p)
+  await main.getByRole('button', { name: 'Change Test account 3' }).click()
+  await p.getByRole('dialog').waitFor()
+  await p.keyboard.press('Escape')
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 259): on an iPad every tab is there, names and amounts are whole, and nothing runs off its page', async () => {
+  const own = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const month = plus(0).slice(0, 7)
+  const task = (i, title, more = {}) => ({ id: `t${i}`, title, category: 'health', priority: 'medium', status: 'not_started', completed: false, note: '', amount: null, dueDate: plus(0), createdAt: `${plus(-3)}T08:00:00`, updatedAt: `${plus(-3)}T08:00:00`, ...more })
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false, moneySource: 'app' },
+    projects: ['Apply for the test program', 'Digitize the test photos', 'Test fund: three months', 'Plan the test garden', 'Repaint the test room'].map((name, i) => ({ id: `p${i}`, name, color: '#9b87f5', deadline: plus(40 + i), description: '', status: 'active', createdAt: `${plus(-9)}T08:00:00` })),
+    tasks: [task(1, 'Test lunch at the corner bistro downtown', { priority: 'critical' }), task(2, 'Test walk along the river', { dueDate: plus(-4), time: '06:30', duration: 45 }), task(3, 'Test cards to mail', { status: 'waiting' })],
+    budget: {
+      plans: {}, categories: ['Groceries', 'Eating out', 'Household'].map((name, i) => ({ id: `c${i}`, name, group: 'everyday', monthly: 1180 })),
+      transactions: [['Test Corner Bistro', 'Eating out', 1156.4], ['Test Market', 'Groceries', 62.92], ['Test Hardware Store', 'Household', 27.24]].map(([name, category, amount], i) => ({ id: `x${i}`, date: `${month}-01`, name, amount, kind: 'out', category, account: 'Test Everyday Checking' })),
+    },
+    recipes: { items: [{ id: 'r1', name: 'Test blueberry protein pancakes', section: 'breakfast', totalMin: 30, servings: 2, ingredients: ['1 test onion'], steps: ['Cook it.'] }], grocery: [], plan: Object.fromEntries([0, 1, 2].map((i) => [plus(i), { breakfast: { recipeId: 'r1', text: 'Test blueberry protein pancakes' } }])) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  // The words that go past the sides of the book's pages.
+  const offThePage = () => {
+    const main = document.querySelector('.main:not(.is-picture)')
+    const M = main.getBoundingClientRect()
+    const off = []
+    for (const el of main.querySelectorAll('*')) {
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('.visually-hidden, [aria-hidden="true"], .hb-still, svg, option') || getComputedStyle(el).textOverflow === 'ellipsis') continue
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.data.trim()) continue
+        const r = document.createRange()
+        r.selectNodeContents(n)
+        for (const b of r.getClientRects()) if (b.width > 3 && (b.right > M.right + 2 || b.left < M.left - 2)) off.push(n.data.trim().slice(0, 40))
+      }
+    }
+    return off
+  }
+  // A word that is broken in the middle: two of its letters are on different lines.
+  const brokenWords = (selector) => {
+    const broken = []
+    for (const el of document.querySelectorAll(`.main:not(.is-picture) :is(${selector})`)) {
+      if (!el.checkVisibility()) continue
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      while (words.nextNode()) {
+        for (const m of words.currentNode.data.matchAll(/[A-Za-z]{2,}/g)) {
+          const at = [m.index, m.index + m[0].length - 1].map((i) => {
+            const r = document.createRange()
+            r.setStart(words.currentNode, i)
+            r.setEnd(words.currentNode, i + 1)
+            return r.getBoundingClientRect()
+          })
+          if (at[0].width && at[1].width && at[1].top - at[0].bottom > -4) broken.push(m[0])
+        }
+      }
+    }
+    return broken
+  }
+
+  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+    await p.setViewportSize({ width, height })
+    // Every tab of the chapter can be read and pressed, the projects' ones with a shorter name.
+    for (const page of [302, 201]) {
+      await bookPage(page, p)
+      await p.waitForTimeout(300)
+      const top = await p.locator('.hb-top-tools').boundingBox()
+      const tabs = await p.locator('.hb-tabs .section-tab').evaluateAll((all) => all.map((el) => { const b = el.getBoundingClientRect(); return { name: el.textContent, whole: el.classList.contains('is-project') || el.scrollWidth <= el.clientWidth + 1, left: b.left, right: b.right, bottom: b.bottom } }))
+      assert.ok(tabs.length >= 7)
+      for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
+      assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
+    }
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 615]) {
+      await bookPage(page, p)
+      await p.waitForTimeout(300)
+      assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
+      assert.deepEqual(await p.evaluate(acrossTheFold), [], `nothing across the fold on ${page} at ${width}`)
+    }
+    // Whole words on the chalkboard, and a day's box to tick beside the bar that says it is critical.
+    assert.deepEqual(await p.evaluate(brokenWords, '.meal-text'), [], `whole words at ${width}`)
+    await bookPage(101, p)
+    const task1 = p.locator('.main:not(.is-picture) .is-ruled .task.is-critical').first()
+    await task1.waitFor()
+    assert.match(await task1.evaluate((el) => getComputedStyle(el).boxShadow), /-9px 0px 0px -2px/)
+    // The hours go on to the evening whatever the page is short of.
+    assert.ok((await p.locator('.main:not(.is-picture) .jb-hour').evaluateAll((all) => all.filter((el) => el.checkVisibility()).length)) >= 12, `the hours of the whole day at ${width}`)
+  }
+  // The bar of an empty month's note stays on its own page.
+  await bookPage(305, p)
+  const missing = p.locator('.main:not(.is-picture)').getByTestId('pay-dist-missing')
+  if (await missing.isVisible()) assert.ok((await missing.boundingBox()).width < 400)
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('Blank backups (Step 260): a new device doesn’t back up an empty planner, by itself or when asked, and never restores one; a planner with something in it still backs itself up', async () => {
+  const before = { folder: fakeBackups.folder, files: fakeBackups.files }
+  Object.assign(fakeBackups, { folder: 'backup-folder-1', files: [] })
+  const device = async (data) => {
+    const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    await useFakeGoogle(own)
+    await own.addInitScript((d) => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'fake-token', expiresAt: Date.now() + 3600_000, scopes: ['https://www.googleapis.com/auth/drive.file'] }))
+      if (d) localStorage.setItem('premium-planner:data', JSON.stringify(d))
+    }, data)
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`step 260: ${e.message}`))
+    await p.goto(URL)
+    await p.locator('.sidenav-nav').first().waitFor()
+    return { own, p }
+  }
+  const first = await device(null)
+  const second = await device({ version: 51, tasks: [{ id: 't1', title: 'Test task', category: 'personal', createdAt: '2026-01-01T12:00:00' }] })
+  try {
+    // Both are signed in with a backup due. Only the one with a task in it saves one.
+    for (let i = 0; i < 40 && !fakeBackups.files.length; i++) await second.p.waitForTimeout(100)
+    await first.p.waitForTimeout(1000)
+    assert.deepEqual(fakeBackups.files.map((f) => JSON.parse(f.content).tasks.length), [1], 'one backup, of the planner with a task in it')
+    // Asked for on the new device: it says why not.
+    await openSettings('Backups', first.p)
+    const row = first.p.getByTestId('drive-backup')
+    await row.getByRole('button', { name: 'Back up now' }).click()
+    await row.getByText('There’s nothing in the planner on this device yet, so nothing was backed up.').waitFor()
+    await first.p.screenshot({ path: `${OUT}/260-nothing-to-back-up.png` })
+    assert.equal(fakeBackups.files.length, 1)
+    // A blank backup made before this step can't replace what's here.
+    const blank = { app: 'premium-planner', exportedAt: '2026-12-28T03:00:34.000Z', version: 50, settings: {}, tasks: [], projects: JSON.parse(fakeBackups.files[0].content).projects }
+    fakeBackups.files.push({ id: 'blank-1', name: 'Premium Planner backup 2026-12-27.json', createdTime: '2099-01-01T00:00:00Z', content: JSON.stringify(blank) })
+    await openSettings('Backups', second.p)
+    await second.p.getByRole('button', { name: 'Restore from Drive…' }).click()
+    const list = second.p.getByTestId('drive-backup-list')
+    await list.getByRole('button', { name: 'Restore' }).first().click()
+    await list.getByText('This backup is blank, so it wasn’t restored. Pick another one.').waitFor()
+    await list.getByRole('button', { name: 'Restore' }).nth(1).click()
+    await second.p.getByRole('heading', { name: 'Restore this backup?' }).waitFor()
+  } finally {
+    await first.own.close()
+    await second.own.close()
+    Object.assign(fakeBackups, before)
+  }
+})
+
+// A made-up cruise, from Saturday, February 5 to Wednesday, February 9, 2028. The ship keeps Central time.
+const cruise = {
+  id: 'cruise', name: 'Test Cruise', destination: 'Caribbean', startDate: '2028-02-05', endDate: '2028-02-09', status: 'booked', budget: 1000,
+  excursions: [
+    { id: 'x1', name: 'Test snorkel', day: '2028-02-07', time: '9:00 AM', duration: '2.5 hrs', booked: true },
+    { id: 'x2', name: 'Test river boat', day: '2028-02-07', time: '1:00 PM', duration: '3.5 hrs' },
+  ],
+  voyage: {
+    ship: 'Test Ship', money: 200, clock: -360,
+    stops: {
+      '2028-02-05': { place: 'Galveston, Texas', leave: '16:00', aboard: '14:00' },
+      '2028-02-06': { place: 'At sea' },
+      '2028-02-07': { place: 'Harvest Caye, Belize', arrive: '07:00', leave: '17:00' },
+      '2028-02-08': { place: 'Cozumel, Mexico', arrive: '08:00', leave: '17:00' },
+      '2028-02-09': { place: 'Galveston, Texas', arrive: '08:00' },
+    },
+  },
+}
+const onCruise = async (time, options = {}, trip = cruise) => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`day by day: ${e.message}`))
+  await p.clock.install({ time: new Date(time) })
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify({ version: 52, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [], travel: { trips: [trip] } }))
+  await p.goto(URL)
+  return {
+    own, p,
+    press: (name) => p.getByTestId('trip-days').getByRole('button', { name, exact: typeof name === 'string' }).click(),
+    voyage: async () => (await p.waitForTimeout(350), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.trips[0].voyage)),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+  }
+}
+
+await step('Day by day (Step 261): on the trip a phone opens on today, with when to be back aboard, tours that end too late, the map, spending, packing and a journal', async () => {
+  const { own, p, press, voyage, fits } = await onCruise('2028-02-07T10:48:00-06:00', { geolocation: { latitude: 16.4768, longitude: -88.4055 }, permissions: ['geolocation'] })
+  try {
+    await phoneGo(p, 'Travel')
+    const card = p.getByTestId('aboard-card')
+    await p.getByRole('heading', { name: 'Harvest Caye', level: 1 }).waitFor()
+    assert.match(await card.textContent(), /Be back aboard by4:00 PM5 h 12 min from now\. The ship leaves at 5:00 PM\./)
+    assert.equal(await p.getByTestId('ask-clock').count(), 0, 'the port and the ship agree here')
+    const plan = await p.getByTestId('day-plan').locator('li').allTextContents()
+    assert.equal(plan.length, 3)
+    assert.match(plan[1], /Test river boat.*Runs until about 4:30 PM, after you’re due aboard/)
+    assert.doesNotMatch(plan[0], /Runs until|Ends about/)
+    await fits()
+    await p.screenshot({ path: `${OUT}/261-day.png`, fullPage: true })
+
+    await press('Map')
+    await p.getByTestId('port-map').getByText('Pier to the ship').waitFor()
+    await press('Show where I am')
+    await p.getByTestId('map-me').waitFor()
+    await own.setGeolocation({ latitude: 40, longitude: -100 })
+    await p.getByText('You’re not on this map right now.').waitFor()
+    await press('Zoom in')
+    await fits()
+    await press('‹ Harvest Caye')
+
+    await press('Guide')
+    assert.match(await p.getByTestId('port-guide').textContent(), /Emergency911/)
+    await p.getByLabel('Your notes for this stop').fill('Meet at the marina')
+    await p.goBack() // Android's Back goes up one screen, not out of the trip
+    await p.getByText('Meet at the marina').waitFor()
+
+    await press('Spend')
+    await press(/^Add to/)
+    await p.getByRole('alert').getByText('Type an amount').waitFor()
+    await p.getByRole('textbox', { name: 'Amount' }).fill('31.50')
+    await press('Cash')
+    await p.getByLabel('What it was (optional)').fill('Test lunch')
+    await press(/^Add to/)
+    await p.getByRole('heading', { name: '$31.50 of $200' }).waitFor()
+    await p.getByRole('textbox', { name: 'Amount' }).fill('5')
+    await press(/^Add to/)
+    await press('Remove Food and drink, $5.00')
+    await press('Remove')
+    await fits()
+    await press('‹ Harvest Caye')
+
+    await press('Journal')
+    await p.getByLabel('What happened').fill('Test monkeys were loud.')
+    await press('Loved it')
+    const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; c.getContext('2d').fillRect(0, 0, 900, 900); return c.toDataURL('image/png').split(',')[1] }), 'base64')
+    await p.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png })
+    await p.getByTestId('day-photo').waitFor()
+    await press('‹ Harvest Caye')
+
+    await press(/^Packing/)
+    await press('Start with a cruise list')
+    await p.getByRole('checkbox').first().check()
+    await p.getByLabel('Add something').fill('Test hat')
+    await press('Add')
+    await p.getByRole('checkbox', { name: 'Test hat' }).waitFor()
+    await fits()
+    const v = await voyage()
+    assert.deepEqual(v.spending.map(({ day, amount, kind, paid, what }) => [day, amount, kind, paid, what]), [['2028-02-07', 31.5, 'Food and drink', 'Cash', 'Test lunch']])
+    assert.equal(v.stops['2028-02-07'].notes, 'Meet at the marina')
+    assert.deepEqual([v.journal['2028-02-07'].text, v.journal['2028-02-07'].rating], ['Test monkeys were loud.', 'Loved it'])
+    assert.match(v.journal['2028-02-07'].photo, /^data:image\/.{100,}/)
+    assert.equal(v.packing.filter((x) => x.done).length, 1)
+    await p.reload()
+    await phoneGo(p, 'Travel')
+    await p.getByText(/^1 of \d+ packed/).waitFor()
+
+    // Past the time, then gone.
+    await p.clock.setSystemTime(new Date('2028-02-07T16:10:00-06:00'))
+    await p.clock.runFor(31000)
+    await card.getByText('You’re due aboard now.').waitFor()
+    await p.clock.setSystemTime(new Date('2028-02-07T17:10:00-06:00'))
+    await p.clock.runFor(31000)
+    await card.getByText('The ship left at').waitFor()
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Day by day (Step 261): a port on another clock asks which time the ship shows, and counts the safer one until you say', async () => {
+  const { own, p, press, voyage, fits } = await onCruise('2028-02-08T12:00:00-06:00')
+  try {
+    await phoneGo(p, 'Travel')
+    const left = p.getByTestId('aboard-left')
+    assert.equal(await left.textContent(), '3 h from now, to be safe.')
+    const ask = p.getByTestId('ask-clock')
+    assert.match(await ask.textContent(), /Clocks ashore in Cozumel are an hour ahead of that/)
+    await fits()
+    await p.screenshot({ path: `${OUT}/261-clock.png`, fullPage: true })
+    await ask.getByRole('button', { name: '12:00 PM' }).click()
+    await ask.waitFor({ state: 'detached' })
+    assert.equal(await left.textContent(), '4 h from now.')
+    await press('Set the clock')
+    await press('1 hour later')
+    await press('Done')
+    assert.equal(await left.textContent(), '3 h from now.')
+    assert.equal((await voyage()).clock, -300)
+    await press('The day before')
+    await press('The day before')
+    assert.match(await p.getByTestId('aboard-card').textContent(), /Next portHarvest CayeMonday from 7:00 AM/)
+    await press('Back to today')
+    await p.getByRole('heading', { name: 'Cozumel', level: 1 }).waitFor()
+    await press('‹ Travel')
+    await p.getByTestId('trip-phone-days').click()
+    await p.getByRole('heading', { name: 'Cozumel', level: 1 }).waitFor()
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Day by day (Step 261): before the trip, ports and times are filled in on a computer, in a window over the trip plan', async () => {
+  const { own, p, press, voyage } = await onCruise('2028-01-26T09:00:00-06:00', { viewport: { width: 1280, height: 820 } }, { ...cruise, voyage: undefined })
+  try {
+    await nav('Travel', p)
+    await p.getByRole('button', { name: 'Start trip plan for Test Cruise' }).click()
+    await p.getByTestId('itin-days-open').click()
+    const box = p.getByRole('dialog', { name: 'Test Cruise' })
+    await box.getByText('10 days to go').waitFor()
+    await press(/On a ship\?/)
+    await box.getByLabel('Spending money for the trip').fill('250')
+    const third = box.getByTestId('stop-row').nth(2)
+    await third.getByLabel('Place').fill('Roatán, Honduras')
+    await third.getByLabel('Arrives').fill('08:00')
+    await third.getByLabel('Leaves').fill('17:00')
+    await third.getByText('4:00 PM').waitFor()
+    await p.screenshot({ path: `${OUT}/261-ports.png` })
+    await box.getByRole('button', { name: /^‹/ }).click()
+    await press('The day after')
+    await press('The day after')
+    await box.getByRole('heading', { name: 'Roatán' }).waitFor()
+    assert.match(await box.getByTestId('aboard-card').textContent(), /Be aboard by4:00 PMShip time\. The ship leaves at 5:00 PM\./)
+    await press('Map')
+    await box.getByTestId('port-map').locator('.vg-pin span').first().waitFor()
+    await p.screenshot({ path: `${OUT}/261-computer.png` })
+    const v = await voyage()
+    assert.deepEqual([v.money, v.clock, Object.keys(v.stops)], [250, -360, ['2028-02-07']])
+    await p.keyboard.press('Escape')
+    await box.waitFor({ state: 'detached' })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Day by day (Step 261): with no signal it still opens, with every port’s map', async () => {
+  const { own, p, press, fits } = await onCruise('2028-02-08T12:00:00-06:00', { serviceWorkers: 'allow' })
+  try {
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await own.setOffline(true)
+    await p.reload()
+    await phoneGo(p, 'Travel')
+    const seen = async (place) => {
+      await p.getByRole('heading', { name: place, level: 1 }).waitFor()
+      await press('Map')
+      await p.getByTestId('port-map').locator('.vg-pin span').first().waitFor()
+      await fits()
+      await press(`‹ ${place}`)
+    }
+    await seen('Cozumel')
+    await press('The day after')
+    await seen('Galveston')
+    for (const place of ['Costa Maya', 'Roatán', 'Harvest Caye']) {
+      await press(/^Ports and times/)
+      await p.getByTestId('stop-row').last().getByLabel('Place').fill(place)
+      await press(/^‹/)
+      await seen(place)
+    }
+  } finally {
+    await own.close()
+  }
 })
 
 await step('No errors in the browser console', async () => {

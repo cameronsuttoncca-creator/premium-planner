@@ -3,6 +3,7 @@
 // Each tab opens with a navy box holding its main number, then cards. Goals are drawn as jars.
 // All numbers come from the spreadsheet's Account Balances, Financial Overview, Net Worth Tracker,
 // Debt Payoff Planner, Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
+// In the Heirloom (Step 243) each page is two: accounts in a leather frame, goals as jars, holdings on a certificate.
 
 import SheetReconnect from './SheetReconnect'
 import { createContext, useContext, useState } from 'react'
@@ -33,6 +34,10 @@ import { AccountForm, BalancesBar } from './AccountsEdit'
 import { dayText, laterRateText, nextDueText } from '../lib/moneyPlans'
 import { AddMoneyForm, DebtControls, DebtForm, GoalForm, HoldingForm, InvestForm } from './MoneyPlans'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useJournalLook } from '../lib/journalLook'
+import { holdingWords, nearestGoal, payoffTimeline } from '../lib/journalMoney'
+import { WrittenWorth } from './JournalInk'
+import { Certificate, Jar, RoundStamp, Spread } from './JournalMoney'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
 const whole = (n) => money(n, { whole: true })
@@ -43,7 +48,7 @@ const clamp = (n) => Math.max(0, Math.min(100, n))
 const sinceText = (a) => (a.since?.count ? `${a.since.count} ${a.since.count === 1 ? 'transaction' : 'transactions'} since check-in` : null)
 
 /** One part of your money: `page` is 'networth', 'savings', 'debt' or 'investments'. */
-export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions = null, planActions = null, page }) {
+export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions = null, planActions = null, page, name = '' }) {
   const narrow = useNarrowScreen()
   // Step 103: on App (Settings → Money), accounts can be added and checked in here.
   const hasData = Boolean(accountActions || budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
@@ -64,6 +69,8 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
       ? 'Kept in the app'
       : 'From your spreadsheet'
 
+  const inBook = useJournalLook().shown
+
   const refresh = sheets.connected && (
     <button
       type="button"
@@ -77,7 +84,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
 
   return (
     <AppMode.Provider value={sheets.appMode}>
-    <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
+    <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'} ${inBook && page === 'networth' ? 'is-ink' : ''}`}>
       {page === 'networth' && !narrow ? (
         <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
       ) : (page === 'savings' || page === 'debt' || page === 'investments') && !narrow ? null : page ? (
@@ -131,7 +138,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
         narrow ? (
           <InvestmentsTab investments={budget.investments} actions={planActions} />
         ) : (
-          <InvestmentsPage investments={budget.investments} actions={planActions} today={today} updated={updated} refresh={refresh} />
+          <InvestmentsPage investments={budget.investments} actions={planActions} today={today} updated={updated} refresh={refresh} name={name} />
         )
       ) : page === 'debt' ? (
         narrow ? (
@@ -157,7 +164,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
               {accounts ? <PhoneAccounts accounts={accounts} onEdit={accountActions ? setEditing : null} total={!budget.netWorth} /> : <Missing what="account" />}
             </>
           ) : (
-            <NetWorthPage accounts={accounts} netWorth={budget.netWorth} onEdit={accountActions ? setEditing : null} />
+            <NetWorthPage accounts={accounts} netWorth={budget.netWorth} onEdit={accountActions ? setEditing : null} today={today} updated={sheets.appMode && !sheets.connected ? null : updated} />
           )}
         </>
       )}
@@ -317,7 +324,7 @@ function AccountsTab({ accounts, onEdit = null, bare = false }) {
       </section>
       )}
 
-      <section className="bl-card of-register" aria-label="All accounts">
+      <section className="bl-card of-register" data-of="accounts" aria-label="All accounts">
         {bare && <h2 className="nw-card-title">Every account</h2>}
         <div className="of-reg-tools">
           <div className="of-chips" role="group" aria-label="Show accounts">
@@ -529,135 +536,163 @@ function netWorthFigures(accounts, netWorth, today) {
   return { net, own, owe, prev, change: prev && net != null ? Math.round((net - prev.netWorth) * 100) / 100 : null, ratio, was: firstRatio(netWorth?.history ?? []), count: open.length }
 }
 
+function NetWorthStrip({ f, accounts }) {
+  if (f.net == null) return null
+  return (
+    <section className="nw-strip" data-testid="nw-strip" aria-label="Net worth at a glance">
+      <div data-testid="nw-have">
+        <span className="nw-label">You have</span>
+        <b>{whole(f.own)}</b>
+        <small>{accounts ? `${f.count} ${f.count === 1 ? 'account' : 'accounts'}` : 'from your Net Worth Tracker'}</small>
+      </div>
+      <div data-testid="nw-owe">
+        <span className="nw-label">You owe</span>
+        <b>{whole(f.owe)}</b>
+        <small>cards and loans</small>
+      </div>
+      <div data-testid="nw-change">
+        <span className="nw-label">Change this month</span>
+        <b className={f.change < 0 ? 'bl-neg' : ''}>{f.change == null ? '—' : `${f.change < 0 ? '−' : '+'}${formatMoney(Math.abs(f.change), { whole: true })}`}</b>
+        <small>{f.prev ? `since ${f.prev.month} month-end` : 'no month-end yet'}</small>
+      </div>
+      <div data-testid="stat-ratio">
+        <span className="nw-label">Debt to assets</span>
+        <b>{f.ratio == null ? '—' : `${f.ratio}%`}</b>
+        <small>{f.was ? `was ${f.was.ratio}% in ${f.was.month.replace(/\s+\d{4}$/, '')}` : 'what you owe for each $1 you have'}</small>
+      </div>
+    </section>
+  )
+}
+
 function NetWorthHead({ accounts, netWorth, budget, today, accountActions, updated, refresh }) {
   const f = netWorthFigures(accounts, netWorth, today)
+  const { shown: journal } = useJournalLook()
   return (
     <>
       <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Wealth · Net worth & accounts</p>
-          <h1 data-testid="nw-headline">{f.net == null ? 'Net worth & accounts' : `Net worth ${formatMoney(f.net, { whole: true })}`}</h1>
-          <span className="nw-updated" data-testid="finance-updated">
-            {updated}
-          </span>
+          <h1 data-testid="nw-headline">
+            {f.net == null ? (
+              'Net worth & accounts'
+            ) : (
+              <>
+                Net worth <span className={journal ? 'jm-ringed' : undefined}>{formatMoney(f.net, { whole: true })}</span>
+              </>
+            )}
+          </h1>
+          {journal ? (
+            <span className="nw-updated" data-testid="nw-strip">
+              {f.net == null ? 'Add your first account and it is written down here' : `You have ${whole(f.own)} and owe ${whole(f.owe)}${f.change ? `, ${f.change < 0 ? 'down' : 'up'} ${whole(Math.abs(f.change))} since ${f.prev.month}` : ''}`}
+            </span>
+          ) : (
+            <span className="nw-updated" data-testid="finance-updated">
+              {updated}
+            </span>
+          )}
         </div>
         <div className="page-tools nw-head-right">
           {accountActions && <BalancesBar budget={budget} today={today} actions={accountActions} variant="head" />}
           {refresh}
         </div>
       </header>
-      {f.net != null && (
-        <section className="nw-strip" data-testid="nw-strip" aria-label="Net worth at a glance">
-          <div data-testid="nw-have">
-            <span className="nw-label">You have</span>
-            <b>{whole(f.own)}</b>
-            <small>{accounts ? `${f.count} ${f.count === 1 ? 'account' : 'accounts'}` : 'from your Net Worth Tracker'}</small>
-          </div>
-          <div data-testid="nw-owe">
-            <span className="nw-label">You owe</span>
-            <b>{whole(f.owe)}</b>
-            <small>cards and loans</small>
-          </div>
-          <div data-testid="nw-change">
-            <span className="nw-label">Change this month</span>
-            <b className={f.change < 0 ? 'bl-neg' : ''}>{f.change == null ? '—' : `${f.change < 0 ? '−' : '+'}${formatMoney(Math.abs(f.change), { whole: true })}`}</b>
-            <small>{f.prev ? `since ${f.prev.month} month-end` : 'no month-end yet'}</small>
-          </div>
-          <div data-testid="stat-ratio">
-            <span className="nw-label">Debt to assets</span>
-            <b>{f.ratio == null ? '—' : `${f.ratio}%`}</b>
-            <small>{f.was ? `was ${f.was.ratio}% in ${f.was.month.replace(/\s+\d{4}$/, '')}` : 'what you owe for each $1 you have'}</small>
-          </div>
-        </section>
-      )}
+      {!journal && <NetWorthStrip f={f} accounts={accounts} />}
     </>
   )
 }
 
-function NetWorthPage({ accounts, netWorth, onEdit }) {
+function NetWorthPage({ accounts, netWorth, onEdit, today, updated }) {
+  const { shown: journal } = useJournalLook()
+  if (journal) return <WrittenWorth accounts={accounts} netWorth={netWorth} figures={netWorthFigures(accounts, netWorth, today)} today={today} onEdit={onEdit} updated={updated} />
   const h = netWorth?.history ?? []
   const story = netWorth ? netWorthStory(netWorth) : []
+  const register = accounts ? <AccountsTab accounts={accounts} onEdit={onEdit} bare /> : <Missing what="account" />
+  const chart = netWorth && (
+    <section className="bl-card nw-card" aria-labelledby="nw-chart-title">
+      <h2 className="nw-card-title" id="nw-chart-title">
+        Net worth, {h.length} {h.length === 1 ? 'month' : 'months'}
+      </h2>
+      <p className="nw-own-owe">
+        Own <span data-testid="stat-assets">{whole(netWorth.assets)}</span> · owe{' '}
+        <span className="bl-neg" data-testid="stat-liabilities">
+          {whole(netWorth.liabilities)}
+        </span>{' '}
+        · net worth{' '}
+        <span className={netWorth.netWorth < 0 ? 'bl-neg' : ''} data-testid="stat-net-worth">
+          {money(netWorth.netWorth)}
+        </span>
+      </p>
+      <GapChart history={h} crossing={gapCrossing(h)} />
+      {story.length > 0 && (
+        <div className="nw-story" data-testid="networth-story">
+          {story.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+  const months = h.length > 0 && (
+    <section className="bl-card nw-card" aria-labelledby="nw-months-title">
+      <h2 className="nw-card-title" id="nw-months-title">
+        Month-end history
+      </h2>
+      <table className="of-table nw-months" data-testid="networth-months">
+        <thead>
+          <tr>
+            <th scope="col">Month-end</th>
+            <th scope="col" className="num">
+              Own
+            </th>
+            <th scope="col" className="num">
+              Owe
+            </th>
+            <th scope="col" className="num">
+              Net worth
+            </th>
+            <th scope="col" className="num">
+              Change
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...h].reverse().map((m) => (
+            <tr key={m.month}>
+              <td>{m.month}</td>
+              <td className="num muted">{whole(m.assets)}</td>
+              <td className="num muted">{whole(m.liabilities)}</td>
+              <td className="num">
+                <b>{money(m.netWorth)}</b>
+              </td>
+              <td className={`num ${m.change == null ? '' : m.change < 0 ? 'bl-neg' : 'bl-pos'}`}>{m.change == null ? '' : signed(m.change)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+  const breakdowns = netWorth && (netWorth.assetItems?.length > 0 || netWorth.liabilityItems?.length > 0) && (
+    <div className="of-two nw-breakdowns">
+      <Breakdown title="What you own" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" tone="own" />
+      <Breakdown title="What you owe" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" tone="owe" />
+    </div>
+  )
   return (
     <>
       <div className="nw-grid">
-        <div className="nw-main">{accounts ? <AccountsTab accounts={accounts} onEdit={onEdit} bare /> : <Missing what="account" />}</div>
+        <div className="nw-main">{register}</div>
         <div className="nw-side" data-testid="networth-tab">
           {!netWorth ? (
             <Missing what="net worth" />
           ) : (
             <>
-              <section className="bl-card nw-card" aria-labelledby="nw-chart-title">
-                <h2 className="nw-card-title" id="nw-chart-title">
-                  Net worth, {h.length} {h.length === 1 ? 'month' : 'months'}
-                </h2>
-                <p className="nw-own-owe">
-                  Own <span data-testid="stat-assets">{whole(netWorth.assets)}</span> · owe{' '}
-                  <span className="bl-neg" data-testid="stat-liabilities">
-                    {whole(netWorth.liabilities)}
-                  </span>{' '}
-                  · net worth{' '}
-                  <span className={netWorth.netWorth < 0 ? 'bl-neg' : ''} data-testid="stat-net-worth">
-                    {money(netWorth.netWorth)}
-                  </span>
-                </p>
-                <GapChart history={h} crossing={gapCrossing(h)} />
-                {story.length > 0 && (
-                  <div className="nw-story" data-testid="networth-story">
-                    {story.map((line) => (
-                      <p key={line}>{line}</p>
-                    ))}
-                  </div>
-                )}
-              </section>
-              {h.length > 0 && (
-                <section className="bl-card nw-card" aria-labelledby="nw-months-title">
-                  <h2 className="nw-card-title" id="nw-months-title">
-                    Month-end history
-                  </h2>
-                  <table className="of-table nw-months" data-testid="networth-months">
-                    <thead>
-                      <tr>
-                        <th scope="col">Month-end</th>
-                        <th scope="col" className="num">
-                          Own
-                        </th>
-                        <th scope="col" className="num">
-                          Owe
-                        </th>
-                        <th scope="col" className="num">
-                          Net worth
-                        </th>
-                        <th scope="col" className="num">
-                          Change
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...h].reverse().map((m) => (
-                        <tr key={m.month}>
-                          <td>{m.month}</td>
-                          <td className="num muted">{whole(m.assets)}</td>
-                          <td className="num muted">{whole(m.liabilities)}</td>
-                          <td className="num">
-                            <b>{money(m.netWorth)}</b>
-                          </td>
-                          <td className={`num ${m.change == null ? '' : m.change < 0 ? 'bl-neg' : 'bl-pos'}`}>{m.change == null ? '' : signed(m.change)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
-              )}
+              {chart}
+              {months}
             </>
           )}
         </div>
       </div>
-      {netWorth && (netWorth.assetItems?.length > 0 || netWorth.liabilityItems?.length > 0) && (
-        <div className="of-two nw-breakdowns">
-          <Breakdown title="What you own" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" tone="own" />
-          <Breakdown title="What you owe" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" tone="owe" />
-        </div>
-      )}
+      {breakdowns}
     </>
   )
 }
@@ -819,6 +854,7 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
 
 function DebtPage({ debt, today, plans, actions, updated, refresh }) {
   const [editing, setEditing] = useState(null)
+  const { shown: journal } = useJournalLook()
   const s = debt?.summary ?? {}
   const plan = debt && debtPayoff(debt, today)
   const list = debt?.debts ?? []
@@ -830,6 +866,192 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
     s.projectionStarts && `Projection starts ${s.projectionStarts}`,
     s.discountEnds && `Auto debit discount drops ${dayText(s.discountEnds)}`,
   ].filter(Boolean)
+  // Everything under the title: one arrangement for the Heirloom's two pages, one for the other looks.
+  const body = () => {
+    const strip = (
+      <section className="nw-strip" data-testid="debt-strip" aria-label="Debt at a glance">
+        <div>
+          <span className="nw-label">Owed</span>
+          <b data-testid="stat-total-debt">{money(s.totalDebt)}</b>
+          <small>
+            {list.length} {list.length === 1 ? 'debt' : 'debts'}
+          </small>
+        </div>
+        <div>
+          <span className="nw-label">Paying each month</span>
+          <b data-testid="stat-monthly">{money(s.monthlyPayment)}</b>
+          <small>{s.extraPayment ? `incl. ${formatMoney(s.extraPayment)} extra` : 'minimums, no extra'}</small>
+        </div>
+        <div>
+          <span className="nw-label">Interest still to pay</span>
+          <b data-testid="stat-interest">{money(s.projectedInterest)}</b>
+          <small>until debt-free</small>
+        </div>
+        <div>
+          <span className="nw-label">Months to go</span>
+          <b data-testid="stat-months">{months ?? '—'}</b>
+          <small>{actions ? 'highest interest first' : s.strategy ? `strategy: ${s.strategy}` : 'payoff order below'}</small>
+        </div>
+      </section>
+    )
+    const order = (
+      <section className="bl-card db-order" aria-labelledby="db-order-title">
+        <div className="db-card-head">
+          <h2 className="nw-card-title" id="db-order-title">
+            Payoff order
+          </h2>
+          <span className="sg-muted">{actions ? 'highest interest first · ties: spreadsheet order' : 'the order from your spreadsheet'}</span>
+        </div>
+        {list.length === 0 ? (
+          <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
+        ) : (
+          <table className="sg-table db-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Debt</th>
+                <th scope="col" className="num">
+                  Rate
+                </th>
+                <th scope="col" className="num">
+                  Balance
+                </th>
+                <th scope="col" className="num">
+                  A month
+                </th>
+                <th scope="col">Paid off</th>
+                <th scope="col" className="num">
+                  Interest left
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((d, i) => (
+                <tr key={d.id ?? d.name} data-testid="debt-card">
+                  <td className="sg-muted">{d.priority ?? i + 1}</td>
+                  <th scope="row">
+                    {actions ? (
+                      <button type="button" className="sg-name" onClick={() => setEditing(d)} aria-label={`Change ${d.name}`}>
+                        <span className="of-name">{d.name}</span>
+                      </button>
+                    ) : (
+                      <span className="sg-name of-name">{d.name}</span>
+                    )}
+                    {(d.lender || d.type) && <small className="sg-detail">{[d.lender, d.type].filter(Boolean).join(' · ')}</small>}
+                    {d.notes && <small className="sg-detail">{d.notes}</small>}
+                    {nextDueText(d, today) && <small className="sg-detail">{nextDueText(d, today)}</small>}
+                  </th>
+                  <td className="num">
+                    {d.apr != null ? `${d.apr}%` : '—'}
+                    {laterRateText(d, today) && <small className="sg-detail db-later">{laterRateText(d, today)}</small>}
+                  </td>
+                  <td className="num">
+                    <b>{money(d.balance)}</b>
+                  </td>
+                  <td className="num">
+                    {money(d.payment)}
+                    {d.extra ? <small className="sg-detail">incl. {formatMoney(d.extra)} extra</small> : null}
+                  </td>
+                  <td className={i === 0 ? 'db-first' : ''}>
+                    {d.payoffDate ?? '—'}
+                    {d.months && <small className="sg-detail">{`${d.months} ${d.months === '1' ? 'month' : 'months'}`}</small>}
+                  </td>
+                  <td className="num">{d.interest != null ? money(d.interest) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    )
+    const controls = actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} onTakeSheet={actions.takeSheetDebts} />
+    const chart = plan && (
+      <section className="bl-card" aria-labelledby="db-chart-title">
+        <h2 className="nw-card-title" id="db-chart-title">
+          Balance until debt-free
+        </h2>
+        <PayoffBars plan={plan} fromSheet={!actions && Boolean(debt.curve)} />
+      </section>
+    )
+    const milestones = debt.milestones.length > 0 && (
+      <section className="bl-card" aria-labelledby="milestones-title">
+        <h2 className="nw-card-title" id="milestones-title">
+          Milestones
+        </h2>
+        <ol className="of-milestones" data-testid="milestones">
+          {debt.milestones.map((m, i) => {
+            const done = !m.movesTo || /debt-free/i.test(m.movesTo)
+            return (
+              <li key={`${m.loan}-${i}`} className={done ? 'is-final' : ''} data-testid="milestone">
+                <span className="of-ms-when">{m.when ?? '—'}</span>
+                <div>
+                  <b>{m.loan} paid off</b>
+                  <span>
+                    {done
+                      ? 'Debt-free!'
+                      : `${money(m.amount)} a month moves to ${m.movesTo}${m.newPayment != null ? ` (${formatMoney(m.newPayment)} a month in total)` : ''}`}
+                  </span>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </section>
+    )
+    if (journal) {
+      const line = payoffTimeline(plan)
+      return (
+        <Spread
+          className="jm-debt"
+          left={
+            <>
+              {strip}
+              {line.length > 0 && (
+                <section className="jm-paying" aria-labelledby="jm-paying-title">
+                  <h2 id="jm-paying-title">Paying it down</h2>
+                  <ul>
+                    {line.map((d) => (
+                      <li key={d.name}>
+                        <b>{d.name}</b>
+                        <span>gone by {d.label}</span>
+                        <span className="jw-bar" aria-hidden="true">
+                          <i style={{ width: `${d.percent}%` }} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {controls}
+              {order}
+            </>
+          }
+          right={
+            <>
+              {chart}
+              {milestones}
+              {s.debtFreeDate && list.length > 0 && <RoundStamp big="Debt-free" small={`by ${s.debtFreeDate}`} tone="is-green" />}
+            </>
+          }
+        />
+      )
+    }
+    return (
+      <>
+        {strip}
+        <div className="nw-grid">
+          <div className="nw-main">
+            {order}
+            {controls}
+          </div>
+          <div className="nw-side">
+            {chart}
+            {milestones}
+          </div>
+        </div>
+      </>
+    )
+  }
   return (
     <div data-testid="debt-tab">
       <header className="page-head nw-head">
@@ -867,140 +1089,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
       {!debt ? (
         <Missing what="debt" />
       ) : (
-        <>
-          <section className="nw-strip" data-testid="debt-strip" aria-label="Debt at a glance">
-            <div>
-              <span className="nw-label">Owed</span>
-              <b data-testid="stat-total-debt">{money(s.totalDebt)}</b>
-              <small>
-                {list.length} {list.length === 1 ? 'debt' : 'debts'}
-              </small>
-            </div>
-            <div>
-              <span className="nw-label">Paying each month</span>
-              <b data-testid="stat-monthly">{money(s.monthlyPayment)}</b>
-              <small>{s.extraPayment ? `incl. ${formatMoney(s.extraPayment)} extra` : 'minimums, no extra'}</small>
-            </div>
-            <div>
-              <span className="nw-label">Interest still to pay</span>
-              <b data-testid="stat-interest">{money(s.projectedInterest)}</b>
-              <small>until debt-free</small>
-            </div>
-            <div>
-              <span className="nw-label">Months to go</span>
-              <b data-testid="stat-months">{months ?? '—'}</b>
-              <small>{actions ? 'highest interest first' : s.strategy ? `strategy: ${s.strategy}` : 'payoff order below'}</small>
-            </div>
-          </section>
-          <div className="nw-grid">
-            <div className="nw-main">
-              <section className="bl-card db-order" aria-labelledby="db-order-title">
-                <div className="db-card-head">
-                  <h2 className="nw-card-title" id="db-order-title">
-                    Payoff order
-                  </h2>
-                  <span className="sg-muted">{actions ? 'highest interest first · ties: spreadsheet order' : 'the order from your spreadsheet'}</span>
-                </div>
-                {list.length === 0 ? (
-                  <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
-                ) : (
-                  <table className="sg-table db-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">#</th>
-                        <th scope="col">Debt</th>
-                        <th scope="col" className="num">
-                          Rate
-                        </th>
-                        <th scope="col" className="num">
-                          Balance
-                        </th>
-                        <th scope="col" className="num">
-                          A month
-                        </th>
-                        <th scope="col">Paid off</th>
-                        <th scope="col" className="num">
-                          Interest left
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.map((d, i) => (
-                        <tr key={d.id ?? d.name} data-testid="debt-card">
-                          <td className="sg-muted">{d.priority ?? i + 1}</td>
-                          <th scope="row">
-                            {actions ? (
-                              <button type="button" className="sg-name" onClick={() => setEditing(d)} aria-label={`Change ${d.name}`}>
-                                <span className="of-name">{d.name}</span>
-                              </button>
-                            ) : (
-                              <span className="sg-name of-name">{d.name}</span>
-                            )}
-                            {(d.lender || d.type) && <small className="sg-detail">{[d.lender, d.type].filter(Boolean).join(' · ')}</small>}
-                            {d.notes && <small className="sg-detail">{d.notes}</small>}
-                            {nextDueText(d, today) && <small className="sg-detail">{nextDueText(d, today)}</small>}
-                          </th>
-                          <td className="num">
-                            {d.apr != null ? `${d.apr}%` : '—'}
-                            {laterRateText(d, today) && <small className="sg-detail db-later">{laterRateText(d, today)}</small>}
-                          </td>
-                          <td className="num">
-                            <b>{money(d.balance)}</b>
-                          </td>
-                          <td className="num">
-                            {money(d.payment)}
-                            {d.extra ? <small className="sg-detail">incl. {formatMoney(d.extra)} extra</small> : null}
-                          </td>
-                          <td className={i === 0 ? 'db-first' : ''}>
-                            {d.payoffDate ?? '—'}
-                            {d.months && <small className="sg-detail">{`${d.months} ${d.months === '1' ? 'month' : 'months'}`}</small>}
-                          </td>
-                          <td className="num">{d.interest != null ? money(d.interest) : '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </section>
-              {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} onTakeSheet={actions.takeSheetDebts} />}
-            </div>
-            <div className="nw-side">
-              {plan && (
-                <section className="bl-card" aria-labelledby="db-chart-title">
-                  <h2 className="nw-card-title" id="db-chart-title">
-                    Balance until debt-free
-                  </h2>
-                  <PayoffBars plan={plan} fromSheet={!actions && Boolean(debt.curve)} />
-                </section>
-              )}
-              {debt.milestones.length > 0 && (
-                <section className="bl-card" aria-labelledby="milestones-title">
-                  <h2 className="nw-card-title" id="milestones-title">
-                    Milestones
-                  </h2>
-                  <ol className="of-milestones" data-testid="milestones">
-                    {debt.milestones.map((m, i) => {
-                      const done = !m.movesTo || /debt-free/i.test(m.movesTo)
-                      return (
-                        <li key={`${m.loan}-${i}`} className={done ? 'is-final' : ''} data-testid="milestone">
-                          <span className="of-ms-when">{m.when ?? '—'}</span>
-                          <div>
-                            <b>{m.loan} paid off</b>
-                            <span>
-                              {done
-                                ? 'Debt-free!'
-                                : `${money(m.amount)} a month moves to ${m.movesTo}${m.newPayment != null ? ` (${formatMoney(m.newPayment)} a month in total)` : ''}`}
-                            </span>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                </section>
-              )}
-            </div>
-          </div>
-        </>
+        body()
       )}
       {editing && (
         <DebtForm
@@ -1096,14 +1185,108 @@ function goalDetail(g) {
   return bits.join(' · ')
 }
 
+const JAR_TONES = ['green', 'brown', 'blue']
+
+/** A goal's name; on App it opens the goal to change it. `pct`: with how full it is (on a jar's label). */
+function GoalName({ g, actions, onEdit, pct = false }) {
+  const how = pct && g.pct != null && <b>{g.pct}%</b>
+  return (
+    <>
+      {actions ? (
+        <button type="button" className="sg-name" onClick={() => onEdit(g)} aria-label={`Change ${g.name}`}>
+          {g.name}
+        </button>
+      ) : (
+        <span className="sg-name">{g.name}</span>
+      )}
+      {how}
+    </>
+  )
+}
+
+function GoalStatus({ g, actions, onAdd }) {
+  const detail = goalDetail(g)
+  return (
+    <>
+      <span className={`sg-status is-${g.state}`}>{goalStatusText(g)}</span>
+      {detail && <small className="sg-detail">{detail}</small>}
+      {actions && g.manual && (
+        <button type="button" className="text-button sg-add" onClick={() => onAdd(g)} aria-label={`Add money to ${g.name}`}>
+          ＋ Add money
+        </button>
+      )}
+    </>
+  )
+}
+
 function SavingsGoalsPage({ savings, goals, actions, today, accounts, updated, refresh }) {
   const [editing, setEditing] = useState(null) // a goal, or 'new'
   const [adding, setAdding] = useState(null)
   const f = savingsFigures(savings, goals)
+  const { shown: journal } = useJournalLook()
   const head =
     f.total == null && !f.items.length
       ? 'Savings & goals'
       : [f.total != null && `${whole(f.total)} saved`, f.pct != null && f.items.length > 0 && `${f.pct}% of your goals`].filter(Boolean).join(' · ')
+  const strip = (f.total != null || f.items.length > 0) && (
+    <section className="nw-strip sg-strip" data-testid="sg-strip" aria-label="Savings at a glance">
+      <div data-testid="sg-savings">
+        <span className="nw-label">In savings</span>
+        <b>{f.total == null ? '—' : money(f.total)}</b>
+        <small>
+          {f.count} {f.count === 1 ? 'account' : 'accounts'}
+        </small>
+      </div>
+      <div data-testid="sg-goals">
+        <span className="nw-label">Goals</span>
+        <b>
+          {f.reached} of {f.items.length} reached
+        </b>
+        <small>{f.look ? `${f.look} ${f.look === 1 ? 'needs' : 'need'} a look` : 'none need a look'}</small>
+      </div>
+      <div>
+        <span className="nw-label">Goal total</span>
+        <b data-testid="stat-goals-saved">
+          {whole(f.saved)} saved of {whole(f.target)}
+        </b>
+        <small>{f.pct == null ? 'no targets yet' : `${f.pct}% of the way`}</small>
+      </div>
+    </section>
+  )
+  const accountsCard = (
+    <section className="bl-card sg-accounts" data-testid="savings-tab" aria-labelledby="sg-acc-title">
+      <h2 className="nw-card-title" id="sg-acc-title">
+        Savings accounts
+      </h2>
+      {!savings ? (
+        <Missing what="savings" />
+      ) : (
+        <>
+          <ul className="sg-acc-list">
+            {[...savings.accounts]
+              .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
+              .map((a) => (
+                <li key={a.name} data-testid="savings-row">
+                  <span className="of-sv-name">
+                    {a.name}
+                    {a.goal && a.goal !== a.name && <small>for {a.goal}</small>}
+                  </span>
+                  <span className="of-sv-amount">
+                    <b className="of-sv-bal">{a.balance != null ? money(a.balance) : '—'}</b>
+                    {f.total > 0 && a.balance > 0 && <small>{Math.round((a.balance / f.total) * 100)}% of savings</small>}
+                  </span>
+                </li>
+              ))}
+          </ul>
+          <p className="sg-total">
+            <span>Total</span>
+            <b data-testid="stat-total-savings">{money(f.total)}</b>
+          </p>
+        </>
+      )}
+    </section>
+  )
+  const near = journal ? nearestGoal(f.items) : null
   return (
     <>
       <header className="page-head nw-head">
@@ -1123,132 +1306,107 @@ function SavingsGoalsPage({ savings, goals, actions, today, accounts, updated, r
           {refresh}
         </div>
       </header>
-      {(f.total != null || f.items.length > 0) && (
-        <section className="nw-strip sg-strip" data-testid="sg-strip" aria-label="Savings at a glance">
-          <div data-testid="sg-savings">
-            <span className="nw-label">In savings</span>
-            <b>{f.total == null ? '—' : money(f.total)}</b>
-            <small>
-              {f.count} {f.count === 1 ? 'account' : 'accounts'}
-            </small>
-          </div>
-          <div data-testid="sg-goals">
-            <span className="nw-label">Goals</span>
-            <b>
-              {f.reached} of {f.items.length} reached
-            </b>
-            <small>{f.look ? `${f.look} ${f.look === 1 ? 'needs' : 'need'} a look` : 'none need a look'}</small>
-          </div>
-          <div>
-            <span className="nw-label">Goal total</span>
-            <b data-testid="stat-goals-saved">
-              {whole(f.saved)} saved of {whole(f.target)}
-            </b>
-            <small>{f.pct == null ? 'no targets yet' : `${f.pct}% of the way`}</small>
-          </div>
-        </section>
-      )}
-      <div className="nw-grid">
-        <div className="nw-main">
-          <section className="bl-card sg-goals" data-testid="goals-tab" aria-labelledby="sg-goals-title">
-            <h2 className="nw-card-title" id="sg-goals-title">
-              Goals
-            </h2>
-            {!goals && !actions ? (
-              <Missing what="goals" />
-            ) : f.items.length === 0 ? (
-              <p className="bl-muted">No goals yet.</p>
-            ) : (
-              <table className="sg-table" data-testid="goals-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Goal</th>
-                    <th scope="col">Follows</th>
-                    <th scope="col">Progress</th>
-                    <th scope="col" className="num">
-                      Saved
-                    </th>
-                    <th scope="col">By</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {f.items.map((g) => {
-                    const detail = goalDetail(g)
-                    return (
-                      <tr key={g.id ?? g.name} className={`is-${g.state}`} data-testid="goal-row">
-                        <th scope="row">
-                          {actions ? (
-                            <button type="button" className="sg-name" onClick={() => setEditing(g)} aria-label={`Change ${g.name}`}>
-                              {g.name}
-                            </button>
-                          ) : (
-                            <span className="sg-name">{g.name}</span>
-                          )}
-                        </th>
-                        <td className="sg-muted">{g.account || (g.manual ? 'by hand' : 'no account linked')}{g.sharedWith?.length > 0 && <span className="goal-shared"> · shared with {g.sharedWith.join(', ')}</span>}</td>
-                        <td>
-                          {g.pct != null && (
-                            <span className={`sg-bar is-${g.state}`} role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.name} progress`}>
-                              <span style={{ width: `${clamp(g.pct)}%` }} />
-                            </span>
-                          )}
-                        </td>
-                        <td className="num">
-                          <b>{whole(g.current ?? 0)}</b> <span className="sg-muted">of {whole(g.target)}</span>
-                        </td>
-                        <td className="sg-muted">{g.targetDate ?? ''}</td>
-                        <td>
-                          <span className={`sg-status is-${g.state}`}>{goalStatusText(g)}</span>
-                          {detail && <small className="sg-detail">{detail}</small>}
-                          {actions && g.manual && (
-                            <button type="button" className="text-button sg-add" onClick={() => setAdding(g)} aria-label={`Add money to ${g.name}`}>
-                              ＋ Add money
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </div>
-        <div className="nw-side">
-          <section className="bl-card sg-accounts" data-testid="savings-tab" aria-labelledby="sg-acc-title">
-            <h2 className="nw-card-title" id="sg-acc-title">
-              Savings accounts
-            </h2>
-            {!savings ? (
-              <Missing what="savings" />
-            ) : (
-              <>
-                <ul className="sg-acc-list">
-                  {[...savings.accounts]
-                    .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
-                    .map((a) => (
-                      <li key={a.name} data-testid="savings-row">
-                        <span className="of-sv-name">
-                          {a.name}
-                          {a.goal && a.goal !== a.name && <small>for {a.goal}</small>}
-                        </span>
-                        <span className="of-sv-amount">
-                          <b className="of-sv-bal">{a.balance != null ? money(a.balance) : '—'}</b>
-                          {f.total > 0 && a.balance > 0 && <small>{Math.round((a.balance / f.total) * 100)}% of savings</small>}
-                        </span>
-                      </li>
-                    ))}
+      {journal ? (
+        <Spread
+          className="jm-goals"
+          left={
+            <>
+              {f.items.length > 0 ? (
+                <ul className="jm-shelf" aria-label="Goals" data-testid="goals-tab">
+                  {f.items.map((g, i) => (
+                    <Jar key={g.id ?? g.name} id={i} percent={g.pct} tone={g.state === 'behind' ? 'red' : JAR_TONES[i % JAR_TONES.length]} label={<GoalName g={g} actions={actions} onEdit={setEditing} pct />}>
+                      <p className="jm-jar-sum">
+                        <b>{whole(g.current ?? 0)}</b> of {whole(g.target)}
+                      </p>
+                      <p>{[g.targetDate && `by ${g.targetDate}`, g.account || (g.manual ? 'by hand' : 'no account linked')].filter(Boolean).join(', ')}</p>
+                      {g.sharedWith?.length > 0 && <p>shared with {g.sharedWith.join(', ')}</p>}
+                      <GoalStatus g={g} actions={actions} onAdd={setAdding} />
+                    </Jar>
+                  ))}
                 </ul>
-                <p className="sg-total">
-                  <span>Total</span>
-                  <b data-testid="stat-total-savings">{money(f.total)}</b>
-                </p>
-              </>
-            )}
-          </section>
-        </div>
-      </div>
+              ) : !goals && !actions ? (
+                <Missing what="goals" />
+              ) : (
+                <p className="jm-pen">No goals yet. Each one you add gets a jar.</p>
+              )}
+            </>
+          }
+          right={
+            <>
+              {strip}
+              {accountsCard}
+              <div className="jm-row">
+                {near && (
+                  <p className="jm-pen">
+                    {whole(near.left)} more fills the {near.name} jar.
+                  </p>
+                )}
+                {f.items.length > 0 && <RoundStamp big={`${f.items.length - f.look} of ${f.items.length}`} small="on track" tone="is-green" />}
+              </div>
+            </>
+          }
+        />
+      ) : (
+        <>
+          {strip}
+          <div className="nw-grid">
+            <div className="nw-main">
+              <section className="bl-card sg-goals" data-testid="goals-tab" aria-labelledby="sg-goals-title">
+                <h2 className="nw-card-title" id="sg-goals-title">
+                  Goals
+                </h2>
+                {!goals && !actions ? (
+                  <Missing what="goals" />
+                ) : f.items.length === 0 ? (
+                  <p className="bl-muted">No goals yet.</p>
+                ) : (
+                  <table className="sg-table" data-testid="goals-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Goal</th>
+                        <th scope="col">Follows</th>
+                        <th scope="col">Progress</th>
+                        <th scope="col" className="num">
+                          Saved
+                        </th>
+                        <th scope="col">By</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {f.items.map((g) => {
+                        return (
+                          <tr key={g.id ?? g.name} className={`is-${g.state}`} data-testid="goal-row">
+                            <th scope="row">
+                              <GoalName g={g} actions={actions} onEdit={setEditing} />
+                            </th>
+                            <td className="sg-muted">{g.account || (g.manual ? 'by hand' : 'no account linked')}{g.sharedWith?.length > 0 && <span className="goal-shared"> · shared with {g.sharedWith.join(', ')}</span>}</td>
+                            <td>
+                              {g.pct != null && (
+                                <span className={`sg-bar is-${g.state}`} role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.name} progress`}>
+                                  <span style={{ width: `${clamp(g.pct)}%` }} />
+                                </span>
+                              )}
+                            </td>
+                            <td className="num">
+                              <b>{whole(g.current ?? 0)}</b> <span className="sg-muted">of {whole(g.target)}</span>
+                            </td>
+                            <td className="sg-muted">{g.targetDate ?? ''}</td>
+                            <td>
+                              <GoalStatus g={g} actions={actions} onAdd={setAdding} />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+            </div>
+            <div className="nw-side">{accountsCard}</div>
+          </div>
+        </>
+      )}
       {editing && (
         <GoalForm
           goal={editing === 'new' ? null : editing}
@@ -1572,14 +1730,189 @@ function InvestmentsTab({ investments, actions = null }) {
 
 // ---------- Investments (Step 163, IN1): the computer page ----------
 
-function InvestmentsPage({ investments, actions, today, updated, refresh }) {
+function InvestmentsPage({ investments, actions, today, updated, refresh, name }) {
   const { rows, total, added } = investmentRows(investments, today)
+  const { shown: journal } = useJournalLook()
   const [editing, setEditing] = useState(null) // an account row
   const [holding, setHolding] = useState(null) // { row, holding }
   const latest = rows.reduce((best, r) => (r.daysSince != null && (best == null || r.daysSince < best.daysSince) ? r : best), null)
   const stale = rows.filter((r) => r.stale).length
   const holdingsCount = rows.reduce((n, r) => n + r.holdings.length, 0)
   const sign = (n) => `${n < 0 ? '−' : '+'}${whole(Math.abs(n))}`
+  const body = () => {
+    const table = (
+      <section className="bl-card" aria-labelledby="in-table-title">
+        <h2 className="nw-card-title" id="in-table-title">
+          Accounts and holdings
+        </h2>
+        {rows.length === 0 ? (
+          <p className="bl-muted">{actions ? 'No investment accounts yet. Add one on Net worth & accounts.' : 'No investment accounts listed yet.'}</p>
+        ) : (
+          <table className="sg-table in-table">
+            <thead>
+              <tr>
+                <th scope="col">Account / holding</th>
+                <th scope="col" className="num">
+                  Shares
+                </th>
+                <th scope="col" className="num">
+                  Added this year
+                </th>
+                <th scope="col" className="num">
+                  Balance
+                </th>
+                <th scope="col" className="num">
+                  Share
+                </th>
+              </tr>
+            </thead>
+            {rows.map((r, i) => (
+              <tbody key={r.name} className="in-group">
+                <tr className="in-account" data-testid="investment-row">
+                  <th scope="row">
+                    <span className="in-acc-name">
+                      <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
+                      {actions ? (
+                        <button type="button" className="sg-name" onClick={() => setEditing(r)} aria-label={`Put in this year for ${r.name}`}>
+                          {r.name}
+                        </button>
+                      ) : (
+                        <span className="sg-name">{r.name}</span>
+                      )}
+                    </span>
+                    <small className="sg-detail">
+                      {[r.institution, r.type].filter(Boolean).join(' · ')}
+                      {r.updated && (
+                        <span className={r.stale ? 'of-inv-stale' : undefined}>
+                          {r.institution || r.type ? ' · ' : ''}updated {r.updated}
+                        </span>
+                      )}
+                    </small>
+                    {r.notes && <small className="sg-detail">{r.notes}</small>}
+                  </th>
+                  <td />
+                  <td className="num">{r.contributions != null ? sign(r.contributions) : '—'}</td>
+                  <td className="num">
+                    <b>{money(r.balance)}</b>
+                  </td>
+                  <td className="num sg-muted">{r.share != null ? `${r.share}%` : ''}</td>
+                </tr>
+                {r.holdings.map((h) => (
+                  <tr key={h.id ?? `${h.ticker}-${h.name}`} className="in-holding" data-testid="holding">
+                    <th scope="row">
+                      {actions ? (
+                        <button type="button" className="sg-name in-ticker" onClick={() => setHolding({ row: r, holding: h })} aria-label={`Change ${h.ticker || h.name}`}>
+                          {h.ticker || '—'}
+                        </button>
+                      ) : (
+                        <b className="in-ticker">{h.ticker || '—'}</b>
+                      )}{' '}
+                      <span className="sg-muted">{h.name || ''}</span>
+                    </th>
+                    <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
+                    <td colSpan={3} />
+                  </tr>
+                ))}
+                {actions && (
+                  <tr className="in-holding in-add">
+                    <td colSpan={5}>
+                      <button type="button" className="text-button" onClick={() => setHolding({ row: r, holding: null })} aria-label={`Add holding to ${r.name}`}>
+                        ＋ Holding
+                      </button>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            ))}
+          </table>
+        )}
+        <p className="sg-detail in-note">Balances come from {actions ? 'your check-ins' : 'your spreadsheet'}; no live prices.</p>
+      </section>
+    )
+    const mix = rows.length > 0 && total > 0 && (
+      <section className="bl-card" aria-labelledby="in-mix-title" data-testid="in-mix">
+        <h2 className="nw-card-title" id="in-mix-title">
+          Mix
+        </h2>
+        <span className="of-inv-bar" aria-hidden="true">
+          {rows.map((r, i) => (r.balance > 0 ? <span key={r.name} className={`is-c${i % INVEST_COLORS}`} style={{ flexGrow: r.balance }} /> : null))}
+        </span>
+        <ul className="sg-acc-list">
+          {rows.map((r, i) => (
+            <li key={r.name}>
+              <span className="in-acc-name">
+                <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
+                {r.name}
+              </span>
+              <span>{r.share != null ? `${r.share}%` : '—'}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+    if (journal)
+      return (
+        <Spread
+          className="jm-invest"
+          left={
+            <>
+              <Certificate>
+                <p>{name ? `${name} is the holder of` : 'The bearer is the holder of'}</p>
+                <b className="jm-worth-of" data-testid="stat-investments">
+                  {whole(total)}
+                </b>
+                <p>{holdingWords(rows.length, holdingsCount)}</p>
+                <dl>
+                  <div>
+                    <dt>Added this year</dt>
+                    <dd data-testid="stat-investments-added">{added == null ? '—' : sign(added)}</dd>
+                  </div>
+                  <div>
+                    <dt>Last updated</dt>
+                    <dd data-testid="in-last">{latest?.updated ?? '—'}</dd>
+                  </div>
+                </dl>
+                {stale > 0 && <RoundStamp big={stale} small="not updated for a while" />}
+              </Certificate>
+              {mix}
+            </>
+          }
+          right={table}
+        />
+      )
+    return (
+      <>
+        <section className="nw-strip" data-testid="in-strip" aria-label="Investments at a glance">
+          <div>
+            <span className="nw-label">Invested</span>
+            <b data-testid="stat-investments">{money(total)}</b>
+            <small>
+              {rows.length} {rows.length === 1 ? 'account' : 'accounts'}
+            </small>
+          </div>
+          <div>
+            <span className="nw-label">Added this year</span>
+            <b data-testid="stat-investments-added">{added == null ? '—' : sign(added)}</b>
+            <small>{actions ? 'balances from your check-in' : 'balances you type in'}</small>
+          </div>
+          <div>
+            <span className="nw-label">Holdings</span>
+            <b>{holdingsCount}</b>
+            <small>funds and stocks listed</small>
+          </div>
+          <div>
+            <span className="nw-label">Last updated</span>
+            <b data-testid="in-last">{latest?.updated ?? '—'}</b>
+            <small className={stale ? 'of-inv-stale' : undefined}>{stale ? `${stale} not updated for a while` : rows.length > 1 ? 'all accounts up to date' : 'up to date'}</small>
+          </div>
+        </section>
+        <div className="nw-grid">
+          <div className="nw-main">{table}</div>
+          <div className="nw-side">{mix}</div>
+        </div>
+      </>
+    )
+  }
   return (
     <div data-testid="investments-tab">
       <header className="page-head nw-head">
@@ -1595,146 +1928,7 @@ function InvestmentsPage({ investments, actions, today, updated, refresh }) {
       {!investments ? (
         <Missing what="investment" />
       ) : (
-        <>
-          <section className="nw-strip" data-testid="in-strip" aria-label="Investments at a glance">
-            <div>
-              <span className="nw-label">Invested</span>
-              <b data-testid="stat-investments">{money(total)}</b>
-              <small>
-                {rows.length} {rows.length === 1 ? 'account' : 'accounts'}
-              </small>
-            </div>
-            <div>
-              <span className="nw-label">Added this year</span>
-              <b data-testid="stat-investments-added">{added == null ? '—' : sign(added)}</b>
-              <small>{actions ? 'balances from your check-in' : 'balances you type in'}</small>
-            </div>
-            <div>
-              <span className="nw-label">Holdings</span>
-              <b>{holdingsCount}</b>
-              <small>funds and stocks listed</small>
-            </div>
-            <div>
-              <span className="nw-label">Last updated</span>
-              <b data-testid="in-last">{latest?.updated ?? '—'}</b>
-              <small className={stale ? 'of-inv-stale' : undefined}>{stale ? `${stale} not updated for a while` : rows.length > 1 ? 'all accounts up to date' : 'up to date'}</small>
-            </div>
-          </section>
-          <div className="nw-grid">
-            <div className="nw-main">
-              <section className="bl-card" aria-labelledby="in-table-title">
-                <h2 className="nw-card-title" id="in-table-title">
-                  Accounts and holdings
-                </h2>
-                {rows.length === 0 ? (
-                  <p className="bl-muted">{actions ? 'No investment accounts yet. Add one on Net worth & accounts.' : 'No investment accounts listed yet.'}</p>
-                ) : (
-                  <table className="sg-table in-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Account / holding</th>
-                        <th scope="col" className="num">
-                          Shares
-                        </th>
-                        <th scope="col" className="num">
-                          Added this year
-                        </th>
-                        <th scope="col" className="num">
-                          Balance
-                        </th>
-                        <th scope="col" className="num">
-                          Share
-                        </th>
-                      </tr>
-                    </thead>
-                    {rows.map((r, i) => (
-                      <tbody key={r.name} className="in-group">
-                        <tr className="in-account" data-testid="investment-row">
-                          <th scope="row">
-                            <span className="in-acc-name">
-                              <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
-                              {actions ? (
-                                <button type="button" className="sg-name" onClick={() => setEditing(r)} aria-label={`Put in this year for ${r.name}`}>
-                                  {r.name}
-                                </button>
-                              ) : (
-                                <span className="sg-name">{r.name}</span>
-                              )}
-                            </span>
-                            <small className="sg-detail">
-                              {[r.institution, r.type].filter(Boolean).join(' · ')}
-                              {r.updated && (
-                                <span className={r.stale ? 'of-inv-stale' : undefined}>
-                                  {r.institution || r.type ? ' · ' : ''}updated {r.updated}
-                                </span>
-                              )}
-                            </small>
-                            {r.notes && <small className="sg-detail">{r.notes}</small>}
-                          </th>
-                          <td />
-                          <td className="num">{r.contributions != null ? sign(r.contributions) : '—'}</td>
-                          <td className="num">
-                            <b>{money(r.balance)}</b>
-                          </td>
-                          <td className="num sg-muted">{r.share != null ? `${r.share}%` : ''}</td>
-                        </tr>
-                        {r.holdings.map((h) => (
-                          <tr key={h.id ?? `${h.ticker}-${h.name}`} className="in-holding" data-testid="holding">
-                            <th scope="row">
-                              {actions ? (
-                                <button type="button" className="sg-name in-ticker" onClick={() => setHolding({ row: r, holding: h })} aria-label={`Change ${h.ticker || h.name}`}>
-                                  {h.ticker || '—'}
-                                </button>
-                              ) : (
-                                <b className="in-ticker">{h.ticker || '—'}</b>
-                              )}{' '}
-                              <span className="sg-muted">{h.name || ''}</span>
-                            </th>
-                            <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
-                            <td colSpan={3} />
-                          </tr>
-                        ))}
-                        {actions && (
-                          <tr className="in-holding in-add">
-                            <td colSpan={5}>
-                              <button type="button" className="text-button" onClick={() => setHolding({ row: r, holding: null })} aria-label={`Add holding to ${r.name}`}>
-                                ＋ Holding
-                              </button>
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    ))}
-                  </table>
-                )}
-                <p className="sg-detail in-note">Balances come from {actions ? 'your check-ins' : 'your spreadsheet'}; no live prices.</p>
-              </section>
-            </div>
-            <div className="nw-side">
-              {rows.length > 0 && total > 0 && (
-                <section className="bl-card" aria-labelledby="in-mix-title" data-testid="in-mix">
-                  <h2 className="nw-card-title" id="in-mix-title">
-                    Mix
-                  </h2>
-                  <span className="of-inv-bar" aria-hidden="true">
-                    {rows.map((r, i) => (r.balance > 0 ? <span key={r.name} className={`is-c${i % INVEST_COLORS}`} style={{ flexGrow: r.balance }} /> : null))}
-                  </span>
-                  <ul className="sg-acc-list">
-                    {rows.map((r, i) => (
-                      <li key={r.name}>
-                        <span className="in-acc-name">
-                          <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
-                          {r.name}
-                        </span>
-                        <span>{r.share != null ? `${r.share}%` : '—'}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
-          </div>
-        </>
+        body()
       )}
       {editing && <InvestForm account={editing} onSave={(f) => actions.setInvestDetails(editing.id, f)} onClose={() => setEditing(null)} />}
       {holding && (

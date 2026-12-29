@@ -1,7 +1,8 @@
 // Trip itineraries (Step 86): laid out like the Google Docs itineraries, with the same
 // sections in the same order: General information, Transportation, Flight information,
 // Hotel information, Prices, Activities and Daily schedule. Saved on the trip itself.
-// Prices, activities and schedule items can be marked booked; booked ones print in bold.
+// Prices and activities can be marked booked; booked ones print in bold. (A schedule item could too until Step 247;
+// what was ticked then is kept in the data and shown nowhere.)
 // Step 88: the itinerary page is now the "trip plan" and the trip is the one place its details
 // live: destination, dates, who's going, hotel, transport, costs (the Prices) and activities
 // (the trip's excursions) are trip fields. The itinerary keeps only what the trip doesn't have.
@@ -76,6 +77,14 @@ export function newItinerary(trip, now = new Date()) {
     ],
     updatedAt: now.toISOString(),
   })
+}
+
+/** "12:00 PM - 12:30 PM" as "12:00–12:30 PM", short enough for one line. Anything else stays as it was written. */
+export function shortTimes(time) {
+  const m = /^\s*(\d{1,2}(?::\d\d)?)\s*([ap]m)?\s*(?:[-–—]|to)\s*(\d{1,2}(?::\d\d)?)\s*([ap]m)?\s*$/i.exec(time ?? '')
+  if (!m) return time
+  const [, from, half, to, half2] = m
+  return `${from}${half && half.toLowerCase() !== half2?.toLowerCase() ? ` ${half}` : ''}–${to}${half2 ? ` ${half2}` : ''}`
 }
 
 /** The trip's days (up to 31), plus any other day that has schedule items. Each: { key, items }. */

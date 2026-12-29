@@ -2,15 +2,18 @@
 // Step 174 (BO1): on a computer, a headline with this year's goal, a figure strip, Reading now above the
 // table, and Up next and favourite authors beside it.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BookCover } from './BookCover'
 import { BOOK_STATUSES, bookCounts, cleanIsbn, bookYear, filterBooks, isCoverPicture, sortBooks } from '../lib/books'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { shrinkPicture } from '../lib/picture'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { shelfWords } from '../lib/journalHouse'
+import { toPageTop } from '../lib/fitPages'
+import { useJournalLook } from '../lib/journalLook'
 import { PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
-import { DateSlip } from './JournalLife'
+import { AllBooksPages, OneBookPages, ReadingPages } from './JournalLibrary'
 import { PageEyebrow } from './PageEyebrow'
 
 const VIEW_KEY = 'premium-planner:books-view'
@@ -121,9 +124,20 @@ function PhoneBooks({ items, counts, y, tab, query, limit, onTab, onQuery, onMor
   )
 }
 
-export function BooksView({ books, now, actions, startAdding = false }) {
+export function BooksView({ books, now, actions, startAdding = false, page = '', pageTurn, onPage }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
+  // Step 245: in the Heirloom this is the shelf (501), every book (503) and, when one is picked, that book.
+  const { shown: journal } = useJournalLook()
+  const [openId, setOpenId] = useState(null)
+  const [turned, setTurned] = useState(pageTurn)
+  if (turned !== pageTurn) {
+    setTurned(pageTurn)
+    setOpenId(null) // the book was turned to one of its numbered pages
+  }
+  useEffect(() => {
+    if (journal) toPageTop()
+  }, [journal, openId])
   const [tab, setTab] = useState('all')
   const [query, setQuery] = useState('')
   const [form, setForm] = useState(startAdding ? {} : null) // null | {} new | { book }
@@ -148,6 +162,9 @@ export function BooksView({ books, now, actions, startAdding = false }) {
   // Step 174 (BO1): the computer page's cards.
   const readingNow = sortBooks(items).filter((b) => b.status === 'reading')
   const wanted = sortBooks(items).filter((b) => b.status === 'want')
+  const openBook = journal ? items.find((b) => b.id === openId) ?? null : null
+  const pick = (b) => (journal ? setOpenId(b.id) : setForm({ book: b }))
+  const finish = (b) => setForm({ book: { ...b, status: 'finished' } })
   const strip = (
     <section className="nw-strip" aria-label="Books at a glance">
       <div data-testid="stat-reading">
@@ -173,6 +190,166 @@ export function BooksView({ books, now, actions, startAdding = false }) {
     </section>
   )
 
+  const list = (
+    <section className="bl-card books-list" aria-label="Reading list">
+      <div className="books-toolbar">
+        <div className="books-tabs" role="tablist" aria-label="Show books">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`books-tab ${tab === t.id ? 'is-active' : ''}`}
+              onClick={() => {
+                setTab(t.id)
+                setLimit(PAGE)
+              }}
+            >
+              {t.label} <span className="books-tab-count">{counts[t.id]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="books-tools">
+          <div className="books-view-switch" role="group" aria-label="Show as">
+            {[
+              ['list', 'List'],
+              ['covers', 'Covers'],
+            ].map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={view === id} className={view === id ? 'is-on' : ''} onClick={() => setView(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="notes-search books-search">
+            <SearchIcon size={15} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setLimit(PAGE)
+              }}
+              placeholder="Search books"
+              aria-label="Search books"
+            />
+          </label>
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p className="books-empty">
+          {items.length === 0 ? (
+            <>
+              No books yet.{' '}
+              <button type="button" className="text-button" onClick={() => setForm({})}>
+                Add your first book
+              </button>
+            </>
+          ) : query.trim() ? (
+            'No books match.'
+          ) : (
+            'No books here yet.'
+          )}
+        </p>
+      ) : view === 'covers' ? (
+        <>
+          <ul className="books-grid" data-testid="books-grid">
+            {shown.slice(0, limit).map((b) => (
+              <li key={b.id} data-testid="book-tile">
+                <button type="button" className="book-tile" onClick={() => pick(b)} aria-label={`${b.title}${b.author ? `, ${b.author}` : ''}, ${statusLabel(b.status)}`}>
+                  <span className="book-tile-cover">
+                    <BookCover key={coverId(b)} book={b} />
+                    {b.status === 'reading' && <span className="book-tile-tag">Reading</span>}
+                  </span>
+                  <span className="book-tile-title">{b.title}</span>
+                  {b.author && <span className="book-tile-author">{b.author}</span>}
+                  <span className="book-tile-foot">
+                    {b.status === 'finished' ? (
+                      b.rating ? <Stars value={b.rating} /> : <span className="book-tile-note">Finished</span>
+                    ) : b.status === 'reading' ? (
+                      b.progress !== null ? (
+                        <span className="book-progress-bar" role="img" aria-label={`${b.progress}% read`}>
+                          <i style={{ width: `${b.progress}%` }} />
+                        </span>
+                      ) : null
+                    ) : (
+                      <span className="book-tile-note">Want to read</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shown.length > limit && (
+            <button type="button" className="button button-ghost books-more" onClick={() => setLimit(limit + PAGE)}>
+              Show more ({shown.length - limit} left)
+            </button>
+          )}
+          <p className="books-cover-note">Covers come from Open Library, a free public book catalogue.</p>
+        </>
+      ) : (
+        <table className="books-table">
+          <thead>
+            <tr>
+              <th>Book</th>
+              <th>Status</th>
+              <th className="books-col-rating">Rating</th>
+              <th className="books-col-when">Finished</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((b) => (
+              <tr key={b.id} data-testid="book-row">
+                <td>
+                  <div className="book-cell">
+                    <BookCover key={coverId(b)} book={b} size="small" />
+                    <div className="book-cell-text">
+                      <button type="button" className="book-title" onClick={() => pick(b)}>
+                        {b.title}
+                      </button>
+                      {b.author && <span className="book-author">{b.author}</span>}
+                      {b.notes && <span className="book-note">{b.notes}</span>}
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span className={`book-status is-${b.status}`}>{statusLabel(b.status)}</span>
+                  {b.status === 'reading' && b.progress !== null && (
+                    <span className="book-progress" role="img" aria-label={`${b.progress}% read`}>
+                      <span className="book-progress-bar">
+                        <i style={{ width: `${b.progress}%` }} />
+                      </span>
+                      <span className="book-progress-num">{b.progress}%</span>
+                    </span>
+                  )}
+                </td>
+                <td className="books-col-rating">
+                  <Stars value={b.rating} />
+                </td>
+                <td className="books-col-when">{b.finishedOn ? monthYear(b.finishedOn) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+  const noBooks = items.length === 0 && (
+    <section className="jr-card" aria-label="No books yet">
+      <p className="jr-none">
+        No books yet.{' '}
+        <button type="button" className="text-button" onClick={() => setForm({})}>
+          Add your first book
+        </button>
+      </p>
+    </section>
+  )
+  const journalHead = openBook
+    ? { title: openBook.title, sub: openBook.author || 'No author yet' }
+    : page === 'all'
+      ? { title: 'Every book', sub: `${counts.reading} reading, ${counts.want} to read, ${counts.finished} finished in all` }
+      : { title: shelfWords(y), sub: `Finished in ${y.year}` }
+
   return (
     <div className={`view books-view ${narrow ? '' : 'is-wide'}`}>
       {narrow ? (
@@ -195,25 +372,36 @@ export function BooksView({ books, now, actions, startAdding = false }) {
           <header className="nw-head page-head">
             <div>
               <PageEyebrow className="nw-eyebrow" section="Life" page="Books" />
+              {openBook && (
+                <button type="button" className="text-button jr-back" onClick={() => setOpenId(null)}>
+                  <span aria-hidden="true">‹</span> {page === 'all' ? 'Every book' : 'The shelf'}
+                </button>
+              )}
               <h1 data-testid="book-goal-big">
-                {y.goal ? `${y.done} of ${y.goal} books read this year` : `${y.done} ${y.done === 1 ? 'book' : 'books'} read this year`}
+                {journal ? journalHead.title : y.goal ? `${y.done} of ${y.goal} books read this year` : `${y.done} ${y.done === 1 ? 'book' : 'books'} read this year`}
               </h1>
               <span className="nw-updated" data-testid="books-subtitle">
-                {items.length === 0
+                {journal ? journalHead.sub : items.length === 0
                   ? 'A simple reading list: what you’re reading, what’s next and what you’ve finished'
                   : `${counts.reading} reading · ${counts.want} to read · ${counts.finished} finished in all`}
               </span>
             </div>
             <div className="nw-head-right page-tools">
-              <button type="button" className="button button-ghost" onClick={() => setGoalForm(true)}>
-                {y.goal ? 'Change goal' : 'Set a goal'}
-              </button>
+              {openBook ? (
+                <button type="button" className="button button-ghost" onClick={() => setForm({ book: openBook })}>
+                  Edit book
+                </button>
+              ) : (
+                <button type="button" className="button button-ghost" onClick={() => setGoalForm(true)}>
+                  {y.goal ? 'Change goal' : 'Set a goal'}
+                </button>
+              )}
               <button type="button" className="button button-primary" onClick={() => setForm({})}>
                 <PlusIcon size={16} /> Add book
               </button>
             </div>
           </header>
-          {y.goal > 0 && (
+          {!journal && y.goal > 0 && (
             <div className="bo-goal-bar" role="img" aria-label={`${y.percent}% of this year’s goal`}>
               <i style={{ width: `${y.percent}%` }} />
             </div>
@@ -242,6 +430,34 @@ export function BooksView({ books, now, actions, startAdding = false }) {
           onAdd={() => setForm({})}
           onGoal={() => setGoalForm(true)}
         />
+      ) : openBook ? (
+        <OneBookPages
+          key={openBook.id}
+          book={openBook}
+          statusLabel={statusLabel(openBook.status)}
+          stars={<Stars value={openBook.rating} />}
+          others={openBook.author ? items.filter((b) => b.author === openBook.author && b.id !== openBook.id) : []}
+          onEdit={actions.edit}
+          onFinish={finish}
+          onOpen={setOpenId}
+        />
+      ) : journal && page === 'all' ? (
+        <AllBooksPages list={list} books={items} y={y} readingNow={readingNow} wanted={wanted} onOpen={setOpenId} onReading={() => onPage('books')} />
+      ) : journal ? (
+        <ReadingPages
+          books={items}
+          y={y}
+          readingNow={readingNow}
+          wanted={wanted}
+          empty={noBooks}
+          onOpen={setOpenId}
+          onEdit={actions.edit}
+          onFinish={finish}
+          onAll={(t) => {
+            setTab(t)
+            onPage('books@all')
+          }}
+        />
       ) : (
       <>
       {strip}
@@ -269,151 +485,9 @@ export function BooksView({ books, now, actions, startAdding = false }) {
             </ul>
           </section>
         )}
-        <section className="bl-card books-list" aria-label="Reading list">
-          <div className="books-toolbar">
-            <div className="books-tabs" role="tablist" aria-label="Show books">
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t.id}
-                  className={`books-tab ${tab === t.id ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setTab(t.id)
-                    setLimit(PAGE)
-                  }}
-                >
-                  {t.label} <span className="books-tab-count">{counts[t.id]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="books-tools">
-              <div className="books-view-switch" role="group" aria-label="Show as">
-                {[
-                  ['list', 'List'],
-                  ['covers', 'Covers'],
-                ].map(([id, label]) => (
-                  <button key={id} type="button" aria-pressed={view === id} className={view === id ? 'is-on' : ''} onClick={() => setView(id)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <label className="notes-search books-search">
-                <SearchIcon size={15} />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value)
-                    setLimit(PAGE)
-                  }}
-                  placeholder="Search books"
-                  aria-label="Search books"
-                />
-              </label>
-            </div>
-          </div>
-          {shown.length === 0 ? (
-            <p className="books-empty">
-              {items.length === 0 ? (
-                <>
-                  No books yet.{' '}
-                  <button type="button" className="text-button" onClick={() => setForm({})}>
-                    Add your first book
-                  </button>
-                </>
-              ) : query.trim() ? (
-                'No books match.'
-              ) : (
-                'No books here yet.'
-              )}
-            </p>
-          ) : view === 'covers' ? (
-            <>
-              <ul className="books-grid" data-testid="books-grid">
-                {shown.slice(0, limit).map((b) => (
-                  <li key={b.id} data-testid="book-tile">
-                    <button type="button" className="book-tile" onClick={() => setForm({ book: b })} aria-label={`${b.title}${b.author ? `, ${b.author}` : ''}, ${statusLabel(b.status)}`}>
-                      <span className="book-tile-cover">
-                        <BookCover key={coverId(b)} book={b} />
-                        {b.status === 'reading' && <span className="book-tile-tag">Reading</span>}
-                      </span>
-                      <span className="book-tile-title">{b.title}</span>
-                      {b.author && <span className="book-tile-author">{b.author}</span>}
-                      <span className="book-tile-foot">
-                        {b.status === 'finished' ? (
-                          b.rating ? <Stars value={b.rating} /> : <span className="book-tile-note">Finished</span>
-                        ) : b.status === 'reading' ? (
-                          b.progress !== null ? (
-                            <span className="book-progress-bar" role="img" aria-label={`${b.progress}% read`}>
-                              <i style={{ width: `${b.progress}%` }} />
-                            </span>
-                          ) : null
-                        ) : (
-                          <span className="book-tile-note">Want to read</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {shown.length > limit && (
-                <button type="button" className="button button-ghost books-more" onClick={() => setLimit(limit + PAGE)}>
-                  Show more ({shown.length - limit} left)
-                </button>
-              )}
-              <p className="books-cover-note">Covers come from Open Library, a free public book catalogue.</p>
-            </>
-          ) : (
-            <table className="books-table">
-              <thead>
-                <tr>
-                  <th>Book</th>
-                  <th>Status</th>
-                  <th className="books-col-rating">Rating</th>
-                  <th className="books-col-when">Finished</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((b) => (
-                  <tr key={b.id} data-testid="book-row">
-                    <td>
-                      <div className="book-cell">
-                        <BookCover key={coverId(b)} book={b} size="small" />
-                        <div className="book-cell-text">
-                          <button type="button" className="book-title" onClick={() => setForm({ book: b })}>
-                            {b.title}
-                          </button>
-                          {b.author && <span className="book-author">{b.author}</span>}
-                          {b.notes && <span className="book-note">{b.notes}</span>}
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`book-status is-${b.status}`}>{statusLabel(b.status)}</span>
-                      {b.status === 'reading' && b.progress !== null && (
-                        <span className="book-progress" role="img" aria-label={`${b.progress}% read`}>
-                          <span className="book-progress-bar">
-                            <i style={{ width: `${b.progress}%` }} />
-                          </span>
-                          <span className="book-progress-num">{b.progress}%</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="books-col-rating">
-                      <Stars value={b.rating} />
-                    </td>
-                    <td className="books-col-when">{b.finishedOn ? monthYear(b.finishedOn) : ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+        {list}
         </div>
         <aside className="nw-side">
-          {items.length > 0 && <DateSlip books={items} year={y.year} goal={y.goal} />}
           <section className="bl-card" aria-label="Up next" data-testid="books-up-next">
             <h2 className="nw-card-title">
               Up next <small>want to read</small>

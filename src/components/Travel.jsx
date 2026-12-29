@@ -10,8 +10,8 @@
 // Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
 // (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
-import { useState } from "react";
-import { daysBetween, formatLongDate, fromDateKey, todayKey } from "../lib/dates";
+import { useLayoutEffect, useState } from "react";
+import { formatLongDate, todayKey } from "../lib/dates";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
   BUCKET_CATEGORIES,
@@ -38,7 +38,6 @@ import {
   US_STATES,
   tripCostBar,
   tripCountdown,
-  tripDays,
   tripMoney,
   travelGoals,
   travelYear,
@@ -48,45 +47,20 @@ import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
 import { ItineraryView } from "./Itinerary";
-import { firstFlight, hotelDates } from "../lib/itinerary";
+import { TripDays } from "./TripDays";
 import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
-import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
+import { tripSpent, tripSuggestions } from "../lib/tripSpending";
 import { ExperiencesTab, JournalTab, LogDialogs, LoggedPlaces, PhoneExperiences, PhoneJournal, PlaceLog, PlaceLogModal, TripToLogPanel } from "./TravelLog";
+import { fmt, hasSpending, isIdea, label, money, plural, shownPlaces, tripDates, usd } from "../lib/tripText";
+import { ContinentsCard, ContinentStamps, Countries, CountryStamps, Regions, StampsCard, WorldContinents } from "./PlaceParts";
+import { IdeaRow, PastRow, SpendingModal, TripRow, TripSpending } from "./TripParts";
 import { TripScrapbook } from "./JournalTrip";
+import { WrittenGoals } from "./JournalInk";
+import { DaysSpread, JournalSpread, NoTrip, PlacesSpread, TripsSpread } from "./JournalTrips";
 import { useJournalLook } from "../lib/journalLook";
 import { journalDraft, loggedCounts } from "../lib/travelLog";
-
-const fmt = (key, options) =>
-  fromDateKey(key).toLocaleDateString(undefined, options);
-const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
-const money = (n) => formatMoney(n);
-const usd = (n) => formatMoney(n, { whole: true }); // Step 99: whole dollars on the phone
-const label = (list, id) => list.find((x) => x.id === id)?.label ?? id;
-
-/** "Jan 23 – 30, 2027", "Aug 27 – Sep 2, 2026", or "Jan 23, 2027" */
-function tripDates(trip) {
-  if (!trip.startDate) return "No dates yet";
-  const s = fromDateKey(trip.startDate);
-  if (!trip.endDate || trip.endDate === trip.startDate)
-    return fmt(trip.startDate, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  const e = fromDateKey(trip.endDate);
-  const sameYear = s.getFullYear() === e.getFullYear();
-  const start = fmt(trip.startDate, {
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
-  const end =
-    s.getMonth() === e.getMonth() && sameYear
-      ? String(e.getDate())
-      : fmt(trip.endDate, { month: "short", day: "numeric" });
-  return `${start} – ${end}, ${e.getFullYear()}`;
-}
+import { hasStops, isUnderWay } from "../lib/voyage";
 
 const TABS = [
   { id: "trips", label: "Trips" },
@@ -95,8 +69,12 @@ const TABS = [
   { id: "places", label: "Places" },
 ];
 
-/** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions, onOpenBucket, google, startAdding = false, transactions = [] }) {
+/**
+ * `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry }.
+ * In the book (Step 246) `page` says which of its pages is open, `onPage(place)` turns to another, and `onPlanOpen`
+ * hears when a trip plan covers the page.
+ */
+export function TravelView({ travel, now, actions, onOpenBucket, google, startAdding = false, transactions = [], page = "", pageTurn = 0, onPage, onPlanOpen }) {
   const today = todayKey(now);
   // Step 129: real spending from Transactions, linked to trips.
   const spend = {
@@ -120,8 +98,13 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const [logEdit, setLogEdit] = useState(null); // Step 131: { kind: 'stop' | 'experience', item }
   const [logPlace, setLogPlace] = useState(null); // Step 131: a place page { kind, name }
   const [logOffer, setLogOffer] = useState(null); // Batch 2: a trip just completed, offered to the Journal
+  // Step 261: a trip day by day. On a phone it's a page, and Travel opens on it while you're on a trip with a ship.
+  const [daysId, setDaysId] = useState(() => (narrow && !startAdding && travel.trips.find((t) => t.status === "booked" && hasStops(t) && isUnderWay(t, now))?.id) || null);
+  const daysTrip = daysId && travel.trips.find((t) => t.id === daysId);
+  useBack(narrow && Boolean(daysTrip), () => setDaysId(null));
   const logEls = (
     <>
+      {daysTrip && !narrow && <TripDays trip={daysTrip} now={now} actions={actions} onBack={() => setDaysId(null)} />}
       <LogDialogs travel={travel} edit={logEdit} setEdit={setLogEdit} actions={actions} />
       {logOffer && (
         <TripToLogPanel
@@ -130,7 +113,8 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           onAdd={(stop, exps) => {
             actions.addTripToLog(stop, exps);
             setLogOffer(null);
-            setTab("journal");
+            if (journal) onPage?.("travel@journal");
+            else setTab("journal");
           }}
           onClose={() => setLogOffer(null)}
         />
@@ -148,8 +132,20 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const editStop = (item) => setLogEdit({ kind: "stop", item });
   const editExperience = (item) => setLogEdit({ kind: "experience", item });
   const next = nextTrip(travel.trips, today);
-  const spread = journal && tab === "trips" ? next : null; // Step 240: the next trip fills the page
+  const spread = journal && page === "next" ? next : null; // Step 240: the next trip fills the page
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
+  const [spendingFor, setSpendingFor] = useState(null); // a trip's id: its spending in a window
+  const [turned, setTurned] = useState(pageTurn); // Step 246: turning the book's page puts the trip plan away
+  if (turned !== pageTurn) {
+    setTurned(pageTurn);
+    setItineraryId(null);
+  }
+  const planOpen = Boolean(itineraryTrip);
+  useLayoutEffect(() => {
+    onPlanOpen?.(planOpen);
+    return () => onPlanOpen?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planOpen]);
   // Step 181: the phone's Back button does the same as the ‹ links.
   useBack(narrow && tab !== "trips", () => setTab("trips"));
   useBack(Boolean(itineraryTrip), () => setItineraryId(null));
@@ -189,15 +185,95 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
       }}
     />
   );
+  if (daysTrip && narrow) return <TripDays key={daysId} trip={daysTrip} now={now} actions={actions} onBack={() => setDaysId(null)} asPage />;
   if (itineraryTrip)
     return (
       <>
-        <ItineraryView startTab={planTab} trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} />
+        <ItineraryView startTab={planTab} trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} onDays={() => setDaysId(itineraryTrip.id)} />
         {tripFormEl}
         {deleteEl}
         {logEls}
       </>
     );
+
+  const spendingEl = spendingFor && <SpendingModal trip={travel.trips.find((t) => t.id === spendingFor)} spend={spend} onClose={() => setSpendingFor(null)} />;
+  if (journal && !narrow) {
+    const on = {
+      page: onPage,
+      add: () => setTripForm({}),
+      edit: (trip) => setTripForm({ trip }),
+      plan: (trip, part) => openPlan(trip.id, part),
+      spending: setSpendingFor,
+      stop: editStop,
+      experience: editExperience,
+      favorite: (e) => actions.editExperience(e.id, { favorite: !e.favorite }),
+      place: setLogPlace,
+      actions,
+    };
+    const p = placesSummary(travel.places);
+    const heads = {
+      "": ["Where to next"],
+      journal: ["Trip journal"],
+      places: ["Places", [plural(p.states, "state"), plural(p.countries, "country", "countries"), p.territories > 0 && plural(p.territories, "territory", "territories"), plural(p.continents.length, "continent")].filter(Boolean).join(", ")],
+      next: ["Next trip"],
+      days: [next ? `${next.name}, day by day` : "Day by day", next && tripDates(next)],
+    };
+    const [title, sub] = heads[page] ?? heads[""];
+    return (
+      <div className="view travel-view is-wide">
+        {spread ? (
+          <div className="page-head js-head">
+            <button type="button" className="button button-primary" onClick={on.add}>
+              <PlusIcon size={16} /> Add trip
+            </button>
+          </div>
+        ) : (
+          <header className="nw-head page-head">
+            <div>
+              <h1 data-testid="travel-subtitle">{title}</h1>
+              {sub && <span className="nw-updated">{sub}</span>}
+            </div>
+            <div className="nw-head-right page-tools">
+              {page === "journal" && (
+                <>
+                  <button type="button" className="button button-ghost" onClick={() => editExperience({})}>
+                    <PlusIcon size={16} /> Add an experience
+                  </button>
+                  <button type="button" className="button button-primary" onClick={() => editStop({})}>
+                    <PlusIcon size={16} /> Log a past trip
+                  </button>
+                </>
+              )}
+              {(page === "" || ((page === "next" || page === "days") && next)) && (
+                <button type="button" className="button button-primary" onClick={on.add}>
+                  <PlusIcon size={16} /> Add trip
+                </button>
+              )}
+            </div>
+          </header>
+        )}
+        {page === "journal" ? (
+          <JournalSpread travel={travel} on={on} />
+        ) : page === "places" ? (
+          <PlacesSpread travel={travel} next={next} on={on} />
+        ) : spread ? (
+          <TripScrapbook trip={spread} today={today} onPlan={(part) => openPlan(spread.id, part)} onEdit={() => on.edit(spread)} onChange={(changes) => actions.editTrip(spread.id, changes)}>
+            {hasSpending(spread, spend) && <TripSpending trip={spread} spend={spend} />}
+          </TripScrapbook>
+        ) : page === "days" && next ? (
+          <DaysSpread trip={next} spend={spend} on={on} />
+        ) : page === "next" || page === "days" ? (
+          <NoTrip onNew={on.add} />
+        ) : (
+          <TripsSpread travel={travel} today={today} next={next} groups={groupTrips(travel.trips)} spend={spend} goals={<TravelGoalsLine items={travel.bucket} onOpenBucket={onOpenBucket} />} on={on} />
+        )}
+        {tripFormEl}
+        {deleteEl}
+        {logEls}
+        {spendingEl}
+      </div>
+    );
+  }
 
   return (
     <div className={`view travel-view ${narrow ? "" : "is-wide"}`}>
@@ -219,14 +295,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           )}
         </header>
       )}
-      {spread && (
-        <div className="page-head js-head">
-          <button type="button" className="button button-primary" onClick={() => setTripForm({})}>
-            <PlusIcon size={16} /> Add trip
-          </button>
-        </div>
-      )}
-      {!narrow && !spread && (
+      {!narrow && (
         <header className="nw-head page-head">
           <div>
             <p className="nw-eyebrow">Life · Travel</p>
@@ -301,6 +370,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           next={next}
           spend={spend}
           onPlan={(trip) => setItineraryId(trip.id)}
+          onDays={(trip) => setDaysId(trip.id)}
           onNew={() => setTripForm({})}
           onPlaces={(list = null) => {
             setPlacesStart(list);
@@ -312,27 +382,16 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
         />
       ) : tab === "trips" ? (
         <>
-          {spread && (
-            <TripScrapbook
-              trip={spread}
-              today={today}
-              onPlan={(part) => openPlan(spread.id, part)}
-              onEdit={() => setTripForm({ trip: spread })}
-              onChange={(changes) => actions.editTrip(spread.id, changes)}
-            >
-              {hasSpending(spread, spend) && <TripSpending trip={spread} spend={spend} />}
-            </TripScrapbook>
-          )}
           <TravelStrip places={travel.places} trips={travel.trips} today={today} />
           <div className="nw-grid tv-grid">
             <div className="nw-main">
               <TripsTab
                 trips={travel.trips}
-                shown={spread}
                 today={today}
                 spend={spend}
                 onEdit={(trip) => setTripForm({ trip })}
                 onItinerary={(trip) => openPlan(trip.id)}
+                onSpending={setSpendingFor}
               />
             </div>
             <aside className="nw-side">
@@ -349,6 +408,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
       {tripFormEl}
       {deleteEl}
       {logEls}
+      {spendingEl}
     </div>
   );
 }
@@ -378,8 +438,9 @@ export function BucketListView({ items, now, actions }) {
   const narrow = useNarrowScreen();
   const [itemForm, setItemForm] = useState(null); // null | {} | { item }
   const [toDelete, setToDelete] = useState(null); // { id, name }
+  const inBook = useJournalLook().shown;
   return (
-    <div className={`view bucket-view ${narrow ? "" : "is-wide"}`}>
+    <div className={`view bucket-view ${narrow ? "" : "is-wide"} ${inBook ? "is-ink" : ""}`}>
       {narrow ? (
         <header className="view-header">
           <div>
@@ -415,6 +476,8 @@ export function BucketListView({ items, now, actions }) {
           onToggle={actions.toggleItem}
           onAdd={(category) => setItemForm(category ? { category } : {})}
         />
+      ) : inBook ? (
+        <WrittenGoals items={items} onEdit={(item) => setItemForm({ item })} onToggle={actions.toggleItem} onAdd={(category) => setItemForm({ category })} />
       ) : (
         <BucketTab
           items={items}
@@ -458,7 +521,7 @@ export function BucketListView({ items, now, actions }) {
 // ---------- Phone (Step 99) ----------
 
 /** TR1: the next trip in a rounded navy card, then other trips, Places as three numbers, travel goals. */
-function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket, onLog }) {
+function PhoneTravel({ travel, today, next, spend, onPlan, onDays, onNew, onPlaces, onToggleGoal, onOpenBucket, onLog }) {
   const { places } = travel;
   const [spendingFor, setSpendingFor] = useState(null);
   const others = otherTrips(travel.trips, next);
@@ -512,6 +575,9 @@ function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onTo
           )}
           <button type="button" className="phone-gold-button" onClick={() => onPlan(next)}>
             Open trip plan →
+          </button>
+          <button type="button" className="trip-phone-days" onClick={() => onDays(next)} data-testid="trip-phone-days">
+            Day by day
           </button>
         </section>
       ) : (
@@ -728,19 +794,17 @@ function PhoneBucket({ items, onEdit, onToggle, onAdd }) {
 
 // ---------- Trips ----------
 
-/** `shown`: the trip that already fills the page above (Step 240), left out of the list. */
-function TripsTab({ trips, shown = null, today, spend, onEdit, onItinerary }) {
-  const { upcoming: all, past } = groupTrips(trips);
-  const upcoming = all.filter((t) => t.id !== shown?.id);
+function TripsTab({ trips, today, spend, onEdit, onItinerary, onSpending }) {
+  const { upcoming, past } = groupTrips(trips);
   return (
     <>
-      {(!shown || upcoming.length > 0) && <section
+      <section
         className="bl-card itinerary"
         aria-labelledby="trips-upcoming-title"
         data-testid="trips-upcoming"
       >
         <header className="dash-card-head">
-          <h2 id="trips-upcoming-title">{shown ? "Other trips" : "Upcoming trips"}</h2>
+          <h2 id="trips-upcoming-title">Upcoming trips</h2>
           <span className="section-count">
             {upcoming.length ? `${plural(upcoming.length, "trip")} · soonest first` : ""}
           </span>
@@ -760,7 +824,7 @@ function TripsTab({ trips, shown = null, today, spend, onEdit, onItinerary }) {
             )}
           </div>
         )}
-      </section>}
+      </section>
       {past.length > 0 && (
         <section
           className="bl-card been-there"
@@ -773,341 +837,12 @@ function TripsTab({ trips, shown = null, today, spend, onEdit, onItinerary }) {
           </header>
           <ul className="been-list">
             {past.map((t) => (
-              <PastRow key={t.id} trip={t} spend={spend} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
+              <PastRow key={t.id} trip={t} spend={spend} onSpending={() => onSpending(t.id)} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
             ))}
           </ul>
         </section>
       )}
     </>
-  );
-}
-
-/** A trip with no dates, costs or spending yet: one short row (Step 174). */
-const isIdea = (trip, spend) => !trip.startDate && !trip.nextStep.trim() && tripCostBar(trip).total === 0 && trip.budget === null && !tripSpent(trip, spend.transactions).items.length;
-
-function IdeaRow({ trip, onEdit, onItinerary }) {
-  return (
-    <article className="tv-idea" data-testid="trip-card">
-      <span className="tv-idea-when">no date</span>
-      <span className="tv-idea-main">
-        <button type="button" className="trip-name" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
-          {trip.name}
-        </button>
-        <span className={`trip-status is-${trip.status}`}>{label(TRIP_STATUSES, trip.status)}</span>
-        {trip.destination.trim() && <span className="trip-sub">{trip.destination.trim()}</span>}
-      </span>
-      <PlanButton trip={trip} onClick={onItinerary} small />
-    </article>
-  );
-}
-
-/** The date block on the left of an itinerary row: "18 / Dec 2026", or "— / no date". */
-function DateBlock({ trip }) {
-  if (!trip.startDate)
-    return (
-      <span className="itin-date is-none" aria-hidden="true">
-        <b>—</b>
-        <span>no date</span>
-      </span>
-    );
-  const d = fromDateKey(trip.startDate);
-  return (
-    <span className="itin-date" aria-hidden="true">
-      <b>{d.getDate()}</b>
-      <span>{fmt(trip.startDate, { month: "short", year: "numeric" })}</span>
-    </span>
-  );
-}
-
-/**
- * Step 174 (TV1): the trip's planned costs as one thin bar on a $0-to-budget scale (a red line marks the
- * budget when the plan is over it), with the six largest costs listed under it. The trip plan has them all.
- */
-const COSTS_SHOWN = 6;
-function CostBar({ trip }) {
-  const bar = tripCostBar(trip);
-  if (bar.budget === null && bar.total === 0) return null;
-  const whole = Math.max(bar.budget ?? 0, bar.total) || 1;
-  const costs = bar.pieces.filter((p) => p.kind !== "left").sort((a, b) => b.amount - a.amount);
-  const over = bar.left !== null && bar.left < 0;
-  const rest = costs.slice(COSTS_SHOWN).reduce((n, p) => n + p.amount, 0);
-  const shown = [...costs.slice(0, COSTS_SHOWN), ...(rest > 0 ? [{ label: `${costs.length - COSTS_SHOWN} more`, amount: rest }] : [])];
-  return (
-    <div className="trip-money tv-money" data-testid="trip-money">
-      <p className="cost-head">
-        <span>
-          {bar.total > 0 ? (
-            <>
-              Planned so far <b>{money(bar.total)}</b>
-              {bar.budget !== null ? <> of {money(bar.budget)} budget</> : " · no budget set"}
-            </>
-          ) : (
-            <>No costs yet · {money(bar.budget)} budget</>
-          )}
-        </span>
-        {over ? (
-          <b className="tone-danger">{money(-bar.left)} over</b>
-        ) : (
-          bar.left !== null && bar.total > 0 && <b className="tone-success">{money(bar.left)} left</b>
-        )}
-      </p>
-      <div className="tv-bar-wrap">
-        <div className="cost-bar tv-bar" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? "no budget" : money(bar.budget)}: ${costs.map((p) => `${p.label} ${money(p.amount)}`).join(", ")}`}>
-          {shown.map((p, i) => (
-            <span key={`${p.label}-${i}`} className={`tv-piece is-s${i}`} style={{ width: `${(p.amount / whole) * 100}%` }} title={`${p.label} ${money(p.amount)}`} />
-          ))}
-        </div>
-        {over && <span className="tv-budget-line" style={{ left: `${(bar.budget / whole) * 100}%` }} title={`Budget ${money(bar.budget)}`} />}
-      </div>
-      {shown.length > 0 && (
-        <p className="tv-costs" data-testid="cost-small">
-          {shown.map((p, i) => (
-            <span key={`${p.label}-${i}`}>
-              <i className={`tv-dot is-s${i}`} aria-hidden="true" />
-              {p.label} <b>{money(p.amount)}</b>
-            </span>
-          ))}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function TripRow({ trip, today, spend, onEdit, onItinerary }) {
-  const status = tripCountdown(trip, today);
-  const days = tripDays(trip);
-  const until = trip.startDate ? daysBetween(today, trip.startDate) : null;
-  const facts = [trip.destination.trim(), days && plural(days, "day"), trip.companions.trim() && `with ${trip.companions.trim()}`].filter(Boolean);
-  const { nights } = hotelDates(trip.itinerary ?? {}, trip); // the hotel's own dates when it has them, else the trip's
-  // Step 88 (design TP1): everything here comes from the trip plan.
-  const plan = [
-    ["Flights", firstFlight(trip.itinerary)],
-    ["Hotel", trip.stay.trim() && `${trip.stay.trim()}${nights > 0 ? ` · ${plural(nights, "night")}` : ""}`],
-    ["Getting around", trip.transport.trim()],
-  ].filter(([, v]) => v);
-  return (
-    <article className={`itin-row is-${status.key}`} data-testid="trip-card">
-      <DateBlock trip={trip} />
-      <div className="itin-body">
-        <div className="itin-title">
-          <span className="trip-name">{trip.name}</span>
-          <span className={`trip-status is-${trip.status}`}>
-            {label(TRIP_STATUSES, trip.status)}
-          </span>
-        </div>
-        <p className="trip-sub">
-          {trip.startDate ? `${tripDates(trip)}${facts.length ? " · " : ""}` : ""}
-          {facts.join(" · ")}
-        </p>
-        {plan.length > 0 && (
-          <dl className="trip-plan-facts" data-testid="trip-plan-facts">
-            {plan.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {trip.nextStep.trim() && (
-          <p className="trip-next">
-            <span>Next:</span> {trip.nextStep.trim()}
-          </p>
-        )}
-        <CostBar trip={trip} />
-        <TripSpending trip={trip} spend={spend} />
-      </div>
-      <div className="itin-count" data-testid="trip-countdown">
-        {status.key === "soon" || status.key === "later" ? (
-          <>
-            <b>{until}</b>
-            <span>{until === 1 ? "day to go" : "days to go"}</span>
-          </>
-        ) : status.key === "no-date" ? null : (
-          <span className={`itin-count-label is-${status.key}`}>{status.label}</span>
-        )}
-      </div>
-        {/* Step 107: under the body and the countdown, so the button lines up with the card's right edge. */}
-        <div className="trip-card-foot">
-          <span className="trip-card-note">
-            {trip.itinerary ? "Everything above comes from the trip plan" : "Plan dates, flights, hotel and costs in the trip plan"}
-            {" · "}
-            <button type="button" className="text-button" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
-              Edit trip
-            </button>
-          </span>
-          <PlanButton trip={trip} onClick={onItinerary} />
-        </div>
-    </article>
-  );
-}
-
-/** Step 129: one transaction in a trip's spending list. */
-function SpendRow({ t, children }) {
-  return (
-    <li className="trip-spend-row">
-      <span className="trip-spend-what">
-        <b>{t.description || t.category || "Spending"}</b>
-        <span>
-          {fmt(t.date, { month: "short", day: "numeric" })}
-          {t.category ? ` · ${t.category}` : ""}
-        </span>
-      </span>
-      <span className="trip-spend-amount">{t.amount > 0 ? `−${money(t.amount)}` : money(-t.amount)}</span>
-      {children}
-    </li>
-  );
-}
-
-/**
- * Step 129 (B4): what you've really spent on a trip, from Transactions. A "Spent so far" bar against the
- * budget, the linked transactions, and "Might be for this trip" suggestions to Add or set aside.
- */
-function TripSpending({ trip, spend, all = false }) {
-  const [more, setMore] = useState(all);
-  const sp = tripSpent(trip, spend.transactions);
-  const sugg = tripSuggestions(trip, spend.transactions, spend.trips);
-  if (!sp.items.length && !sugg.length) return null;
-  const budget = trip.budget;
-  const whole = Math.max(budget ?? 0, sp.spent) || 1;
-  const left = budget === null ? null : budget - sp.spent;
-  const items = more ? sp.items : sp.items.slice(0, 3);
-  const maybe = more ? sugg : sugg.slice(0, 3);
-  const hidden = sp.items.length - items.length + sugg.length - maybe.length;
-  return (
-    <div className="trip-spending" data-testid="trip-spending">
-      {sp.items.length > 0 && (
-        <>
-          <p className="cost-head">
-            <span>
-              Spent so far <b data-testid="trip-spent">{money(sp.spent)}</b>
-              {budget !== null ? <> of {money(budget)} budget</> : ""} · {plural(sp.items.length, "transaction")}
-            </span>
-            {left !== null &&
-              (left < 0 ? <b className="tone-danger">{money(-left)} over</b> : <b className="tone-success">{money(left)} left</b>)}
-          </p>
-          <div className="spent-bar" aria-hidden="true">
-            <span className={left !== null && left < 0 ? "is-over" : ""} style={{ width: `${Math.min(100, (Math.max(0, sp.spent) / whole) * 100)}%` }} />
-          </div>
-          <ul className="trip-spend-list" aria-label="Spent on this trip">
-            {items.map((t) => (
-              <SpendRow key={t.id} t={t}>
-                <button type="button" className="text-button" onClick={() => spend.link(txKey(t, spend.transactions), null)} aria-label={`Take ${t.description || "this"} off ${trip.name}`}>
-                  Remove
-                </button>
-              </SpendRow>
-            ))}
-          </ul>
-        </>
-      )}
-      {maybe.length > 0 && (
-        <>
-          <p className="trip-maybe-head" data-testid="trip-maybe-head">
-            Might be for this trip <span>· {plural(sugg.length, "transaction")}</span>
-          </p>
-          <ul className="trip-spend-list is-maybe" aria-label="Might be for this trip">
-            {maybe.map((t) => (
-              <SpendRow key={t.id} t={t}>
-                <span className="trip-maybe-actions">
-                  <button type="button" className="button button-small" onClick={() => spend.link(txKey(t, spend.transactions), trip.id)} aria-label={`Add ${t.description || "this"} to ${trip.name}`}>
-                    Add
-                  </button>
-                  <button type="button" className="text-button" onClick={() => spend.dismiss(txKey(t, spend.transactions), trip.id)} aria-label={`${t.description || "This"} is not for ${trip.name}`}>
-                    Not this trip
-                  </button>
-                </span>
-              </SpendRow>
-            ))}
-          </ul>
-        </>
-      )}
-      {hidden > 0 && (
-        <button type="button" className="text-button trip-spend-more" onClick={() => setMore(true)}>
-          Show {hidden} more
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** Whether TripSpending has anything to show. */
-const hasSpending = (trip, spend) => tripSpent(trip, spend.transactions).items.length > 0 || tripSuggestions(trip, spend.transactions, spend.trips).length > 0;
-
-/** Step 129: a trip's spending in a window (finished trips and the phone). */
-function SpendingModal({ trip, spend, onClose }) {
-  if (!trip) return null;
-  return (
-    <Modal title={`${trip.name}: spending`} onClose={onClose}>
-      <TripSpending trip={trip} spend={spend} all />
-      {!tripSpent(trip, spend.transactions).items.length && !tripSuggestions(trip, spend.transactions, spend.trips).length && (
-        <p className="dash-empty">Nothing linked to this trip.</p>
-      )}
-    </Modal>
-  );
-}
-
-/** Step 88: the trip card's main button, which opens (or starts) the trip plan. */
-function PlanButton({ trip, onClick, small = false }) {
-  const verb = trip.itinerary ? "Open" : "Start";
-  return (
-    <button
-      type="button"
-      className={small ? "text-button trip-itin-button" : "button button-primary trip-plan-button"}
-      onClick={onClick}
-      aria-label={`${verb} trip plan for ${trip.name}`}
-    >
-      {small ? "Trip plan ›" : `${verb} trip plan →`}
-    </button>
-  );
-}
-
-/** A finished (or cancelled) trip in "Been there". */
-function PastRow({ trip, spend, onEdit, onItinerary }) {
-  const [open, setOpen] = useState(false);
-  const sp = tripSpent(trip, spend.transactions);
-  const sugg = trip.status === "cancelled" ? [] : tripSuggestions(trip, spend.transactions, spend.trips);
-  const m = tripMoney(trip, sp.spent);
-  const fromTx = trip.finalCost === null && m.final !== null;
-  const spent = m.final ?? m.estimated;
-  const left = m.final !== null ? m.leftAtFinal : m.left;
-  const cancelled = trip.status === "cancelled";
-  return (
-    <li className="been-row" data-testid="trip-card">
-      <span className="been-name">
-        <button type="button" className="trip-name" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
-          {trip.name}
-        </button>
-        <span className="trip-sub">
-          {[trip.destination.trim(), trip.startDate && tripDates(trip)].filter(Boolean).join(" · ")}
-        </span>
-        {trip.itinerary && <PlanButton trip={trip} onClick={onItinerary} small />}
-        {(sp.items.length > 0 || sugg.length > 0) && (
-          <button type="button" className="text-button trip-itin-button" onClick={() => setOpen(true)} data-testid="been-spending">
-            Spending{sugg.length > 0 ? ` · ${sugg.length} to check` : ""} ›
-          </button>
-        )}
-        {open && <SpendingModal trip={trip} spend={spend} onClose={() => setOpen(false)} />}
-      </span>
-      {cancelled ? (
-        <span className="chip-tag">Cancelled</span>
-      ) : (
-        <>
-          <span className="been-cost">
-            {spent > 0 ? money(spent) : ""}
-            {spent > 0 && (
-              <span className="been-cost-note">{fromTx ? "spent" : m.final !== null ? "final cost" : "estimated"}</span>
-            )}
-          </span>
-          {left !== null && spent > 0 ? (
-            <span className={`chip-tag ${left < 0 ? "is-bad" : "is-ok"}`}>
-              {left < 0 ? `${money(-left)} over` : `${money(left)} under`}
-            </span>
-          ) : (
-            <span className="chip-tag">Completed</span>
-          )}
-        </>
-      )}
-    </li>
   );
 }
 
@@ -1146,85 +881,6 @@ function TravelStrip({ places, trips, today }) {
         <b>{year.completed}</b>
         <small>{year.completed ? `completed · ${money(year.spent)} spent` : "none completed yet"}</small>
       </div>
-    </section>
-  );
-}
-
-/** One ink stamp (Step 231): the same name always gets the same shape, ink and tilt. Only short names fit an oval. */
-function stampLook(name) {
-  const n = [...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7);
-  return `is-ink${n % 5} is-shape${n % 3 === 1 && name.length > 7 ? 0 : n % 3} is-tilt${n % 4}${name.length > 13 ? " is-long" : ""}`;
-}
-
-/** The seven continents as stamps: inked once you've been, a faint outline until then. */
-function ContinentStamps({ places, itemTestId }) {
-  return (
-    <ul className="tv-stamps is-continents" aria-label="Continents visited">
-      {continentCounts(places.countries).map((c) => {
-        const been = c.countries + c.territories > 0;
-        return (
-          <li key={c.name} className={`tv-stamp ${been ? `is-on ${stampLook(c.name)}` : "is-blank"}`} data-testid={itemTestId}>
-            <b>{c.name}</b>
-            <span className="place-continent-count">
-              {been
-                ? [c.countries && plural(c.countries, "country", "countries"), c.territories && plural(c.territories, "territory", "territories")].filter(Boolean).join(" + ")
-                : "still to go"}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function ContinentsCard({ places }) {
-  const p = placesSummary(places);
-  return (
-    <section className="bl-card" aria-label="Continents" data-testid="travel-continents">
-      <header className="dash-card-head">
-        <h2>Continents</h2>
-        <span className="section-count">{p.continents.length} of 7</span>
-      </header>
-      <ContinentStamps places={places} />
-    </section>
-  );
-}
-
-/** Every country and territory you've been to, as stamps. */
-function CountryStamps({ places }) {
-  return (
-    <ul className="tv-stamps" aria-label="Stamps">
-      {places.countries.map((c) => (
-        <li key={c.name} className={`tv-stamp is-on ${stampLook(c.name)}`} data-testid="travel-stamp">
-          <b>{c.name}</b>
-          <span>{c.territory ? "Territory" : c.continent}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Every country and territory you've been to, and "Add a stamp", which opens Places. */
-function StampsCard({ places, onAdd }) {
-  const p = placesSummary(places);
-  return (
-    <section className="bl-card" aria-label="Stamps" data-testid="travel-stamps">
-      <header className="dash-card-head">
-        <h2>Stamps</h2>
-        <span className="section-count">
-          {[
-            plural(p.countries, "country", "countries"),
-            p.territories > 0 && plural(p.territories, "territory", "territories"),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </header>
-      {places.countries.length === 0 && <p className="dash-empty">No countries yet. Add the ones you’ve been to.</p>}
-      <CountryStamps places={places} />
-      <button type="button" className="text-button tv-add" onClick={onAdd}>
-        + Add a stamp
-      </button>
     </section>
   );
 }
@@ -1649,53 +1305,8 @@ function BucketForm({ item, category = "", today, onSave, onDelete, onClose }) {
 /** Step 71: "what's left": the four U.S. regions (tap a state to mark it), then continents and countries. */
 function PlacesTab({ places, stops = [], actions, onPlace }) {
   const s = placesSummary(places);
-  // Batch 3 (TR2): stops in your Travel Log show as a number on their state or country; tap it to open the place page.
   const logged = loggedCounts(stops);
   const loggedStops = [...logged.values()].reduce((n, p) => n + p.n, 0);
-  const shown = new Set([
-    ...US_REGIONS.flatMap((r) => r.states).map((st) => `state|${st.toLowerCase()}`),
-    ...places.countries.map((c) => `country|${c.name.toLowerCase()}`),
-  ]);
-  const badge = (kind, name) => {
-    const p = logged.get(`${kind}|${name.toLowerCase()}`);
-    return p && onPlace ? (
-      <button type="button" className="place-badge" onClick={() => onPlace({ kind, name: p.name })} aria-label={`Open ${name}: ${plural(p.n, "stop")} in your Travel Log`} data-testid="place-badge">
-        {p.n}
-      </button>
-    ) : null;
-  };
-  const regions = regionProgress(places.states);
-  const [name, setName] = useState("");
-  const [continent, setContinent] = useState(CONTINENTS[0]);
-  const [territory, setTerritory] = useState(false);
-  const [error, setError] = useState("");
-  const add = (e) => {
-    e.preventDefault();
-    if (!name.trim()) return setError("Type a country name.");
-    if (
-      places.countries.some(
-        (c) => c.name.toLowerCase() === name.trim().toLowerCase(),
-      )
-    )
-      return setError(`${name.trim()} is already on your list.`);
-    actions.addCountry({ name, continent, territory });
-    setName("");
-    setTerritory(false);
-    setError("");
-  };
-  const stateButton = (st, been) => (
-    <li key={st} className="place-state-item">
-      <button
-        type="button"
-        className={`place-state ${been ? "is-visited" : ""}`}
-        aria-pressed={been}
-        onClick={() => actions.toggleState(st)}
-      >
-        {st}
-      </button>
-      {badge("state", st)}
-    </li>
-  );
   return (
     <div className="places-tab">
       <section className="places-strip" data-testid="places-intro" aria-label="Places in numbers">
@@ -1724,110 +1335,13 @@ function PlacesTab({ places, stops = [], actions, onPlace }) {
       <p className="places-hint">
         Tap a state to mark it visited, or tap it again to take it off.{loggedStops > 0 ? " A number shows stops in your Travel Log; tap it to open that place." : ""}
       </p>
-      <div className="places-regions" data-testid="places-states">
-        {regions.map((r, i) => (
-          <section
-            key={r.name}
-            className={`dash-card place-region is-r${i}`}
-            aria-label={r.name}
-            data-testid="place-region"
-          >
-            <header className="place-region-head">
-              <h2>{r.name}</h2>
-              <span className="section-count" data-testid="place-region-count">
-                {r.been.length} of {r.total} states
-              </span>
-            </header>
-            <div className="place-region-bar" aria-hidden="true">
-              <i style={{ width: `${r.percent}%` }} />
-            </div>
-            <ul className="place-states" data-testid="place-region-states">
-              {US_REGIONS.find((x) => x.name === r.name).states.map((st) => stateButton(st, r.been.includes(st)))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <Regions places={places} stops={stops} actions={actions} onPlace={onPlace} />
 
       <div className="places-world">
-        <section className="dash-card" aria-labelledby="places-continents-title" data-testid="places-continents">
-          <header className="dash-card-head">
-            <h2 id="places-continents-title">Continents</h2>
-            <span className="section-count">{s.continents.length} of 7</span>
-          </header>
-          <ContinentStamps places={places} itemTestId="place-continent" />
-        </section>
-
-        <section className="dash-card" aria-labelledby="places-countries-title" data-testid="places-countries">
-          <header className="dash-card-head">
-            <h2 id="places-countries-title">Countries</h2>
-            <span className="section-count">
-              {s.countries} of {SOVEREIGN_COUNTRIES}
-              {s.territories ? ` · ${plural(s.territories, "territory", "territories")}` : ""}
-            </span>
-          </header>
-          {places.countries.length > 0 ? (
-            <ul className="place-chips">
-              {places.countries.map((c) => (
-                <li key={c.name} className="place-chip" data-testid="country-chip">
-                  <span>
-                    {c.name}
-                    <span className="place-chip-sub">{c.territory ? "Territory" : c.continent}</span>
-                  </span>
-                  {badge("country", c.name)}
-                  <button
-                    type="button"
-                    className="icon-button"
-                    onClick={() => actions.removeCountry(c.name)}
-                    aria-label={`Remove ${c.name}`}
-                  >
-                    <CloseIcon size={12} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="dash-empty">No countries yet. Add the first one below.</p>
-          )}
-          <form className="place-add" onSubmit={add} noValidate>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => (setName(e.target.value), setError(""))}
-              placeholder="Country visited"
-              aria-label="Country visited"
-              maxLength={80}
-            />
-            <select
-              value={continent}
-              onChange={(e) => setContinent(e.target.value)}
-              aria-label="Continent"
-            >
-              {CONTINENTS.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-            <label className="checkbox-inline">
-              <input
-                type="checkbox"
-                checked={territory}
-                onChange={(e) => setTerritory(e.target.checked)}
-              />{" "}
-              Territory
-            </label>
-            <button type="submit" className="button button-ghost button-small">
-              <PlusIcon size={14} /> Add
-            </button>
-          </form>
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
-        </section>
+        <WorldContinents places={places} />
+        <Countries places={places} stops={stops} actions={actions} onPlace={onPlace} />
       </div>
-      <LoggedPlaces stops={stops} shown={shown} onPlace={onPlace} />
+      <LoggedPlaces stops={stops} shown={shownPlaces(places)} onPlace={onPlace} />
     </div>
   );
 }
@@ -1946,13 +1460,17 @@ export function TravelImportDialog({ plan, onCancel, onConfirm }) {
 
 function describeTrip(t) {
   const m = tripMoney(t);
+  const has = (k) => !t.given || t.given.includes(k); // Step 261: a file can carry just part of a trip
+  const days = Object.keys(t.voyage?.stops ?? {}).length;
   return [
-    tripDates(t),
-    label(TRIP_STATUSES, t.status),
+    has("startDate") && tripDates(t),
+    has("status") && label(TRIP_STATUSES, t.status),
     t.budget !== null && `budget ${formatMoney(t.budget)}`,
     (t.costs.length || t.excursions.length) &&
       `estimated ${formatMoney(m.estimated)}`,
     t.finalCost !== null && `final ${formatMoney(t.finalCost)}`,
+    days > 0 && `ports and times for ${plural(days, "day")}`,
+    t.voyage?.packing.length > 0 && `${plural(t.voyage.packing.length, "thing")} to pack`,
   ]
     .filter(Boolean)
     .join(" · ");

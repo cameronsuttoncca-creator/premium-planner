@@ -9,7 +9,7 @@ import { BILLS_CATEGORY_ID } from './categories'
 import { datesByDay } from './importantDates'
 import { isMoneyCalendar, isMoneyEvent } from './moneyNames'
 import { checkAmount } from './paychecks'
-import { getPlannerDays, startOfWeek } from './planner'
+import { getPlannerDays, startOfCalendarWeek } from './planner'
 
 /** The kinds a "Show" chip can hide, in the order the chips run. */
 export const PLAN_KINDS = [
@@ -127,8 +127,8 @@ export function agendaList(groups, { bills, paychecks, dates = [], travel }, tod
   for (const [key, items] of Object.entries(moneyByDay({ bills, paychecks }, from, to, today))) {
     for (const item of items) if (!hidden.has(item.kind)) at(key).extras.push(item)
   }
-  const nextMonday = addDays(startOfWeek(today), 7)
-  const groupOf = (key) => (key < nextMonday ? 'week' : key < addDays(nextMonday, 7) ? 'next' : 'later')
+  const nextSunday = addDays(startOfCalendarWeek(today), 7)
+  const groupOf = (key) => (key < nextSunday ? 'week' : key < addDays(nextSunday, 7) ? 'next' : 'later')
   const sorted = [...days.values()].sort((a, b) => (a.key < b.key ? -1 : 1))
   return [
     { id: 'week', label: 'This week' },

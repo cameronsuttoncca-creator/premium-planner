@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityText, filledSections, firstFlight, generalLines, hotelDates, hotelDatesText, itineraryTitle, linesOf, newItinerary, normalizeItinerary, priceLines, scheduleDays, travelDates } from './itinerary'
+import { activityText, filledSections, firstFlight, generalLines, hotelDates, hotelDatesText, itineraryTitle, linesOf, newItinerary, normalizeItinerary, priceLines, scheduleDays, shortTimes, travelDates } from './itinerary'
 import { normalizeTrip } from './travel'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
@@ -132,5 +132,15 @@ describe('the hotel’s own dates (Step 223)', () => {
     expect(hotelDates(it1, trip)).toMatchObject({ bad: true, nights: null })
     expect(hotelDatesText(it1, trip)).toBe('')
     expect(plan({ hotelFrom: 'soon' }).hotelFrom).toBe(null)
+  })
+})
+
+describe('times on the day-by-day pages (Step 253)', () => {
+  it('makes a stretch of time short enough for one line, and leaves the rest alone', () => {
+    expect(shortTimes('12:00 PM - 12:30 PM')).toBe('12:00–12:30 PM')
+    expect(shortTimes('11:00 AM – 1:15 PM')).toBe('11:00 AM–1:15 PM')
+    expect(shortTimes('9 am to 11 am')).toBe('9–11 am')
+    expect(shortTimes('14:00-15:30')).toBe('14:00–15:30')
+    for (const same of ['11:00 AM', 'After lunch', '', undefined]) expect(shortTimes(same)).toBe(same)
   })
 })

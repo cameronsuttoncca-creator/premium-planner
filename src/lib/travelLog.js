@@ -3,9 +3,11 @@
 // (like its Experiences tab). Shown on Travel as the Journal and Experiences tabs, and on place pages.
 import { makeId } from "./tasks";
 import { normalizeAmount } from "./money";
+import { journalText } from "./voyage";
 
 const MAX = 200;
 const LONG = 2000;
+export const STOP_NOTES = 12000; // Step 261: a trip's whole day-by-day journal lands here
 const text = (v, max = MAX) =>
   typeof v === "string" ? v.trim().slice(0, max) : "";
 const low = (v) => text(v).toLowerCase();
@@ -80,7 +82,7 @@ export function normalizeStop(raw) {
   s.rating = rating(raw.rating);
   s.cost = normalizeAmount(raw.cost);
   s.visitAgain = answer(raw.visitAgain);
-  s.notes = text(raw.notes, LONG);
+  s.notes = text(raw.notes, STOP_NOTES);
   return s;
 }
 
@@ -164,6 +166,14 @@ export function whereLabel(x) {
   return [first, region]
     .filter((p, i, a) => p && (i === 0 || !same(p, a[0])))
     .join(", ");
+}
+
+/** Where a stop is, linked to its place page (state for the U.S., country elsewhere). */
+export function placeOf(x) {
+  if (x.country && x.country.toLowerCase() !== "united states")
+    return { kind: "country", name: x.country };
+  if (x.state) return { kind: "state", name: x.state };
+  return x.country ? { kind: "country", name: x.country } : null;
 }
 
 const avg = (xs) =>
@@ -460,6 +470,7 @@ export function journalDraft(travel, trip) {
       transport: trip.transport ?? "",
       stay: trip.stay ?? "",
       with: trip.companions ?? "",
+      notes: journalText(trip), // Step 261: what you wrote day by day
     },
     activities: (trip.excursions ?? [])
       .filter((x) => x.name)

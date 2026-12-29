@@ -46,7 +46,7 @@ function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine,
   const ahead = planned && check.status !== 'received' // Step 130: planned ahead, not paid yet
   const open = check.unassigned > 0
   return (
-    <article className={`dash-card pay-card is-${check.status}${ahead ? ' is-planned-ahead' : ''}`} data-testid="pay-card" aria-label={check.name}>
+    <article data-stays data-of="lines" className={`dash-card pay-card is-${check.status}${ahead ? ' is-planned-ahead' : ''}`} data-testid="pay-card" aria-label={check.name}>
       <div className="pay-card-top">
         <h3>
           {check.date ? shortDate(check.date) : 'No date'} <span className="pay-card-name">{check.name}</span>
@@ -107,7 +107,7 @@ function SavingsCard({ dist, mon, note }) {
     </>
   )
   return (
-    <section className="pay-save" data-testid="pay-dist" aria-labelledby="pay-dist-title">
+    <section className="pay-save" data-paper data-across data-fold-first data-testid="pay-dist" aria-labelledby="pay-dist-title">
       <div className="pay-save-head">
         <div>
           <h2 id="pay-dist-title">Savings in {mon}</h2>
@@ -221,7 +221,7 @@ function PhoneDist({ dist, month, onClose, note }) {
           <span className={`phone-row-num ${dist.actual - dist.planned < 0 ? 'pay-down' : 'pay-up'}`}>{signed(Math.round((dist.actual - dist.planned) * 100) / 100)}</span>
         </li>
       </ul>
-      <p className="pay-dist-note">{note}</p>
+      <p data-note="Distribution accounts" className="pay-dist-note">{note}</p>
     </Modal>
   )
 }
@@ -293,12 +293,12 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
     <>
         {dist && !narrow && <SavingsCard dist={dist} mon={mon} note={distNote} />}
         {!dist && appMode && (
-          <p className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
+          <p data-note="Distribution accounts" className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
             Distribution accounts: nothing planned or moved into savings this month. Mark paycheck lines as Savings, and give Moved transactions a To account.
           </p>
         )}
         {!dist && !appMode && linked && (
-          <p className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
+          <p data-note="Distribution accounts" className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
             Distribution accounts:{' '}
             {Number(month.slice(0, 4)) !== (savings?.flowsYear ?? Number(today.slice(0, 4)))
               ? `your Savings Tracker tab has no year, so they only show for the months of ${savings?.flowsYear ?? today.slice(0, 4)}.`
@@ -435,13 +435,13 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
               <p className="pay-strip-big">{money(view.stillToCome)}</p>
               <p className="pay-strip-sub">
                 {view.toComeCount} {view.toComeCount === 1 ? 'paycheck' : 'paychecks'}
-                {view.toComeDates.length > 0 && ` · ${view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
+                {view.toComeDates.length > 0 && ` · ${view.toComeDates.length > 3 ? `${shortDate(view.toComeDates[0])} to ${shortDate(view.toComeDates.at(-1))}` : view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
               </p>
             </div>
             <div>
               <p className="pay-strip-label">For the month</p>
               <p className="pay-strip-big">{money(view.planned)}</p>
-              <p className="pay-strip-sub">what came in plus what’s still planned</p>
+              <p className="pay-strip-sub">came in and still planned</p>
             </div>
             <div>
               <p className="pay-strip-label">To savings</p>

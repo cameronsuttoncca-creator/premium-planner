@@ -22,10 +22,12 @@ import {
   workoutTally,
 } from '../lib/health'
 import { formatTime } from '../lib/time'
+import { useJournalLook } from '../lib/journalLook'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { CheckIcon, PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { SettingsRow } from './SettingsCard'
+import { HealthPages, LogPages } from './JournalHealth'
 import { EnergyCard, Tally } from './JournalLife'
 import { PageEyebrow } from './PageEyebrow'
 
@@ -36,7 +38,9 @@ const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`
 
 /** `actions`: { save(date, values), remove(date), setWorkoutDone(date, done) } */
-export function HealthView({ health, now, actions, startAdding = false }) {
+export function HealthView({ health, now, actions, startAdding = false, page = '', onPage, onNavigate }) {
+  // Step 245: in the Heirloom this is two openings: sleep and strength (701), and the routine beside every day (703).
+  const { shown: journal } = useJournalLook()
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [form, setForm] = useState(startAdding ? { date: todayKey(now) } : null) // null | { date }
@@ -103,7 +107,9 @@ export function HealthView({ health, now, actions, startAdding = false }) {
                     <td>{e.weight === null ? '—' : `${e.weight} lb`}</td>
                     <td>{runText(e) || '—'}</td>
                     <td>{e.pushups ?? '—'}</td>
-                    <td className="health-notes">{dayNotes(e) || ''}</td>
+                    <td className="health-notes" title={dayNotes(e) || undefined}>
+                      <span>{dayNotes(e) || ''}</span>
+                    </td>
                   </tr>
                 )
               })}
@@ -130,10 +136,11 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         <header className="nw-head page-head">
           <div>
             <PageEyebrow className="nw-eyebrow" section="Life" page="Health" />
-            <h1 data-testid="health-headline">{todayLine(todays)}</h1>
+            <h1 data-testid="health-headline">{!journal ? todayLine(todays) : page === 'log' ? 'Workouts' : nightWords(todays)}</h1>
             <span className="nw-updated" data-testid="health-subtitle">
-              {todays ? 'Click any day to change it' : 'Every field is optional'}
+              {journal && page !== 'log' && todays ? nightLine(todays) : todays ? 'Click any day to change it' : 'Every field is optional'}
             </span>
+            {journal && page !== 'log' && sleepHours(todays) !== null && <b className="jv-slept">{formatHours(sleepHours(todays))}</b>}
           </div>
           <div className="nw-head-right page-tools">
             <button type="button" className="button button-primary" onClick={() => setForm({ date: today })}>
@@ -155,7 +162,7 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         />
       )}
 
-      {entries.length === 0 && (
+      {entries.length === 0 && !(journal && page === 'log') && (
         <p className="empty-state health-start">
           No days logged yet. Press &ldquo;Log today&rdquo; to start; fill in only what you want. Your trends, sleep chart and strength bests appear here as you log.
         </p>
@@ -167,7 +174,30 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         </Modal>
       )}
 
-      {!narrow && (entries.length > 0 || plan) && (
+      {journal && page === 'log' && (
+        <LogPages
+          routine={plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
+          days={recentDays}
+          entries={entries}
+          today={today}
+          onSettings={() => onNavigate('settings:health')}
+        />
+      )}
+      {journal && page !== 'log' && (entries.length > 0 || plan) && (
+        <HealthPages
+          sleep={entries.length > 0 && <SleepChart entries={entries} today={today} />}
+          energy={<EnergyCard days={dailySeries(entries, today, 7, (e) => e.energy)} />}
+          strength={<StrengthCard strength={tiles.strength} tally={tally} />}
+          tiles={tiles}
+          entries={entries}
+          plan={plan}
+          workout={workout}
+          today={today}
+          onDone={(done) => actions.setWorkoutDone(today, done)}
+          onLog={() => onPage('health@log')}
+        />
+      )}
+      {!narrow && !journal && (entries.length > 0 || plan) && (
         <>
           {entries.length > 0 && <HealthStrip tiles={tiles} />}
           <div className="nw-grid">
@@ -243,6 +273,17 @@ function todayLine(e) {
   const sleep = sleepHours(e)
   const parts = [sleep !== null && `${formatHours(sleep)} sleep`, e.energy !== null && e.energy !== undefined && `energy ${e.energy}`].filter(Boolean)
   return `Today is logged${parts.length ? ` · ${parts.join(', ')}` : ''}`
+}
+
+/** Step 245: the same on the Heirloom's page: "Slept well", with the hours circled beside it. */
+function nightWords(e) {
+  if (!e) return 'Nothing logged today yet'
+  const sleep = sleepHours(e)
+  return sleep === null ? 'Today is logged' : sleep >= 7 ? 'Slept well' : 'A short night'
+}
+function nightLine(e) {
+  const parts = [sleepHours(e) !== null && `${formatTime(e.bedtime)} to ${formatTime(e.wake)}`, e.energy !== null && e.energy !== undefined && `energy ${e.energy} out of 10`].filter(Boolean)
+  return parts.join(', ') || 'Click any day to change it'
 }
 
 /** Step 175 (HE1): the computer's figure strip; the phone keeps the tiles with their small lines. */
@@ -592,7 +633,7 @@ function StrengthCard({ strength: s, tally }) {
     ['Longest plank', s.plankSeconds ? formatRunTime(s.plankSeconds) : '—'],
   ]
   return (
-    <section className="card health-strength" aria-labelledby="health-strength-title" data-testid="health-strength">
+    <section className="card health-strength" data-all="See the rest" aria-labelledby="health-strength-title" data-testid="health-strength">
       <header className="health-card-head">
         <h2 id="health-strength-title">Strength</h2>
         <span className="health-card-sub">Best in the last 4 weeks</span>

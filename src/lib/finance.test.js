@@ -15,7 +15,9 @@ import {
   parseInvestmentRows,
   parseNetWorthRows,
   parseReportRows,
+  keepFlowsYear,
   parseSavingsRows,
+  yearOfFlows,
   percent,
   reportFigure,
 } from './finance'
@@ -196,6 +198,28 @@ describe('the Savings Tracker tab', () => {
     expect(flows[2].planned[0]).toBeNull()
     expect(normalizeSavings(parseSavingsRows(SAVINGS_ROWS).savings).flows).toEqual(flows)
     expect(parseSavingsRows(SAVINGS_ROWS.slice(0, 10)).savings.flows).toEqual([])
+  })
+})
+
+describe('the year of the savings months (Step 258)', () => {
+  const flow = (actual) => [{ name: 'Vacation', planned: Array(12).fill(100), actual: Array.from({ length: 12 }, (_, i) => actual[i] ?? null) }]
+  const at = (d) => new Date(`${d}T12:00:00`)
+  it('is last year while the tab still holds months that have not come yet', () => {
+    expect(yearOfFlows(flow(Array(12).fill(50)), at('2026-12-28'))).toBe(2026)
+    expect(yearOfFlows(flow(Array(12).fill(50)), at('2027-01-02'))).toBe(2026)
+    expect(yearOfFlows(flow([50]), at('2027-01-02'))).toBe(2027)
+    expect(yearOfFlows(flow([50, 50]), at('2027-01-30'))).toBe(2027) // February entered a little early
+    expect(yearOfFlows(flow([50, 0, 0, 0]), at('2027-01-30'))).toBe(2027) // zeros are nothing
+    expect(yearOfFlows([], at('2027-01-02'))).toBe(2027)
+  })
+  it('stays the earlier year when the same amounts are read again', () => {
+    const old = { flows: flow([50]), flowsYear: 2026 }
+    expect(keepFlowsYear(old, { flows: flow([50]), flowsYear: 2027 }).flowsYear).toBe(2026)
+    expect(keepFlowsYear(old, { flows: flow([60]), flowsYear: 2027 }).flowsYear).toBe(2027)
+    const plan = { flows: flow([]), flowsYear: 2026 }
+    expect(keepFlowsYear(plan, { flows: flow([]), flowsYear: 2027 }).flowsYear).toBe(2027) // only a plan: it carries on
+    expect(keepFlowsYear(null, { flows: flow([50]), flowsYear: 2027 }).flowsYear).toBe(2027)
+    expect(keepFlowsYear(old, undefined)).toBeUndefined()
   })
 })
 

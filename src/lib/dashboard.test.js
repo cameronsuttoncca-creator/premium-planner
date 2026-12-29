@@ -40,7 +40,7 @@ describe('this week', () => {
       task({ id: 'r', dueDate: '2026-12-01', repeat: { unit: 'day', interval: 2 }, duration: 15 }),
     ]
     const week = weekSummary(tasks, TODAY)
-    expect(week.map((d) => d.key)[0]).toBe('2026-11-30')
+    expect(week.map((d) => d.key)[0]).toBe('2026-11-29')
     const thu = week.find((d) => d.key === TODAY)
     // the every-2-days task is real on Tue (overdue) and previews on Thu and Sat
     expect(thu).toMatchObject({ open: 2, done: 1, planned: 105 })

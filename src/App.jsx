@@ -1,5 +1,6 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
+import { nextTrip } from './lib/travel'
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -17,6 +18,8 @@ import { addRecentSearch, readRecentSearches } from './lib/search'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox } from './components/Sidebar'
+import { Book } from './components/Book'
+import { BookChapter, BookIndex, BookPlate } from './components/BookPages'
 import { PageTabs, SideNav } from './components/SideNav'
 import { navItemOf, pageTabs, sectionOf } from './components/nav'
 import { useNarrowScreen, wideScreen } from './hooks/useNarrowScreen'
@@ -47,6 +50,7 @@ import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { lookNow } from './lib/look'
 import { useJournalLook } from './lib/journalLook'
+import { chapterIdOf, placeOf } from './lib/book'
 import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
 import { useGoogleAuth } from './hooks/useGoogleAuth'
@@ -204,14 +208,23 @@ export default function App() {
   const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
   const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
   const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
+  // Step 242: the book has pages of its own (its endpaper and its chapter openings); without the book they are Home.
+  const inBook = journal && wide
+  const onlyInBook = view === 'plate' || view.startsWith('chapter:')
   // If the open project was deleted, fall back to the Projects page.
-  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : view
+  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : onlyInBook && !inBook ? 'home' : view
 
+  const [bookPage, setBookPage] = useState(null)
+  const [tripPlanOpen, setTripPlanOpen] = useState(false) // Step 246: a trip plan lies on the open Travels page
+  const [pageTurn, setPageTurn] = useState(0)
   // Step 122: every page opens at the top.
   useEffect(() => {
     document.querySelector('.main')?.scrollTo?.(0, 0)
     window.scrollTo?.(0, 0)
-  }, [shownView])
+  }, [shownView, pageTurn])
+
+  const scrapAt = (view, page) => view === 'bucket' || (view === 'travel' && ((page === 'next' && nextTrip(data.travel.trips, today)) || tripPlanOpen))
+  const openPage = inBook && bookPage?.view === shownView ? bookPage.id : ''
 
   const counts = {
     today: countTodayRemaining(data.tasks, today),
@@ -276,12 +289,16 @@ export default function App() {
   const [txToOpen, setTxToOpen] = useState(null) // Step 209: { id, n }: the transaction picked in Search
   const selectView = (target) => {
     const [id, tab] = target.split(':')
+    setBookPage(null)
     // "finance:goals" names a part of your money; each has its own page. Plain "finance" is the overview
     // on a computer and your accounts on a phone.
     const moneyPage = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }
     const nextView = id === 'finance' ? (moneyPage[tab] ?? (wideScreen() ? 'dashboard' : 'networth')) : id === 'settings' ? id : (movedView(id) ?? target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
-    if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
+    if (id === 'planner') {
+      setPlannerDate(null) // the sidebar always opens the Planner on this month
+      setCalendarMode('month')
+    }
     if (id === 'notes') setNoteToOpen(null)
     setBudgetJump(null)
     setReportSpan('month') // the menu always opens the Report on Month; only Budget's Year link opens Year
@@ -329,9 +346,24 @@ export default function App() {
   const openCalendarAs = (mode) => {
     if (shownView !== 'planner') selectView('planner')
     setCalendarAsk({ mode })
+    setCalendarMode(mode)
+  }
+  // Step 242: the book opens itself at a place: a view, or one of the Calendar's drawings.
+  // Step 245: Books, Recipes and Health are more than one opening each: { view, id: 'all' } is the one it lies at.
+  const openPlace = (place) => {
+    if (place.startsWith('planner@')) return openCalendarAs(place.slice(8))
+    const [to, id = ''] = place.split('@')
+    selectView(to)
+    setBookPage({ view: to, id })
+    setPageTurn((n) => n + 1)
+  }
+  const restoreTrash = (e) => {
+    planner.restoreTrash(e.id)
+    setToast({ text: `“${trashName(e)}” is back` })
   }
   const openDay = (key) => {
     setCalendarAsk(null)
+    setCalendarMode('week')
     setPlannerDate(key)
     setView('planner')
   }
@@ -361,6 +393,7 @@ export default function App() {
     if (returned.after?.startsWith('airforce')) {
       setAirforceTab(returned.after === 'airforce:study' ? 'study' : 'calendar')
       setView('airforce')
+      if (returned.after === 'airforce:study') setBookPage({ view: 'airforce', id: 'study' })
     }
   }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
@@ -457,7 +490,7 @@ export default function App() {
 
   return (
     <CategoriesContext.Provider value={categoriesValue}>
-      <div className="app">
+      <div className={`app ${inBook ? 'in-book' : ''}`}>
         <TopBar view={shownView} name={data.settings.name} now={now} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onCalendar={() => selectView('planner')} onSearch={openSearch} onSettings={() => selectView('settings')} alert={<SyncPhoneButton sync={sync} />} />
         <PopupSafety
           onClose={() => {
@@ -532,25 +565,38 @@ export default function App() {
             )}
           </div>
         )}
-        <SideNav
-          view={shownView}
-          onSelect={selectView}
-          counts={counts}
-          projects={projects}
-          projectCounts={projectCounts}
-          onNew={() => setNewOpen((o) => !o)}
-          newOpen={newOpen}
-          onNewProject={() => setProjectForm({})}
-          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
-          search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
-        />
+        {inBook ? (
+          <Book
+            place={placeOf(shownView, calendarMode, openPage)}
+            projects={currentProject?.completed ? [...projects.active, currentProject] : projects.active}
+            counts={counts}
+            onGo={openPlace}
+            onNew={() => setNewOpen((o) => !o)}
+            newOpen={newOpen}
+            onSearch={openDeskSearch}
+            syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
+          />
+        ) : (
+          <SideNav
+            view={shownView}
+            onSelect={selectView}
+            counts={counts}
+            projects={projects}
+            projectCounts={projectCounts}
+            onNew={() => setNewOpen((o) => !o)}
+            newOpen={newOpen}
+            onNewProject={() => setProjectForm({})}
+            syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
+            search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
+          />
+        )}
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${journal && wide && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''}`} data-section={sectionOf(shownView) ?? undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && (['today', 'planner', 'budget', 'habits'].includes(shownView) || scrapAt(shownView, openPage)) ? 'is-book' : ''} ${inBook && scrapAt(shownView, openPage) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
-          <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
-            <PageTabs view={shownView} onSelect={selectView} counts={counts} calendarMode={calendarMode} onCalendarMode={openCalendarAs} />
+          <header className={`desk-bar ${!inBook && pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
+            {!inBook && <PageTabs view={shownView} onSelect={selectView} counts={counts} calendarMode={calendarMode} onCalendarMode={openCalendarAs} />}
           </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">
@@ -589,6 +635,7 @@ export default function App() {
           <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}>
           {shownView === 'home' && (
             <LifeDashboard
+              book={inBook ? { ...dataShown, budget: moneyBudget } : null}
               alerts={charges.alerts}
               alertActions={alertActions}
               tasks={data.tasks}
@@ -632,6 +679,8 @@ export default function App() {
               }
             />
           )}
+          {shownView === 'plate' && <BookPlate name={data.settings.name} today={today} onGo={selectView} />}
+          {shownView.startsWith('chapter:') && <BookChapter id={shownView.slice(8)} data={{ ...dataShown, budget: moneyBudget }} today={today} onGo={openPlace} onNewProject={() => setProjectForm({})} />}
           {shownView === 'dashboard' && (
             <DashboardView
               bills={data.bills}
@@ -658,6 +707,7 @@ export default function App() {
               categoryFilter={activeFilter}
               now={now}
               toolbar={toolbar}
+              index={inBook ? <BookIndex projects={projects.active} onGo={openPlace} /> : null}
               {...itemProps}
             />
           )}
@@ -748,6 +798,8 @@ export default function App() {
               billsMoved={data.settings.billsMoved}
               found={charges.found}
               budgetCategories={data.budget.categories}
+              paychecks={data.paychecks}
+              onOpenPaychecks={() => selectView('paychecks')}
               now={now}
               actions={{
                 add: planner.addBill,
@@ -852,17 +904,24 @@ export default function App() {
             <BooksView
               key={addKey('books')}
               startAdding={addReq?.view === 'books'}
+              page={openPage}
+              pageTurn={pageTurn}
+              onPage={openPlace}
               books={data.books}
               now={now}
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
-          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} />}
+          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} page={openPage} onPage={openPlace} />}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}
               startAdding={addReq?.view === 'recipes'}
+              page={openPage}
+              pageTurn={pageTurn}
+              onPage={openPlace}
               recipes={data.recipes}
+              today={today}
               actions={{
                 add: planner.addRecipe,
                 edit: planner.editRecipe,
@@ -881,15 +940,22 @@ export default function App() {
             <HealthView
               key={addKey('health')}
               startAdding={addReq?.view === 'health'}
+              page={openPage}
+              onPage={openPlace}
               health={data.health}
               now={now}
+              onNavigate={selectView}
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
-          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} />}
+          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} page={openPage} onPage={openPlace} />}
           {shownView === 'travel' && (
             <TravelView
               key={addKey('travel')}
+              page={openPage}
+              pageTurn={pageTurn}
+              onPage={openPlace}
+              onPlanOpen={setTripPlanOpen}
               startAdding={addReq?.view === 'travel'}
               travel={data.travel}
               transactions={data.budget.transactions}
@@ -996,6 +1062,7 @@ export default function App() {
               sheets={sheets}
               now={now}
               page="investments"
+              name={data.settings.name}
               onOpenBudget={() => setView('budget')}
               accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
               planActions={appMoney ? planner.moneyPlans : null}
@@ -1074,18 +1141,16 @@ export default function App() {
               syncCard={<SyncCard sync={sync} now={now} />}
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}
+              onRestoreTrash={restoreTrash}
               trashRows={
                 <TrashRows
                   data={data}
                   now={now}
-                  onRestore={(e) => {
-                    planner.restoreTrash(e.id)
-                    setToast({ text: `“${trashName(e)}” is back` })
-                  }}
+                  onRestore={restoreTrash}
                   onEmpty={planner.emptyTrash}
                 />
               }
-              installCard={<InstallCard app={app} />}
+              installCard={<InstallCard app={app} syncOn={Boolean(sync.enabled)} />}
               reminders={reminders}
               workoutCard={
                 <WorkoutSettingsCard

@@ -40,11 +40,11 @@ function DayHours({ groups, today, now, time, onEdit }) {
   const beside = layoutDay(day.items.map((i) => ({ id: i.task.id, start: i.start, end: Math.max(i.end, i.start + SHOWN_DURATION) })))
   const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from / 60 + i)
   return (
-    <section className="jb-hours" aria-label="Today's timeline" data-testid="today-ribbon">
+    <section className="jb-hours" data-stays aria-label="Today's timeline" data-testid="today-ribbon">
       <p className="jb-hours-note" data-testid="ribbon-stats">
         {[time.planned > 0 && `${formatDuration(time.planned)} planned`, time.done > 0 && `${formatDuration(time.done)} done`, `${formatDuration(Math.max(0, to - Math.max(nowMinutes, from)))} of day left`].filter(Boolean).join(' · ')}
       </p>
-      <div className="jb-hours-area" style={{ '--hours': hours.length }}>
+      <div className="jb-hours-area" data-whole style={{ '--hours': hours.length }}>
         {hours.map((h) => (
           <span key={h} className="jb-hour" aria-hidden="true">
             {((h + 11) % 12) + 1}
@@ -70,7 +70,10 @@ function DayHours({ groups, today, now, time, onEdit }) {
           })}
           {nowMinutes >= from && nowMinutes <= to && (
             <div className="jb-now" style={{ '--at': pos(nowMinutes) }} data-testid="ribbon-now">
-              <span>now, {clock(nowMinutes)}</span>
+              <span>
+                <i>now, </i>
+                {clock(nowMinutes)}
+              </span>
             </div>
           )}
         </div>
@@ -298,11 +301,11 @@ export function ComingAfter({ dates, travel, day, onOpenDates, onOpenItem }) {
 // ---------- The week ----------
 
 /** The weeks around this one as tabs down the left of the book. */
-export function WeekTabs({ monday, onWeek }) {
+export function WeekTabs({ first, onWeek }) {
   return (
     <nav className="jb-weeks" aria-label="Weeks">
       {[-3, -2, -1, 0, 1, 2, 3].map((n) => {
-        const key = addDays(monday, n * 7)
+        const key = addDays(first, n * 7)
         return (
           <button key={key} type="button" onClick={() => onWeek(key)} aria-current={n === 0 ? 'true' : undefined} aria-label={`Week of ${fmt(key, { month: 'long', day: 'numeric' })}`}>
             <small>{fmt(key, { month: 'short' })}</small>
@@ -326,7 +329,7 @@ export function WeekNotes({ week, today, tasks, bills, recipes, habits, onEdit, 
   const due = Object.values(moneyByDay({ bills }, week[0], week[6], today)).flat().filter((x) => x.kind === 'bill')
   const total = due.reduce((n, b) => n + (b.amount ?? 0), 0)
   const byId = new Map((recipes?.items ?? []).map((r) => [r.id, r]))
-  const meals = DAYS.map((d) => ({ ...d, text: recipes?.plan?.[d.id] ? cellLabel(recipes.plan[d.id].dinner, byId) : '' })).filter((d) => d.text)
+  const meals = [DAYS[6], ...DAYS.slice(0, 6)].map((d) => ({ ...d, text: recipes?.plan?.[d.id] ? cellLabel(recipes.plan[d.id].dinner, byId) : '' })).filter((d) => d.text)
   const active = (habits ?? []).filter((h) => !h.archived)
   return (
     <div className="jb-page is-right is-squared">

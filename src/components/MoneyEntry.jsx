@@ -40,6 +40,7 @@ import { Modal } from "./Modal";
 import { SkippedRows } from "./SkippedRows";
 import { tripOf } from "../lib/tripSpending";
 import { budgetEffect } from "../lib/moneyViews";
+import { bringIntoView } from "../lib/fitPages";
 import { ArrowIcon } from "./Icons";
 import { PageEyebrow } from "./PageEyebrow";
 
@@ -1447,7 +1448,7 @@ export function TransactionsView({
     // Once its details are closed, the row picked in Search is in the middle of the page.
     if (formOpen || !showFound.current) return;
     showFound.current = false;
-    document.querySelector("[data-found]")?.scrollIntoView({ block: "center" });
+    bringIntoView(document.querySelector("[data-found]"), { block: "center" });
   }, [formOpen]);
   // Step 108.4: Category, Account and Type filters. A phone has no menus for them, only the category Budget opened.
   const [pick, setPick] = useState({ category: fromBudget?.category ?? "", account: "", type: "" });
@@ -1507,6 +1508,17 @@ export function TransactionsView({
   ]
     .sort()
     .reverse();
+
+  const empty = (
+    <p className="empty-state" data-testid="tx-page-empty">
+      {q || picked
+        ? "Nothing matches."
+        : span === "month"
+          ? `No transactions in ${monthLabel(month)} yet.`
+          : "No transactions yet."}{" "}
+      {narrow ? "Tap" : "Click"} ＋ Transaction to add one.
+    </p>
+  );
 
   return (
     <div
@@ -1826,14 +1838,17 @@ export function TransactionsView({
       )}
 
       {visibleDays.length === 0 ? (
-        <p className="empty-state" data-testid="tx-page-empty">
-          {q || picked
-            ? "Nothing matches."
-            : span === "month"
-              ? `No transactions in ${monthLabel(month)} yet.`
-              : "No transactions yet."}{" "}
-          {narrow ? "Tap" : "Click"} ＋ Transaction to add one.
-        </p>
+        // Alerts look back 30 days, so a new month with nothing in it yet still has them (Step 258).
+        narrow || alerts.length === 0 ? (
+          empty
+        ) : (
+          <div className="txl-grid">
+            {empty}
+            <aside className="txl-side">
+              <ChargeAlerts alerts={alerts} actions={alertActions} openId={onlyShow?.id} />
+            </aside>
+          </div>
+        )
       ) : (
         <div className="tx-days">
           {!narrow && (
@@ -1851,7 +1866,7 @@ export function TransactionsView({
                         {signed(d.total)}
                       </span>
                     </h2>
-                    <ul className="txl-list">
+                    <ul className="txl-list" data-of="transactions">
                       {d.items.map((t) => {
                         const sortMe =
                           !t.category && t.type !== "transfer" && t.amount < 0;

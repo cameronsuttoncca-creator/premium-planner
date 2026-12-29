@@ -33,6 +33,7 @@ import { usePlanHidden } from '../hooks/usePlanHidden'
 const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_DAY_TOP = 36 // the day's number and the space around it, in px
 const MONTH_BAR = 22 // a trip or date that runs across days
+const MONTH_MORE = 16 // the "+2 more" line
 const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
@@ -45,8 +46,7 @@ const longDay = (key) => fmt(key, { weekday: 'long', month: 'long', day: 'numeri
 function weekTitle(days) {
   const [first, last] = [days[0], days[6]]
   const sameMonth = first.slice(0, 7) === last.slice(0, 7)
-  const sameYear = first.slice(0, 4) === last.slice(0, 4)
-  const start = fmt(first, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
+  const start = fmt(first, { month: 'short', day: 'numeric' }) // one year is enough, also over New Year: it has to fit a phone
   // "day + year" alone prints as "2026 (day: 13)" in some browsers, so that case is built by hand.
   const end = sameMonth ? `${Number(last.slice(8))}, ${last.slice(0, 4)}` : fmt(last, { month: 'short', day: 'numeric', year: 'numeric' })
   return `${start} – ${end}`
@@ -119,7 +119,7 @@ function PlanCard({ task, today, projectsById, onToggle, onEdit, drag, chip = fa
           {task.time && <span className="plan-time">{formatTimeShort(task.time)}</span>}
           {task.duration && <span className="plan-time is-length">{formatDuration(task.duration)}</span>}
           {overdue && <span className="is-overdue">Overdue</span>}
-          {open && status.showLabel && <span style={{ color: status.color }}>{status.label}</span>}
+          {open && status.showLabel && <span className={`plan-status is-${status.id}`} style={{ color: status.color }}>{status.label}</span>}
           {project && (
             <span className="project-tag" style={{ '--project': project.color }} title={project.name}>
               <span className="diamond" />
@@ -463,7 +463,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
   const oneDayMarkers = (key) =>
     (dateMap[key] ?? []).filter((d) => !isDateBar(d))
 
-  const [gridRef, dayHeight] = useFitRows('.month-cell', grid.length)
+  const [gridRef, dayHeight] = useFitRows('.month-cell', grid.length, journal)
 
   const drag = {
     dragId,
@@ -548,6 +548,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
       onEdit={itemProps.onEdit}
       onAdd={onAdd}
       onReschedule={onReschedule}
+      book={Boolean(journal)}
     />
   )
   const weekGrid = () => (
@@ -558,6 +559,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
         return (
           <section
             key={key}
+            data-stays
             className={`day-col ${key === today ? 'is-today' : ''} ${key < today ? 'is-past' : ''} ${
               dropKey === key ? 'is-drop' : ''
             }`}
@@ -617,11 +619,14 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
               ...day.previews.map((p) => ({ id: p.id, preview: p })),
             ]
             const extras = extrasOn(key).filter((x) => !(x.kind === 'trip' && isDateBar(x))) // a longer trip is a bar
-            const { lanes, bars } = weekBars[w]
+            const { bars } = weekBars[w]
+            // The room its bars take: on a phone the whole week leaves the same, so its dots stay in line.
+            const lanes = narrow ? weekBars[w].lanes : Math.max(0, ...bars.filter((b) => b.col <= col && col < b.col + b.span).map((b) => b.lane + 1))
             // On one page (a computer), a day shows as many as its height allows; elsewhere, up to 5.
             const oneDates = oneDayMarkers(key)
             const count = oneDates.length + extras.length + items.length
-            const fit = dayHeight && !narrow ? fitDay(dayHeight - MONTH_DAY_TOP - lanes * MONTH_BAR, count) : null
+            const room = dayHeight - MONTH_DAY_TOP - lanes * MONTH_BAR
+            const fit = dayHeight && !narrow ? fitDay(room, count) : null
             const share = fit && shareRows(fit.shown, oneDates.length, extras.length, items.length)
             const shownExtras = extras.slice(0, share ? share.extras : Math.max(Math.min(MONTH_EXTRAS, extras.length), MONTH_CELL_LIMIT - items.length))
             const shown = items.slice(0, share ? share.tasks : MONTH_CELL_LIMIT - shownExtras.length)
@@ -645,6 +650,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
                   key === selectedDay && 'is-selected',
                   dropKey === key && 'is-drop',
                   fit && !fit.roomy && 'is-tight',
+                  fit && !fit.shown && room < MONTH_MORE && 'is-full', // "+2 more" goes beside the day's number
                   col === 6 && 'is-last-col',
                   w === grid.length - 1 && 'is-last-row',
                 ]
@@ -682,7 +688,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
                       key={b.item.id}
                       type="button"
                       className={`month-bar ${b.item.kind === 'trip' ? 'is-trip' : ''} ${b.cutStart ? 'is-cut-start' : ''} ${b.cutEnd ? 'is-cut-end' : ''}`}
-                      style={{ '--span': b.span, '--lane': b.lane, '--over': journal && col < 4 && col + b.span > 4 ? 1 : 0 }}
+                      style={{ '--span': b.span, '--lane': b.lane, '--over': Math.min(Math.max(col + b.span - 4, 0), b.span), '--ring': col < 4 && col + b.span > 4 ? 1 : 0 }}
                       data-testid={b.item.kind === 'trip' ? 'trip-bar' : 'date-bar'}
                       data-from={key}
                       data-span={b.span}
@@ -792,7 +798,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
           </div>
         ) : mode === 'week' ? (
           <div className="jb-week">
-            <WeekTabs monday={week[0]} onWeek={(key) => setAnchor(week.includes(today) && key === week[0] ? today : key)} />
+            <WeekTabs first={week[0]} onWeek={(key) => setAnchor(week.includes(today) && key === week[0] ? today : key)} />
             <div className="jb-cover">
               <div className="jb-page is-left">
                 {weekHead}
@@ -819,7 +825,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
             <StickyNotes tasks={hidden.has('task') ? [] : noDateTasks(mine)} onEdit={itemProps.onEdit} dragProps={(t) => dragging(t, drag)} onMore={() => onOpenPage('upcoming')} />
           </div>
         ) : (
-          <div className="jb-sheet">
+          <div className="jb-sheet" data-fits>
             {weekHead}
             <div className="jb-week-line">
               <span className="jb-sub">{facts}</span>

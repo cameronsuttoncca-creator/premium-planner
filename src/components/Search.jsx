@@ -37,6 +37,7 @@ export function SearchView({
   categoryFilter,
   now,
   toolbar,
+  index = null, // the book's own index (Step 242), until there is something to look up
   ...itemProps
 }) {
   const today = todayKey(now);
@@ -134,6 +135,7 @@ export function SearchView({
         </div>
       )}
 
+      {!hasQuery && index}
       {hasQuery && total === 0 && (
         <p className="empty-state">
           Try fewer or shorter words

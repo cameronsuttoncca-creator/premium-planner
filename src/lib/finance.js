@@ -245,16 +245,33 @@ export function parseSavingsRows(rows) {
     }))
     // Leave out accounts with nothing in them at all (no balance, no activity, no goal).
     .filter((a) => a.name && (a.balance != null || a.contributions != null || a.interest != null || a.goal))
+  const flows = savingsFlows(rows)
   return {
     savings: {
       accounts,
       total: total(accounts.map((a) => a.balance)),
       interest: total(accounts.map((a) => a.interest)),
-      flows: savingsFlows(rows),
-      // The tab's month columns have no year: remember which year they were read in (Step 114).
-      flowsYear: new Date().getFullYear(),
+      flows,
+      flowsYear: yearOfFlows(flows, new Date()),
     },
   }
+}
+
+/**
+ * The tab's month columns have no year, so they count as the year they are read in (Step 114).
+ * Unless money already went in during a month that is still well ahead: then the tab still holds
+ * last year's columns (Step 258). One month ahead is let through, as you may enter it early.
+ */
+export function yearOfFlows(flows, now) {
+  const last = Math.max(-1, ...flows.map((f) => f.actual.findLastIndex((x) => x)))
+  return now.getFullYear() - (last > now.getMonth() + 1 ? 1 : 0)
+}
+
+/** Read again with the same amounts as an earlier year: they are still that year's (Step 258). */
+export function keepFlowsYear(old, next) {
+  if (!old?.flowsYear || !next || !(old.flowsYear < next.flowsYear)) return next
+  const moved = next.flows.some((f) => f.actual.some((x) => x))
+  return moved && JSON.stringify(old.flows) === JSON.stringify(next.flows) ? { ...next, flowsYear: old.flowsYear } : next
 }
 
 const MONTH_COLS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']

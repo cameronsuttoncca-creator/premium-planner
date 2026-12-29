@@ -1,4 +1,4 @@
-// The Journal look (Step 235; on a phone since Step 239): a trial on this device only. It lies on top of Navy & gold, and its own
+// The Heirloom (the Journal look of Step 235; on a phone since Step 239; one book on a computer since Step 242), set on this device only. It lies on top of Navy & gold, and its own
 // stylesheet, lettering and textures are only read in once it is on, so the other two looks never meet them.
 // Like the phone size it is remembered on this device and isn't in your saved data, so it doesn't sync.
 
@@ -58,6 +58,44 @@ export async function setJournal(next) {
   await load()
   tell()
 }
+
+// ---------- The endpaper: what lies behind the papers on Contents, Settings and inside the cover (Step 247) ----------
+
+export const ENDPAPER_KEY = 'premium-planner:endpaper'
+/** All of them made of the book's own papers and cloths. The first is what a book comes with. */
+export const ENDPAPERS = [
+  { id: 'cloth', label: 'Green cloth' },
+  { id: 'kraft', label: 'Kraft' },
+  { id: 'faded', label: 'Faded marble' },
+  { id: 'cream', label: 'Cream' },
+  { id: 'marble', label: 'Marble' },
+]
+
+export function readEndpaper(storage) {
+  try {
+    const id = (storage ?? globalThis.localStorage)?.getItem(ENDPAPER_KEY)
+    return ENDPAPERS.some((e) => e.id === id) ? id : ENDPAPERS[0].id
+  } catch {
+    return ENDPAPERS[0].id
+  }
+}
+
+let endpaper = readEndpaper()
+const lay = () => globalThis.document?.documentElement.setAttribute('data-endpaper', endpaper)
+lay()
+
+/** Choose it on this device. */
+export function setEndpaper(id, storage) {
+  endpaper = id
+  try {
+    ;(storage ?? globalThis.localStorage)?.setItem(ENDPAPER_KEY, id)
+  } catch {
+    // Private windows can block storage; it still applies until the app is closed.
+  }
+  lay()
+  tell()
+}
+export const useEndpaper = () => useSyncExternalStore(subscribe, () => endpaper)
 
 /**
  * `chosen`: picked in Settings. `worn`: on the page now (its stylesheet is in), at any size.

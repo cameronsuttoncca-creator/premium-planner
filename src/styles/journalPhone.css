@@ -567,6 +567,13 @@
     & .main .view a:not([class]) {
       color: var(--accent);
     }
+    /* A long week ("Dec 27 – Jan 2, 2027") has to fit beside its arrows; "This week" goes under it when it must. */
+    & .main .pn-phone-head {
+      flex-wrap: wrap;
+    }
+    & .main .pn-phone-head h1:not(.top-title) {
+      font-size: clamp(20px, 7vw, 32px);
+    }
     & .pn-phone-head.is-plain h1,
     & .sc-pane-head h2 {
       padding-bottom: 6px;

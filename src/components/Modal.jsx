@@ -2,6 +2,7 @@
 // Closes with the Escape key, the phone's Back button or by clicking the dark background.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CloseIcon } from './Icons'
 import { useBack } from '../hooks/useBack'
 
@@ -28,6 +29,8 @@ const sameValues = (a, b) => a.length === b.length && a.every((x, i) => x.value 
 export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true, presentation = 'modal', className = '' }) {
   const drawer = presentation === 'drawer'
   const swipeFrom = useRef(null)
+  // In the Heirloom a page is trimmed to its paper, so a pop-up opened from it is put on top of the book instead (Step 247).
+  const [book] = useState(() => (typeof document === 'undefined' ? null : document.querySelector('.app.in-book')))
   const box = useRef(null)
   // Step 207: a form with something typed in it asks before Escape, Back, a swipe or a tap outside throws it away.
   const start = useRef(null)
@@ -104,7 +107,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
     return () => document.removeEventListener('keydown', onKey)
   }, [asking, leave])
 
-  return (
+  const popUp = (
     <div
       className={`modal-backdrop ${drawer ? 'gl-drawer-backdrop' : ''}`}
       onMouseDown={(e) => {
@@ -142,6 +145,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
       </div>
     </div>
   )
+  return book ? createPortal(popUp, book) : popUp
 }
 
 export function ConfirmDialog({ title, message, confirmLabel = 'Delete', danger = true, onConfirm, onCancel }) {

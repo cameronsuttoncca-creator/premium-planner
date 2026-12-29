@@ -1524,6 +1524,17 @@ input[type='number'] {
   border: 1px solid var(--text-faint);
 }
 
+.month-cell.is-full .month-more {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  margin: 0;
+  pointer-events: none; /* it can lie over the day's own button */
+}
+.month-cell.is-full:has(.month-note-mark) .month-more {
+  right: 30px;
+}
+
 .month-more {
   display: block;
   margin-top: 3px;
@@ -3612,8 +3623,8 @@ button.bill-name:hover {
   background-image:
     linear-gradient(to bottom, var(--border) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px);
-  background-size: 100% 48px, 100% 48px;
-  background-position: 0 0, 0 24px;
+  background-size: 100% var(--hour, 48px), 100% var(--hour, 48px);
+  background-position: 0 0, 0 calc(var(--hour, 48px) / 2);
   cursor: copy;
 }
 
@@ -5199,7 +5210,7 @@ input.habit-amount {
     height: 48px;
     flex: none;
     margin: 0 -16px;
-    padding: 0 8px 0 16px;
+    padding: 0 10px 0 16px; /* the tap area around the × stays inside, or the panel slides sideways */
     background: var(--surface);
   }
 
@@ -17684,6 +17695,64 @@ span.of-card-title {
   color: var(--text-faint);
 }
 
+/* Step 257: putting the app on an iPhone or iPad. */
+.apple-first {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.apple-steps {
+  display: grid;
+  gap: 13px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  counter-reset: tap;
+}
+.apple-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  counter-increment: tap;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.apple-steps li::before {
+  content: counter(tap);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 650;
+}
+.apple-steps svg {
+  margin: 0 2px;
+  vertical-align: -4px;
+}
+.apple-steps small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.apple-address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+.apple-address code {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 /* Look: two pills, the chosen one filled navy. */
 .look-pills {
   display: inline-flex;
@@ -19836,6 +19905,9 @@ span.of-card-title {
   flex: 1;
   min-width: 0;
 }
+.itin-rows {
+  display: contents; /* the rows keep the spacing of what they are in */
+}
 .itin-line input[aria-label='Amount'] {
   flex: 0 0 110px;
 }
@@ -20511,6 +20583,14 @@ span.of-card-title {
 .recipe-freezer-mark {
   color: var(--info);
 }
+.recipe-protein-mark {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-size: max(11px, var(--min-text));
+  font-weight: 700;
+}
 .recipe-star {
   color: var(--border-strong);
   font-size: 15px;
@@ -20578,6 +20658,11 @@ span.of-card-title {
   color: var(--info);
   font-size: max(11.5px, var(--min-text));
   font-weight: 600;
+}
+.recipe-freezer-pill.is-protein {
+  margin-left: 5px;
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--text);
 }
 .recipe-page-actions {
   display: flex;
@@ -25752,10 +25837,6 @@ button.rp-check-foot {
   background: #2f5ea8;
 }
 
-.lt-dot.is-books,
-.lt-ico.is-books {
-  background: #6f4a8e;
-}
 
 .lt-dot.is-money,
 .lt-ico.is-money {
@@ -26137,6 +26218,7 @@ button.rp-check-foot {
 /* Batch 3 (UP1): tasks with no due date as two-line rows */
 .nodate-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .nodate-head .section-title { margin: 0; }
+.nodate-head + .section-empty { margin-top: 14px; }
 .nodate-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .nodate-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
 .nodate-row:first-child { border-top: 0; }

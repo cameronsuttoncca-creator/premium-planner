@@ -1,5 +1,6 @@
 // Rules for the Planner (Week and Month views).
-// Weeks start on Monday (approved by Cameron).
+// The calendar's weeks start on Sunday (asked for in Step 247). What is counted by the week (habits, workouts, the meal
+// plan) still runs Monday to Sunday: moving those would change streaks and plans that are already there.
 
 import { addDays, daysBetween, fromDateKey, toDateKey } from './dates'
 import { compareTasks, isOpen } from './tasks'
@@ -12,16 +13,19 @@ export function startOfWeek(key) {
   return addDays(key, -((day + 6) % 7))
 }
 
-/** The 7 dates (Monday → Sunday) of the week containing `key`. */
+/** The Sunday on or before a date: where the calendar's week begins. */
+export const startOfCalendarWeek = (key) => addDays(key, -fromDateKey(key).getDay())
+
+/** The 7 dates (Sunday → Saturday) of the calendar week containing `key`. */
 export function weekDays(key) {
-  const monday = startOfWeek(key)
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  const sunday = startOfCalendarWeek(key)
+  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i))
 }
 
-/** "This week", "Next week", "Last week" or "Week of Jan 11" for the week starting `monday`. */
-export function weekName(monday, today) {
-  const away = Math.round(daysBetween(startOfWeek(today), monday) / 7)
-  return { 0: 'This week', 1: 'Next week', '-1': 'Last week' }[away] ?? `Week of ${fromDateKey(monday).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+/** "This week", "Next week", "Last week" or "Week of Jan 10" for the calendar week starting `sunday`. */
+export function weekName(sunday, today) {
+  const away = Math.round(daysBetween(startOfCalendarWeek(today), sunday) / 7)
+  return { 0: 'This week', 1: 'Next week', '-1': 'Last week' }[away] ?? `Week of ${fromDateKey(sunday).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
 }
 
 /** The first day of the month containing `key`. */
@@ -35,15 +39,15 @@ export function addMonthsToKey(key, months) {
   return toDateKey(new Date(d.getFullYear(), d.getMonth() + months, 1))
 }
 
-/** The calendar grid for a month: full weeks (Monday → Sunday) covering the whole month. */
+/** The calendar grid for a month: full weeks (Sunday → Saturday) covering the whole month. */
 export function monthGrid(key) {
   const first = startOfMonth(key)
   const month = first.slice(0, 7)
   const weeks = []
-  let monday = startOfWeek(first)
-  while (weeks.length === 0 || monday.slice(0, 7) === month) {
-    weeks.push(weekDays(monday))
-    monday = addDays(monday, 7)
+  let sunday = startOfCalendarWeek(first)
+  while (weeks.length === 0 || sunday.slice(0, 7) === month) {
+    weeks.push(weekDays(sunday))
+    sunday = addDays(sunday, 7)
   }
   return weeks
 }

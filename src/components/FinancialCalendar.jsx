@@ -22,7 +22,7 @@ import { PhoneAgenda } from './MoneyPhone'
 import { agendaDays } from '../lib/moneyPhone'
 import { fitDay } from '../lib/fitDay'
 
-const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MAX_IN_CELL = 6 // where the page scrolls; on one page, as many as fit
 const DAY_TOP = 34 // the day's number and the space around it, in px
 const SPENT_LINE = 17 // "$40.00 spent", when it's under the number
@@ -127,7 +127,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   const agenda = mode !== 'month' // phone (Step 93, design FC2): the next 14 days, or the month
 
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
-  const [gridRef, dayHeight] = useFitRows('.fc-day', weeks.length)
+  const [gridRef, dayHeight] = useFitRows('.fc-day', weeks.length, journal)
   const pay = useMemo(() => paydaysByDay(budget.transactions, month, paychecks, today), [budget.transactions, month, paychecks, today])
   // Tasks and events about money, placed as on Everything: for this month, and for the days ahead beside it.
   const { google, calendar, calendarActions, dates, onToggle, onEdit, onAdd } = planner

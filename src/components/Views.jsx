@@ -28,18 +28,21 @@ import { downloadFile } from '../lib/download'
 import { KeptCopies } from './KeptCopies'
 import { SettingsGroup, SettingsRow } from './SettingsCard'
 import { SettingsConsole } from './SettingsConsole'
+import { Wastebasket } from './JournalSettings'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { TodayDesk } from './TodayDesk'
 import { JournalToday } from './JournalBook'
 import { todayList } from '../lib/timegrid'
 import { streak } from '../lib/dashboard'
+import { inWords } from '../lib/journalLast'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
 import { getPriority } from '../lib/constants'
 import { ExtraRow, ShowKinds } from './PlanExtras'
+import { WrittenAgenda, WrittenDone } from './JournalInk'
 import { AGENDA_DAYS, agendaList } from '../lib/planExtras'
 import { usePlanHidden } from '../hooks/usePlanHidden'
 import { useCategories } from '../hooks/useCategories'
-import { setJournal, useJournalLook } from '../lib/journalLook'
+import { ENDPAPERS, setEndpaper, setJournal, useEndpaper, useJournalLook } from '../lib/journalLook'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
@@ -153,6 +156,7 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [hidden, toggleKind] = usePlanHidden()
+  const inBook = useJournalLook().shown
   const categories = useCategories()
   const groups = countdownGroups(tasks, today)
   const urgent = urgentTasks(tasks, today)
@@ -249,8 +253,9 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
       </span>
     </span>
   )
+  const nextCard = nextUp && !hidden.has('task') ? nextUp : null
   return (
-    <div className="view upcoming-view is-wide compact-tasks up-desk">
+    <div className={`view upcoming-view is-wide compact-tasks ${inBook ? 'is-ink' : 'up-desk'}`}>
       <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Planner · Planning ahead</p>
@@ -268,7 +273,22 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
         </div>
       </header>
 
-      {nextUp && !hidden.has('task') && (
+      {inBook ? (
+        <WrittenAgenda
+          next={nextCard && { task: nextCard, when: `${dayName(nextCard.dueDate)} · in ${n} ${n === 1 ? 'day' : 'days'}` }}
+          kinds={<ShowKinds hidden={hidden} onToggle={toggleKind} everything />}
+          agenda={agenda}
+          empty={hidden.size ? 'Nothing ahead of the kinds you chose to show.' : 'Tasks with a future due date will show up here.'}
+          foot={others && `Bills, paydays, dates and trips are listed ${AGENDA_DAYS} days ahead.`}
+          today={today}
+          onOpenDay={onOpenDay}
+          onOpenItem={onOpenItem}
+          itemProps={itemProps}
+          side={sideCards}
+        />
+      ) : (
+      <>
+      {nextCard && (
         <section className="upn" aria-label="Next up" data-testid="urgent-cards">
           <div className="upn-inner is-first" data-testid="urgent-card">
             <span className="upn-kicker">Next up · {getPriority(nextUp.priority).label}</span>
@@ -311,6 +331,8 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
           {sideCards}
         </aside>
       </div>
+      </>
+      )}
     </div>
   )
 }
@@ -335,6 +357,14 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
   })
   const barMax = Math.max(1, ...bars.map((b) => b.n))
   const barDay = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const inBook = useJournalLook().shown
+  const empty = days.length ? 'Nothing finished in these days.' : 'Tasks you complete or cancel will be listed here.'
+  const doneWords = [`${inWords(stats.today)} today`, streakDays > 1 && `${inWords(streakDays)} days in a row`, stats.onTime !== null && `${stats.onTime}% on time`].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())
+  const more = listed.length > shown && (
+    <button type="button" className="text-button co-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
+      Show earlier days
+    </button>
+  )
 
   if (narrow)
     return (
@@ -354,14 +384,14 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
     )
 
   return (
-    <div className="view completed-view is-wide compact-tasks co-desk">
+    <div className={`view completed-view is-wide compact-tasks ${inBook ? 'is-ink' : 'co-desk'}`}>
       <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Planner · Completed</p>
           <h1 data-testid="completed-headline">
             {thisWeek} {thisWeek === 1 ? 'task' : 'tasks'} done this week
           </h1>
-          <span className="nw-updated">Everything you finished or cancelled, newest first</span>
+          <span className="nw-updated">{inBook ? doneWords : 'Everything you finished or cancelled, newest first'}</span>
         </div>
         <div className="page-tools nw-head-right">
           {toolbar}
@@ -373,63 +403,65 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
         </div>
       </header>
 
-      <section className="nw-strip" aria-label="Completed at a glance" data-testid="completed-strip">
-        <div data-testid="stat-today-done">
-          <span className="nw-label">Done today</span>
-          <b>{stats.today}</b>
-          <small>{new Date(now).toLocaleDateString(undefined, { weekday: 'long' })}</small>
-        </div>
-        <div data-testid="stat-week-done">
-          <span className="nw-label">Last 7 days</span>
-          <b>{stats.week}</b>
-          <small data-testid="journal-busiest">{stats.busiest ? `busiest: ${stats.busiest.label}, ${stats.busiest.count}` : 'nothing yet'}</small>
-        </div>
-        <div data-testid="stat-streak">
-          <span className="nw-label">Streak</span>
-          <b>{streakDays === 1 ? '1 day' : `${streakDays} days`}</b>
-          <small>in a row with one done</small>
-        </div>
-        <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
-          <span className="nw-label">On time</span>
-          <b>{stats.onTime === null ? '—' : `${stats.onTime}%`}</b>
-          <small>{stats.dated ? `${stats.dated - stats.late} of ${stats.dated} in 30 days` : 'no due dates yet'}</small>
-        </div>
-      </section>
-
-      <div className="nw-grid">
-        <section className="bl-card nw-main co-list" aria-label="Done by day">
-          {listed.length === 0 && (
-            <p className="empty-state">{days.length ? 'Nothing finished in these days.' : 'Tasks you complete or cancel will be listed here.'}</p>
-          )}
-          {listed.slice(0, shown).map((d) => (
-            <DoneDay key={d.key} day={d} today={today} itemProps={itemProps} />
-          ))}
-          {listed.length > shown && (
-            <button type="button" className="text-button co-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
-              Show earlier days
-            </button>
-          )}
-        </section>
-        <aside className="nw-side">
-          <section className="bl-card" aria-label="Tasks done in the last 14 days" data-testid="done-14">
-            <h2 className="nw-card-title">Last 14 days</h2>
-            <div className="co-bars">
-              {bars.map((b) => (
-                <span key={b.key} className={`co-bar ${b.key === today ? 'is-today' : ''}`} title={`${barDay(b.key)}: ${b.n} done`}>
-                  <i style={{ height: `${(b.n / barMax) * 100}%` }} />
-                  <span className="visually-hidden">
-                    {barDay(b.key)}: {b.n} done
-                  </span>
-                </span>
-              ))}
+      {inBook ? (
+        <WrittenDone days={listed.slice(0, shown)} more={more} empty={empty} bars={bars} busiest={stats.busiest} today={today} itemProps={itemProps} />
+      ) : (
+        <>
+          <section className="nw-strip" aria-label="Completed at a glance" data-testid="completed-strip">
+            <div data-testid="stat-today-done">
+              <span className="nw-label">Done today</span>
+              <b>{stats.today}</b>
+              <small>{new Date(now).toLocaleDateString(undefined, { weekday: 'long' })}</small>
             </div>
-            <p className="co-axis">
-              <span>{barDay(bars[0].key)}</span>
-              <span>Today</span>
-            </p>
+            <div data-testid="stat-week-done">
+              <span className="nw-label">Last 7 days</span>
+              <b>{stats.week}</b>
+              <small data-testid="journal-busiest">{stats.busiest ? `busiest: ${stats.busiest.label}, ${stats.busiest.count}` : 'nothing yet'}</small>
+            </div>
+            <div data-testid="stat-streak">
+              <span className="nw-label">Streak</span>
+              <b>{streakDays === 1 ? '1 day' : `${streakDays} days`}</b>
+              <small>in a row with one done</small>
+            </div>
+            <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
+              <span className="nw-label">On time</span>
+              <b>{stats.onTime === null ? '—' : `${stats.onTime}%`}</b>
+              <small>{stats.dated ? `${stats.dated - stats.late} of ${stats.dated} in 30 days` : 'no due dates yet'}</small>
+            </div>
           </section>
-        </aside>
-      </div>
+
+          <div className="nw-grid">
+            <section className="bl-card nw-main co-list" aria-label="Done by day">
+              {listed.length === 0 && (
+                <p className="empty-state">{empty}</p>
+              )}
+              {listed.slice(0, shown).map((d) => (
+                <DoneDay key={d.key} day={d} today={today} itemProps={itemProps} />
+              ))}
+              {more}
+            </section>
+            <aside className="nw-side">
+              <section className="bl-card" aria-label="Tasks done in the last 14 days" data-testid="done-14">
+                <h2 className="nw-card-title">Last 14 days</h2>
+                <div className="co-bars">
+                  {bars.map((b) => (
+                    <span key={b.key} className={`co-bar ${b.key === today ? 'is-today' : ''}`} title={`${barDay(b.key)}: ${b.n} done`}>
+                      <i style={{ height: `${(b.n / barMax) * 100}%` }} />
+                      <span className="visually-hidden">
+                        {barDay(b.key)}: {b.n} done
+                      </span>
+                    </span>
+                  ))}
+                </div>
+                <p className="co-axis">
+                  <span>{barDay(bars[0].key)}</span>
+                  <span>Today</span>
+                </p>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -532,9 +564,10 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const journal = useJournalLook()
+  const endpaper = useEndpaper()
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -694,7 +727,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             ['navy', 'Midnight Gold (dark)'],
             ['device', 'Match my device'],
             ['schedule', 'On a schedule'],
-            ['journal', 'Journal (trial)'],
+            ['journal', 'The Heirloom'],
           ].map(([id, label]) => (
             <label key={id} className={`look-pill ${lookOn === id ? 'is-selected' : ''}`}>
               <input
@@ -714,7 +747,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </div>
         {lookOn === 'journal' && (
           <p className="setting-note" data-testid="journal-note">
-            Journal is a trial on this device only. Pick another look to switch back.
+            {journal.wide ? 'Your app is one book: chapters on its edges, pages at its corners.' : 'On a computer your app is one book. On a phone it is a page at a time.'} It’s set on this device only; pick another look to switch back.
           </p>
         )}
         {lookOn === 'schedule' && (
@@ -728,6 +761,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </div>
         )}
       </SettingsRow>
+      {lookOn === 'journal' && journal.wide && (
+        <SettingsRow title="Endpaper" testId="endpaper" note="Behind Contents and Settings, and inside the cover.">
+          <div className="look-pills" role="radiogroup" aria-label="Endpaper">
+            {ENDPAPERS.map((e) => (
+              <label key={e.id} className={`look-pill ${endpaper === e.id ? 'is-selected' : ''}`}>
+                <input type="radio" name="endpaper" value={e.id} checked={endpaper === e.id} onChange={() => setEndpaper(e.id)} />
+                {e.label}
+              </label>
+            ))}
+          </div>
+        </SettingsRow>
+      )}
       <SettingsRow
         title="Size on a phone"
         testId="phone-size"
@@ -877,7 +922,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'Journal' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'The Heirloom' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Endpaper', 'Background', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (
@@ -898,7 +943,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     },
     moneyGroup && { id: 'money', title: 'Money', icon: '$', color: '#2f7d55', state: data.settings.moneySource === 'app' ? 'Kept in the app' : 'Read from spreadsheet', blurb: 'Where your money pages get their numbers.', settings: ['Money comes from', 'Spreadsheet', 'Copy from spreadsheet', 'Switch off spreadsheet', 'What’s in the app'], content: moneyGroup },
     (syncCard || installCard) && {
-      id: 'devices', title: 'Devices & sync', icon: '⟳', color: '#2b5ea8', state: syncOn ? 'Sync on' : 'Sync off', blurb: 'Keep your phone and computer the same, and install the app.', settings: ['Sync across devices', 'Google Drive', 'Sign in', 'Install on this device', 'Home screen'],
+      id: 'devices', title: 'Devices & sync', icon: '⟳', color: '#2b5ea8', state: syncOn ? 'Sync on' : 'Sync off', blurb: 'Keep your phone and computer the same, and install the app.', settings: ['Sync across devices', 'Google Drive', 'Sign in', 'Add to iPhone or iPad', 'Install on this device', 'Home screen'],
       content: (
         <SettingsGroup title="Devices & sync">
           {syncCard}
@@ -921,6 +966,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <SettingsConsole
         sections={sections}
         open={openSection}
+        basket={(open) => <Wastebasket data={data} onRestore={onRestoreTrash} onOpen={open} />}
         message={
           message && (
             <div className={`notice tone-${message.tone}`} role="status">

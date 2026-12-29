@@ -663,6 +663,7 @@
       --panel-gap: 20px;
       --rings: 46px;
       --day: calc((100cqw - var(--panel) - var(--panel-gap) - var(--rings)) / 7);
+      --day-right: calc((100cqw - var(--panel) - var(--panel-gap) - var(--rings) - 4 * var(--day)) / 3);
       grid-area: 9 / 1 / 10 / -1;
       container-type: inline-size;
       display: grid;
@@ -726,6 +727,7 @@
     }
     & .jb-month-title .jb-sub {
       grid-column: 1 / -1;
+      justify-self: end; /* clear of the tails of the month's name */
       margin-top: -2px;
     }
     & .jb-month-side {
@@ -815,8 +817,8 @@
     & .jb-binder :is(.is-outside .month-date, .is-out .fc-n) {
       color: #6d5642;
     }
-    & .jb-binder .month-cell:not(.is-outside):is(:nth-child(7n), :nth-child(7n - 1)) .month-date,
-    & .jb-binder .fc-day:not(.is-out):is(:nth-child(7n), :nth-child(7n - 1)) .fc-n {
+    & .jb-binder .month-cell:not(.is-outside):is(:nth-child(7n), :nth-child(7n + 1)) .month-date,
+    & .jb-binder .fc-day:not(.is-out):is(:nth-child(7n), :nth-child(7n + 1)) .fc-n {
       color: #8a3b2a;
     }
     & .jb-binder :is(.month-cell:hover, .month-cell.is-selected) {
@@ -875,7 +877,8 @@
     }
     & .jb-binder .month-bar {
       left: 0;
-      width: calc(var(--span) * 100% + var(--over) * var(--rings));
+      /* `--over`: how many of its days are past the rings, where a day can be narrower than on the left page; `--ring`: 1 when it crosses them. */
+      width: calc((var(--span) - var(--over)) * var(--day) + var(--ring) * var(--rings) + var(--over) * var(--day-right) - 2px);
       border-left: 0;
       border-radius: 0;
       background: color-mix(in srgb, var(--cal-date) 22%, #f4e8d0);
@@ -1247,7 +1250,7 @@
       background: none;
       box-shadow: none;
     }
-    & .jb-cover .day-col:nth-child(n + 6) {
+    & .jb-cover .day-col:is(:first-child, :nth-child(7)) {
       background: rgba(120, 90, 60, 0.08);
     }
     & .jb-cover .day-col.is-today {
@@ -1284,7 +1287,7 @@
       line-height: 1;
       text-transform: none;
     }
-    & .jb-cover .day-col:is(:nth-child(n + 6), .is-today) .day-num {
+    & .jb-cover .day-col:is(:first-child, :nth-child(7), .is-today) .day-num {
       color: #8a3b2a;
     }
     & .jb-cover .day-add {
@@ -1522,7 +1525,7 @@
       list-style: none;
     }
     & .jb-stickies li {
-      background: linear-gradient(175deg, rgba(255, 255, 255, 0.3), transparent 60%), #f0d58c;
+      background: linear-gradient(175deg, rgba(255, 255, 255, 0.3), transparent 60%), var(--crumple) 0 0 / 420px #efe6d0;
       box-shadow: 0 1px 2px rgba(40, 20, 8, 0.4), 3px 8px 12px rgba(40, 20, 8, 0.3);
       transform: rotate(-1.6deg);
       cursor: grab;

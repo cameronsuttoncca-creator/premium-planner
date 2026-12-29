@@ -218,13 +218,16 @@ export function spendingByDay(transactions, month) {
   return [...days.values()].map((d) => ({ ...d, total: d.total / 100 }))
 }
 
+/** "Gas", "Gas and Fun", "Gas, Fun and Books"; more than four are counted. */
+const listed = (names) => (names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and '))
+
 /**
- * The calendar: weeks (Monday first) of { date, inMonth } for a month, plus what happened on each
+ * The calendar: weeks (Sunday first) of { date, inMonth } for a month, plus what happened on each
  * day: { spent, bills: [{ name, amount, autopay, paid }] }.
  */
 export function monthCalendar(month, transactions, bills, today) {
   const first = fromDateKey(monthStart(month))
-  const lead = (first.getDay() + 6) % 7
+  const lead = first.getDay()
   let date = addDays(monthStart(month), -lead)
   const last = monthEnd(month)
   const byDay = new Map(spendingByDay(transactions, month).map((d) => [d.date, d.total]))
@@ -234,7 +237,7 @@ export function monthCalendar(month, transactions, bills, today) {
   for (const b of bills)
     for (const p of b.payments)
       if (monthOf(p.paidOn) === month) add(p.paidOn, { name: b.name, amount: p.amount ?? b.amount, autopay: b.autopay, paid: true })
-  const end = addDays(last, 6 - ((fromDateKey(last).getDay() + 6) % 7)) // the Sunday after the month ends
+  const end = addDays(last, 6 - fromDateKey(last).getDay()) // the Saturday after the month ends
   const weeks = []
   for (; date <= end; date = addDays(date, 1)) {
     if (!weeks.length || weeks.at(-1).length === 7) weeks.push([])
@@ -269,10 +272,12 @@ export function worthKnowing(budget, month, today) {
   const nearNames = near.map((r) => r.name)
   const list = nearNames.length <= 2 ? nearNames.join(' and ') : `${nearNames.slice(0, -1).join(', ')} and ${nearNames.at(-1)}`
   const over = m.groups.flatMap((g) => g.rows).filter((r) => r.status === 'over').sort((a, b) => a.remaining - b.remaining)
-  if (m.spent > m.planned) {
+  if (!m.spent && month >= monthOf(today)) {
+    parts.push(`Nothing is spent in ${name(month)} yet.`)
+  } else if (m.spent > m.planned) {
     parts.push(`${name(month)} is $${Math.round(m.spent - m.planned).toLocaleString('en-US')} over plan${over[0] ? `, mostly in ${over[0].name}` : ''}.`)
   } else if (over.length) {
-    parts.push(`${over.map((r) => r.name).join(' and ')} ${over.length === 1 ? 'is' : 'are'} over budget, by $${Math.round(-over.reduce((c, r) => c + r.remaining, 0)).toLocaleString('en-US')} in all.`)
+    parts.push(`${listed(over.map((r) => r.name))} ${over.length === 1 ? 'is' : 'are'} over budget, by $${Math.round(-over.reduce((c, r) => c + r.remaining, 0)).toLocaleString('en-US')} in all.`)
   } else {
     const lead = streak >= 1 ? `${name(month)} is the first on track${current ? ' so far' : ''}` : `${name(month)} is on track${current ? ' so far' : ''}`
     parts.push(near.length ? `${lead}, but only $${Math.round(nearLeft).toLocaleString('en-US')} is left across ${list}.` : `${lead}, and nothing is near its limit.`)

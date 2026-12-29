@@ -1,6 +1,6 @@
 // The Air Force page (Step 225): getting ready for the ASVAB and Basic Military Training on one calendar.
 // It opens on the month. Everything shown comes from schedule() (lib/airforce/schedule.js), worked out
-// again after every change. This file holds the tabs; the pop-ups and what each button does are in
+// again after every change. In the book (Step 246) its tabs are pages, laid out by JournalForce.jsx. This file holds the tabs; the pop-ups and what each button does are in
 // airforce/useAirforce.jsx, which Home uses too.
 
 import { useMemo, useState } from 'react'
@@ -10,6 +10,8 @@ import { dueCards } from '../lib/airforce/cards'
 import { dayText, minutesOf } from '../lib/airforce/looks'
 import { dayInfo, tooLate, unskipItem } from '../lib/airforce/schedule'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useJournalLook } from '../lib/journalLook'
+import { ForceCalendar, ForceCards, ForceFitness, ForceStudy } from './JournalForce'
 import { CalendarTab } from './airforce/Calendar'
 import { CardsTab } from './airforce/Cards'
 import { EntryRow } from './airforce/Parts'
@@ -26,6 +28,15 @@ const TABS = [
 ]
 const AFTER = 'airforce'
 const NO_PERMISSION = 'Google didn’t give permission to save files. Try again and tick the Drive box.'
+
+/** What each of its pages is called in the book. */
+const bookTitle = (tab, af, today) =>
+  ({
+    calendar: af.start ? `${new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'long' })} orders` : 'Air Force',
+    study: af.afqt ? `Road to ${af.afqt}` : 'The study road',
+    cards: 'The card drawer',
+    fitness: 'Fit to serve',
+  })[tab] ?? 'Air Force'
 
 /** Saving the plan as a Google Sheet, or updating the one made before. */
 function SheetButton({ af, plan, google, onChange }) {
@@ -49,7 +60,7 @@ function SheetButton({ af, plan, google, onChange }) {
     }
   }
   return (
-    <section className="bl-card af-sheet" aria-label="Google Sheets" data-testid="af-sheet">
+    <section data-foot className="bl-card af-sheet" aria-label="Google Sheets" data-testid="af-sheet">
       <div className="st-head">
         <h2 className="nw-card-title">Copy in Google Sheets</h2>
         <button type="button" className="button button-ghost" onClick={save} disabled={!google || Boolean(state.busy)}>
@@ -72,10 +83,13 @@ function SheetButton({ af, plan, google, onChange }) {
   )
 }
 
-export function AirForceView({ data, trips = [], today, google, onChange, onToast, startTab = 'calendar' }) {
+export function AirForceView({ data, trips = [], today, google, onChange, onToast, startTab = 'calendar', page = '', onPage }) {
+  const { shown: journal } = useJournalLook()
   const { af, change, plan, act, on, setOpen, popups } = useAirforce({ data, today, onChange, onToast })
   const narrow = useNarrowScreen()
-  const [tab, setTab] = useState(startTab)
+  const [tabPicked, setTabPicked] = useState(startTab)
+  const tab = journal ? page || 'calendar' : tabPicked
+  const setTab = journal ? (id) => onPage(id === 'calendar' ? 'airforce' : `airforce@${id}`) : setTabPicked
   const [view, setView] = useState({ mode: 'month', show: 'all', anchor: today })
   const late = useMemo(() => (af.start ? tooLate(af, plan) : null), [af, plan])
 
@@ -84,7 +98,7 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
     <header className="nw-head af-head page-head">
       <div>
         <p className="nw-eyebrow">ASVAB and Basic Training</p>
-        <h1>Air Force</h1>
+        <h1>{journal ? bookTitle(tab, af, today) : 'Air Force'}</h1>
       </div>
       <div className="nw-head-right page-tools">
         <button type="button" className="button button-ghost" onClick={() => setOpen({ kind: 'custom' })}>
@@ -117,6 +131,77 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
   const cards = dueCards(af, today).length
   const left = todays.filter((e) => !e.done)
   const notYet = af.start > today
+  const putBack = (x) => act((a) => unskipItem(a, x.id), `${x.title} is back in the plan.`)
+  const deleteCheck = (date) => act((x) => ({ ...x, checks: Object.fromEntries(Object.entries(x.checks).filter(([d]) => d !== date)) }), 'Results deleted.')
+  const addCheck = () => setOpen({ kind: 'check' })
+  const vacations = () => setOpen({ kind: 'vacations' })
+  const lateNote = late && (
+    <section className="bl-card af-warn" role="alert" data-testid="af-late">
+      <h2 className="nw-card-title">The study plan ends {late.days === 1 ? 'a day' : `${late.days} days`} too late</h2>
+      <p>
+        It ends {dayText(plan.finish, today)}, and you want to be ready by {dayText(late.by, today)}. Nothing gets crammed in by itself. You could:
+      </p>
+      <ul className="af-rows">
+        {late.options.map((o) => (
+          <li key={o.id} className="af-next">
+            <span>
+              {o.text}
+              <small className="bl-muted"> ends {o.finish ? dayText(o.finish, today) : 'right away'}</small>
+            </span>
+            <button type="button" className="button button-ghost button-small" onClick={() => act(o.change, 'Plan changed.')}>
+              Do this
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+  const unplaced = plan.unplaced > 0 && (
+    <p className="af-note" role="alert">
+      {plan.unplaced} {plan.unplaced === 1 ? 'assignment doesn’t' : 'assignments don’t'} fit anywhere: they need a longer day than you have. Raise the study minutes in Settings.
+    </p>
+  )
+  const todayCard = (
+    <section className="bl-card af-today" aria-label="Today" data-testid="af-today">
+      <div className="st-head">
+        <h2 className="nw-card-title">{journal ? 'Today’s orders' : 'Today'}</h2>
+        <span className="bl-muted">
+          {notYet ? `Your plan starts ${dayText(af.start, today)}` : info.away ? `${info.away.name}: enjoy the break` : left.length ? `${minutesText(left.reduce((n, e) => n + minutesOf(e), 0))} to go` : todays.length ? 'All done. Nice work.' : 'Nothing planned'}
+        </span>
+        <button type="button" className="text-button" onClick={() => setOpen({ kind: 'day', date: today })}>
+          Change today
+        </button>
+      </div>
+      {todays.length > 0 && (
+        <ul className="af-rows">
+          {todays.map((e) => (
+            <EntryRow key={e.id} e={e} onOpen={on.onOpen} onTick={on.onTick} onLater={on.onLater} />
+          ))}
+        </ul>
+      )}
+      {!notYet && !info.away && cards > 0 && (
+        <p className="af-cards-due">
+          <button type="button" className="text-button" onClick={() => setTab('cards')}>
+            {cards} flashcards to go through
+          </button>
+        </p>
+      )}
+    </section>
+  )
+  const calendar = <CalendarTab af={af} plan={plan} today={today} narrow={narrow} view={view} setView={setView} {...on} />
+  const sheet = <SheetButton af={af} plan={plan} google={google} onChange={change} />
+
+  if (journal)
+    return (
+      <div className="view af-page" data-testid="airforce">
+        {head}
+        {tab === 'calendar' && <ForceCalendar af={af} plan={plan} today={today} on={on} notes={<>{lateNote}{unplaced}</>} calendar={calendar} orders={todayCard} sheet={sheet} onVacations={vacations} />}
+        {tab === 'study' && <ForceStudy af={af} plan={plan} today={today} google={google} onChange={change} on={on} onPutBack={putBack} />}
+        {tab === 'cards' && <ForceCards af={af} today={today} onChange={change} />}
+        {tab === 'fitness' && <ForceFitness af={af} plan={plan} today={today} on={on} onCheck={addCheck} onDeleteCheck={deleteCheck} />}
+        {popups()}
+      </div>
+    )
   return (
     <div className="view af-page" data-testid="airforce">
       {head}
@@ -127,65 +212,15 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
           </button>
         ))}
       </nav>
-      {late && (
-        <section className="bl-card af-warn" role="alert" data-testid="af-late">
-          <h2 className="nw-card-title">The study plan ends {late.days === 1 ? 'a day' : `${late.days} days`} too late</h2>
-          <p>
-            It ends {dayText(plan.finish, today)}, and you want to be ready by {dayText(late.by, today)}. Nothing gets crammed in by itself. You could:
-          </p>
-          <ul className="af-rows">
-            {late.options.map((o) => (
-              <li key={o.id} className="af-next">
-                <span>
-                  {o.text}
-                  <small className="bl-muted"> ends {o.finish ? dayText(o.finish, today) : 'right away'}</small>
-                </span>
-                <button type="button" className="button button-ghost button-small" onClick={() => act(o.change, 'Plan changed.')}>
-                  Do this
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {plan.unplaced > 0 && (
-        <p className="af-note" role="alert">
-          {plan.unplaced} {plan.unplaced === 1 ? 'assignment doesn’t' : 'assignments don’t'} fit anywhere: they need a longer day than you have. Raise the study minutes in Settings.
-        </p>
-      )}
-      {(tab === 'calendar' || tab === 'overview') && (
-        <section className="bl-card af-today" aria-label="Today" data-testid="af-today">
-          <div className="st-head">
-            <h2 className="nw-card-title">Today</h2>
-            <span className="bl-muted">
-              {notYet ? `Your plan starts ${dayText(af.start, today)}` : info.away ? `${info.away.name}: enjoy the break` : left.length ? `${minutesText(left.reduce((n, e) => n + minutesOf(e), 0))} to go` : todays.length ? 'All done. Nice work.' : 'Nothing planned'}
-            </span>
-            <button type="button" className="text-button" onClick={() => setOpen({ kind: 'day', date: today })}>
-              Change today
-            </button>
-          </div>
-          {todays.length > 0 && (
-            <ul className="af-rows">
-              {todays.map((e) => (
-                <EntryRow key={e.id} e={e} onOpen={on.onOpen} onTick={on.onTick} onLater={on.onLater} />
-              ))}
-            </ul>
-          )}
-          {!notYet && !info.away && cards > 0 && (
-            <p className="af-cards-due">
-              <button type="button" className="text-button" onClick={() => setTab('cards')}>
-                {cards} flashcards to go through
-              </button>
-            </p>
-          )}
-        </section>
-      )}
-      {tab === 'calendar' && <CalendarTab af={af} plan={plan} today={today} narrow={narrow} view={view} setView={setView} {...on} />}
-      {tab === 'overview' && <OverviewTab af={af} plan={plan} today={today} on={on} onTab={setTab} onVacations={() => setOpen({ kind: 'vacations' })} />}
-      {tab === 'study' && <StudyTab af={af} plan={plan} today={today} google={google} onChange={change} on={on} onPutBack={(x) => act((a) => unskipItem(a, x.id), `${x.title} is back in the plan.`)} />}
-      {tab === 'fitness' && <FitnessTab af={af} plan={plan} today={today} on={on} onCheck={() => setOpen({ kind: 'check' })} onDeleteCheck={(date) => act((x) => ({ ...x, checks: Object.fromEntries(Object.entries(x.checks).filter(([d]) => d !== date)) }), 'Results deleted.')} />}
+      {lateNote}
+      {unplaced}
+      {(tab === 'calendar' || tab === 'overview') && todayCard}
+      {tab === 'calendar' && calendar}
+      {tab === 'overview' && <OverviewTab af={af} plan={plan} today={today} on={on} onTab={setTab} onVacations={vacations} />}
+      {tab === 'study' && <StudyTab af={af} plan={plan} today={today} google={google} onChange={change} on={on} onPutBack={putBack} />}
+      {tab === 'fitness' && <FitnessTab af={af} plan={plan} today={today} on={on} onCheck={addCheck} onDeleteCheck={deleteCheck} />}
       {tab === 'cards' && <CardsTab af={af} today={today} onChange={change} />}
-      {(tab === 'calendar' || tab === 'overview') && <SheetButton af={af} plan={plan} google={google} onChange={change} />}
+      {(tab === 'calendar' || tab === 'overview') && sheet}
       {popups()}
     </div>
   )

@@ -1,0 +1,1308 @@
+/* Step 243: the Money chapter's pages as they were drawn for the Heirloom (JournalMoney.jsx): the till roll and the
+   burgundy page, bill envelopes on patterned paper, pay slips, savings jars, the leather-framed accounts, the
+   certificate, the stitched card pocket and the newspaper. Each page is a container of its own, so it rearranges by
+   its own width and the two always stay side by side. (`:not(#hb)` outweighs the older rules; nothing has that id.) */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .in-book .main:not(#hb) {
+    --hatch-green: repeating-linear-gradient(118deg, #545e2e 0 2px, #a5ad78 2px 5px);
+    --hatch-brown: repeating-linear-gradient(118deg, #a0521f 0 2px, #cf9b62 2px 5px);
+    --hatch-blue: repeating-linear-gradient(118deg, #3d5874 0 2px, #8fa6bd 2px 5px);
+    --hatch-red: repeating-linear-gradient(118deg, #8f2416 0 2px, #cf6a55 2px 5px);
+    --grid: repeating-linear-gradient(90deg, transparent 0 23px, rgba(150, 110, 60, 0.2) 23px 24px), repeating-linear-gradient(transparent 0 23px, rgba(150, 110, 60, 0.2) 23px 24px);
+    --ruled: rgba(120, 80, 40, 0.35);
+    --lies: 0 2px 5px rgba(40, 20, 6, 0.42);
+    --blue-pen: #2f4a68;
+    --ox: #7b2a25;
+
+    /* ---------- Two pages ---------- */
+    & .jm-spread {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-column: 1 / -1;
+      gap: 0 var(--fold);
+      align-items: start;
+      margin: 0;
+    }
+    & .jm-page {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    & .jm-page > :not(.jm-round) {
+      margin: 0;
+    }
+    & .jm-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 26px;
+      align-items: start;
+    }
+    & .jm-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+      min-width: 0;
+    }
+    /* The papers behind them: one for each page, from edge to edge. */
+    & .view:has(.jm-spread) {
+      position: relative;
+      isolation: isolate;
+      min-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 100px);
+      align-content: start;
+    }
+    & > .view:has(.jm-spread)::before,
+    & > .view:has(.jm-spread)::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      grid-area: auto;
+      inset: -22px 50% -78px calc(-1 * var(--edge));
+      background: var(--left, none);
+      background-blend-mode: var(--blend, multiply);
+      pointer-events: none;
+    }
+    & > .view:has(.jm-spread)::after {
+      inset: -22px calc(-1 * var(--edge)) -78px 50%;
+      background: var(--right, none);
+    }
+
+    /* A page with nothing on it yet says so on its left page. */
+    & > .view > :is(.finance-empty, .empty-state, .pay-empty),
+    & > .view > div > .finance-empty {
+      justify-self: start;
+      box-sizing: border-box;
+      width: calc(50% - var(--fold) / 2);
+      max-width: none;
+      margin: 0;
+    }
+
+    /* ---------- Small papers and words ---------- */
+    & :is(.jm-rise, .jm-turnto, .jm-sofar) {
+      position: relative;
+      padding: 16px 20px 18px;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & :is(.jm-rise, .jm-sofar, .jm-yearly, .jm-paying) h2 {
+      margin: 0;
+      padding-top: 0.22em;
+      font-family: var(--font-hand);
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .jm-sticky {
+      margin: 0;
+      padding: 20px 20px 26px;
+      background: linear-gradient(rgba(255, 255, 255, 0.24), transparent 40%), #eeb78d;
+      box-shadow: 0 4px 7px rgba(40, 20, 6, 0.32);
+      color: #33251c;
+      font: 27px/1.1 var(--font-pen);
+      transform: rotate(2deg);
+    }
+    & .jm-sticky.is-yellow { /* the paper of the other notes (Step 251) */
+      padding-left: 24px;
+      background: linear-gradient(90deg, transparent 13px, rgba(176, 72, 56, 0.4) 13px 14px, transparent 14px), repeating-linear-gradient(transparent 0 14px, rgba(70, 98, 140, 0.17) 14px 15px), var(--smooth), var(--crumple) 0 0 / 420px #efe6d0;
+      transform: rotate(-2deg);
+    }
+    & .jm-pen {
+      margin: 0;
+      color: var(--blue-pen);
+      font: 28px/1.1 var(--font-pen);
+      transform: rotate(-1deg);
+      transform-origin: left;
+    }
+    & .jm-note {
+      padding: 12px 18px;
+      background: #fbf4e4;
+      box-shadow: var(--lies);
+    }
+    & .jm-ringed {
+      display: inline-block;
+      margin: -0.22em -4px -0.1em -6px;
+      padding: 0.22em 24px 0.1em 18px;
+      background: var(--circled) center / 100% 100% no-repeat;
+    }
+    & .jm-round {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 124px;
+      height: 124px;
+      box-sizing: border-box;
+      margin: 0 10px;
+      padding: 14px;
+      border: 5px double #a12d1c;
+      border-radius: 50%;
+      color: #a12d1c;
+      font-size: 14px;
+      line-height: 1.15;
+      text-align: center;
+      transform: rotate(-9deg);
+    }
+    & .jm-round b {
+      font-size: 19px;
+    }
+    & .jm-round.is-green {
+      border-color: #5d6437;
+      color: #4c5a26;
+    }
+    & .jm-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 30px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    & .jm-row > .jm-pen {
+      flex: 1 1 220px;
+    }
+
+    /* ---------- 301: a burgundy page, and the adding-machine tape ---------- */
+    & > .view:has(.jm-overview) {
+      --left: linear-gradient(90deg, transparent 70%, rgba(20, 4, 2, 0.4)), var(--leather) 0 0 / 420px var(--ox);
+      --blend: normal, multiply;
+    }
+    & > .view:has(.jm-overview) h1 {
+      color: #f8e2bd;
+    }
+    & > .view:has(.jm-overview) .page-head :is(.wo-eyebrow, .wo-eyebrow *) {
+      color: #f3d9b4;
+    }
+    & .jm-overview .wo-band {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, auto));
+      gap: 14px 20px;
+      margin: 0;
+      background: var(--grid), #fffaf0 var(--paper);
+      background-blend-mode: normal, normal, multiply;
+      transform: rotate(-0.4deg);
+    }
+    & .jm-overview .wo-band-big:not(.is-neg) {
+      color: var(--text);
+    }
+    & .jm-overview .wo-band .text-button {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    & .jm-overview .wo-panel {
+      margin: 0;
+      padding: 14px 20px 16px;
+    }
+    & .jm-clipped {
+      position: relative;
+      transform: rotate(-1deg);
+    }
+    & .jm-clipped .hb-clip {
+      z-index: 1;
+      top: -30px;
+      right: 26px;
+      transform: rotate(8deg);
+    }
+    & .jm-clipped .wo-panel {
+      padding-top: 24px;
+    }
+    & .jm-clipped .wo-panel::before {
+      content: none;
+    }
+    & .jm-overview [data-testid='overview-cashflow'] {
+      background: #fff;
+      transform: rotate(0.9deg);
+    }
+    & .jm-overview .wo-flow-bars .is-in {
+      background: var(--hatch-green);
+    }
+    & .jm-overview .wo-flow-bars .is-out {
+      background: var(--hatch-brown);
+    }
+    & .jm-overview [data-testid='overview-goals'] {
+      background: linear-gradient(rgba(255, 255, 255, 0.24), transparent), #f1d791;
+      transform: rotate(-0.3deg);
+    }
+    & .jm-pair.is-tape {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      gap: 24px 34px;
+    }
+    & .jm-roll {
+      position: relative;
+      padding: 24px 24px 46px;
+      background: linear-gradient(90deg, rgba(120, 90, 60, 0.1), transparent 12% 88%, rgba(120, 90, 60, 0.12)), #fffdf8;
+      color: #33251c;
+      font: 16.5px/1.3 var(--font-type);
+      font-variant-numeric: tabular-nums;
+      filter: drop-shadow(0 3px 4px rgba(40, 20, 6, 0.4));
+      /* cut off with the little saw */
+      mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) bottom / 14px 7px repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat;
+      transform: rotate(-0.6deg);
+    }
+    & .jm-roll h2 {
+      margin: 0 0 8px;
+      font-size: 16.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+    & :is(.jm-roll, .jm-payslip) h2 button {
+      padding: 4px 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: inherit;
+      cursor: pointer;
+    }
+    & :is(.jm-roll, .jm-payslip) h2 button:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    & .jm-roll ul {
+      margin: 0 0 30px;
+      padding: 0;
+      list-style: none;
+    }
+    & .jm-roll li,
+    & .jm-roll-net {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 9px 0;
+      overflow-wrap: break-word;
+    }
+    & .jm-roll :is(li, p) > :last-child {
+      flex: none;
+    }
+    & .jm-roll .is-owed li:not(.is-sum) {
+      color: #a12d1c;
+    }
+    & .jm-roll li.is-sum {
+      margin-top: 4px;
+      padding-right: 1ch;
+      border-top: 1.5px dashed #8d8078;
+      font-weight: 700;
+    }
+    & .jm-roll-net {
+      margin: 0;
+      border-top: 2px solid #33251c;
+      border-bottom: 4px double #33251c;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    & .jm-roll-net b {
+      margin: -10px -12px;
+      padding: 16px 20px;
+      background: var(--circled) center / 100% 100% no-repeat;
+    }
+    & .jm-rise {
+      background-color: #f3e4c2;
+      transform: rotate(1.2deg);
+    }
+    & .jm-rise-by {
+      margin: 0;
+      font: 36px/1.15 var(--font-serif);
+      font-variant-numeric: lining-nums;
+    }
+    & .jm-rise .jw-line {
+      height: 96px;
+      margin: 12px 8px 24px 56px;
+    }
+    & .jm-rise .jw-month:is(:nth-last-of-type(even)) {
+      opacity: 0;
+    }
+    & .jm-turnto {
+      transform: rotate(-0.8deg);
+    }
+    & .jm-turnto h2 {
+      margin: 0 0 6px;
+      font: 400 22px/1.3 var(--font-serif);
+    }
+    & .jm-turnto button {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 0;
+      border: 0;
+      border-top: 1px solid var(--ruled);
+      background: none;
+      color: var(--text);
+      font-size: 15px;
+      cursor: pointer;
+    }
+    & .jm-turnto button:hover {
+      color: var(--accent);
+    }
+
+    /* ---------- 302: the bills have the right page, over their receipts ---------- */
+    & .jg-right {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      padding-top: 12px;
+      container-type: inline-size;
+    }
+    & .jg-right > aside {
+      width: auto;
+      margin: 0;
+    }
+
+    @media (max-width: 1240px) {
+      & .jg-desk {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--fold);
+        padding-right: var(--edge);
+      }
+      & .jg-table :is(th, td) {
+        padding-right: 6px;
+      }
+      & .jg-table td {
+        font-size: 13.5px;
+      }
+      & .jg-table :is(th, td):first-child {
+        padding: 0 6px 0 4px;
+      }
+      & .jg-table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+        width: 17%;
+      }
+      & .jg-table :is(th, td):nth-child(5) {
+        width: 13%;
+        padding: 0 4px 0 6px;
+      }
+    }
+
+    /* ---------- 303: the month's sums on a till roll of their own ---------- */
+    & .txl-panel:not([data-testid='tx-places']) {
+      background: linear-gradient(90deg, rgba(120, 90, 60, 0.1), transparent 12% 88%, rgba(120, 90, 60, 0.12)), #fffdf8;
+    }
+    & .txl-panel:not([data-testid='tx-places']) dl {
+      font-family: var(--font-type);
+      font-size: 16px;
+    }
+
+    /* ---------- 304: envelopes on patterned paper ---------- */
+    & > .view:has(.jm-bills) {
+      --left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M0 9h18M9 0v18' stroke='%234d6888' stroke-width='1.1'/%3E%3Ccircle cx='9' cy='9' r='4.5' fill='none' stroke='%234d6888'/%3E%3C/svg%3E"), var(--paper) #c3cfd6;
+      --right: var(--left);
+    }
+    & > .view:has(.jm-bills) .page-head > div:first-child,
+    & > .view:has(.jm-bills) > .bills-unknown {
+      padding: 2px 26px 8px;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(-0.5deg);
+    }
+    & > .view:has(.jm-bills) > .bills-unknown {
+      padding: 10px 26px;
+      grid-column: 1;
+    }
+    & > .view:has(.jm-bills) .page-tools .button-ghost {
+      background: #fbf4e4;
+    }
+    & .jm-envelope {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) 76px;
+      gap: 0 22px;
+      align-items: center;
+      min-height: 172px;
+      box-sizing: border-box;
+      padding: 22px 24px 22px 28px;
+      border-radius: 3px;
+      background: #f3d3a4 var(--kraft) 0 0 / 420px;
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 6px rgba(30, 14, 4, 0.5);
+    }
+    & .jm-envelope:nth-of-type(odd) {
+      transform: rotate(-0.8deg);
+    }
+    & .jm-envelope:nth-of-type(even) {
+      transform: rotate(0.7deg);
+    }
+    & .jm-flaps {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: rgba(80, 45, 20, 0.32);
+      stroke-width: 1.3;
+    }
+    & .jm-envelope > :not(.jm-flaps, .jm-paid) {
+      position: relative;
+    }
+    & .jm-address {
+      min-width: 0;
+      padding: 12px 18px 13px;
+      border-radius: 9px;
+      background: #fffdf6;
+      box-shadow: inset 0 1px 4px rgba(50, 25, 8, 0.4);
+    }
+    & .jm-address p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    & .jm-address .jm-due {
+      color: var(--text);
+      font-weight: 600;
+    }
+    & .jm-envelope.is-late .jm-due {
+      color: #a12d1c;
+    }
+    & .jm-payee {
+      display: block;
+      max-width: 100%;
+      margin: 0;
+      padding: 0.24em 0 0.04em;
+      border: 0;
+      background: none;
+      color: #33251c;
+      font: 32px/1.05 var(--font-hand);
+      text-align: left;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    & .jm-payee:hover {
+      color: var(--accent);
+    }
+    & .jm-owed {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+      min-width: 0;
+    }
+    & .jm-owed b {
+      font: 34px/1.1 var(--font-serif);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    & .jm-stamp {
+      display: grid;
+      align-content: center;
+      align-self: start;
+      height: 92px;
+      background: linear-gradient(#fffdf6 0 0) center / calc(100% - 20px) calc(100% - 20px) no-repeat, linear-gradient(#a14a3c 0 0) center / calc(100% - 17px) calc(100% - 17px) no-repeat, #fffaf0;
+      color: #33251c;
+      font: 16px/1 var(--font-serif);
+      text-align: center;
+      /* perforated edges */
+      mask: radial-gradient(circle, transparent 2.6px, #000 3px) round -4px -4px / 8px 8px, linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat;
+      transform: rotate(2deg);
+    }
+    & .jm-stamp b {
+      padding: 8px 0 2px;
+      color: #8f2c1f;
+      font: 32px/1 var(--font-hand);
+    }
+    & .jm-envelope.is-paid :is(.jm-flaps, .jm-address, .jm-owed, .jm-stamp) {
+      opacity: 0.72;
+    }
+    & .jm-paid {
+      position: absolute;
+      top: 50%;
+      left: 46%;
+      padding: 3px 16px 0;
+      border: 4px solid currentColor;
+      border-radius: 7px;
+      color: #a12d1c;
+      font: 700 36px/1.2 var(--font-type);
+      text-transform: uppercase;
+      transform: translate(-50%, -50%) rotate(-13deg);
+    }
+    & .jm-payslip {
+      position: relative;
+      padding: 18px 24px 16px;
+      border-top: 11px solid #5d6437;
+      background: #f3e4c2 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      font: 16px/1.3 var(--font-type);
+      font-variant-numeric: tabular-nums;
+      transform: rotate(0.5deg);
+    }
+    & :is(.jm-payslip, .jm-sofar) .hb-tape {
+      top: -20px;
+      left: calc(50% - 56px);
+    }
+    & .jm-sofar .hb-tape {
+      top: -13px;
+    }
+    & .jm-payslip h2 {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 0 0 4px;
+      font-size: 19px;
+    }
+    & .jm-payslip h2 > span {
+      font: 400 18px/1.2 var(--font-serif);
+    }
+    & .jm-payslip ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jm-payslip li {
+      display: flex;
+      gap: 16px;
+      justify-content: space-between;
+      padding: 4px 0;
+    }
+    & .jm-payslip li.is-sum {
+      margin-top: 5px;
+      padding-top: 8px;
+      border-top: 1.5px dashed #6b5140;
+      font-weight: 700;
+    }
+    & .jm-bills .bl-due-table .bl-date {
+      color: #8f2c1f;
+      font: 24px/1 var(--font-hand);
+    }
+    & .jm-bills :is(.bl-due-table th:nth-child(3), .bl-due-table td:nth-child(3)) {
+      width: 1%;
+      white-space: nowrap;
+    }
+    & .jm-bills [data-testid='bills-subs-card'] {
+      background: #fff;
+      transform: rotate(-0.8deg);
+    }
+    & .jm-bills [data-testid='bills-subs-card'] .bl-subs li {
+      border-bottom: 1px dashed rgba(120, 80, 40, 0.5);
+    }
+    & .jm-bills [data-testid='bills-month-card'] {
+      background-color: #f3e4c2;
+      transform: rotate(0.6deg);
+    }
+    & .jm-bills .bd-meter i {
+      background: var(--hatch-green);
+    }
+
+    /* the words that lie straight on the green page (subscriptions, history) */
+    & .task-section > :is(.section-title, h2, h3, p),
+    & .paid-month > :is(h3, p),
+    & .paid-month > h3 span {
+      color: var(--text);
+    }
+
+    /* ---------- 305: pay slips ---------- */
+    & .pay-card {
+      position: relative;
+      border-top: 11px solid #5d6437;
+      background: #f3e4c2 var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .pay-card.is-next {
+      background-color: #f9dfa4;
+    }
+    & .pay-card::before {
+      content: '';
+      position: absolute;
+      top: -20px;
+      left: calc(50% - 50px);
+      width: 100px;
+      height: 25px;
+      background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.2) 0 5px, transparent 5px 10px), rgba(136, 146, 88, 0.86);
+      transform: rotate(-2deg);
+    }
+    & .pay-card:nth-child(4n + 1),
+    & .pay-card:nth-child(4n) {
+      transform: rotate(-0.4deg);
+    }
+    & .pay-card:nth-child(4n + 2),
+    & .pay-card:nth-child(4n + 3) {
+      transform: rotate(0.4deg);
+    }
+    & :is(.pay-card-top h3, .pay-line, .pay-line-amount) {
+      font-family: var(--font-type);
+    }
+    & .pay-card-top h3 {
+      font-size: 19px;
+      font-weight: 700;
+    }
+    & .pay-line {
+      font-size: 16px;
+    }
+    & .pay-lines li + li {
+      border-top: 1px dashed rgba(107, 81, 64, 0.55);
+    }
+
+    /* the four sums and the slips keep clear of the fold */
+    & > .view > .pay-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) calc(var(--fold) - 40px) repeat(2, minmax(0, 1fr));
+      padding-right: 26px;
+      padding-left: 26px;
+      background: linear-gradient(#fbf4e4 0 0) left / calc(50% - var(--fold) / 2) 100% no-repeat, linear-gradient(#fbf4e4 0 0) right / calc(50% - var(--fold) / 2) 100% no-repeat;
+      box-shadow: none;
+      filter: drop-shadow(0 2px 3px rgba(40, 20, 6, 0.36));
+    }
+    & > .view > .pay-strip > :nth-child(3) {
+      grid-column: 4;
+    }
+    & .pay-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) calc(var(--fold) - 40px) repeat(2, minmax(0, 1fr));
+      gap: 30px 20px;
+    }
+    & .pay-cards > :nth-child(4n + 1) { grid-column: 1; }
+    & .pay-cards > :nth-child(4n + 2) { grid-column: 2; }
+    & .pay-cards > :nth-child(4n + 3) { grid-column: 4; }
+    & .pay-cards > :nth-child(4n) { grid-column: 5; }
+    @media (max-width: 1240px) {
+      & .pay-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 30px var(--fold);
+      }
+      & .pay-cards > :nth-child(odd) { grid-column: 1; }
+      & .pay-cards > :nth-child(even) { grid-column: 2; }
+    }
+    & > .view > .pay-foot ~ :is(p, .pay-dist-note) {
+      grid-column: 1;
+    }
+
+    /* ---------- The figures at the top of the goals and the debts ---------- */
+    & :is(.jm-goals, .jm-debt) .nw-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+      gap: 14px 12px;
+    }
+    & :is(.jm-goals, .jm-debt) .nw-strip > div:nth-child(n) {
+      grid-row: auto;
+      grid-column: auto;
+      height: auto;
+      padding: 0 0 0 11px;
+      border: 0;
+      border-left: 2px solid rgba(161, 45, 28, 0.4);
+      background: none;
+      box-shadow: none;
+      clip-path: none;
+    }
+
+    /* ---------- 307: a jar for every goal ---------- */
+    & > .view:has(.jm-goals) {
+      --left: var(--grid), var(--paper) #fbf4e4;
+      --right: var(--paper) #f3e8cf;
+    }
+    & .jm-shelf {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+      gap: 26px 14px;
+      padding: 0;
+      list-style: none;
+    }
+    & .jm-jar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 14px;
+      line-height: 1.4;
+      text-align: center;
+    }
+    & .jm-jar p {
+      margin: 0;
+      color: var(--text-muted);
+    }
+    & .jm-jar .jm-jar-sum {
+      margin-top: 4px;
+      color: var(--text);
+      font-size: 16px;
+    }
+    & .jm-glass {
+      position: relative;
+      width: 100%;
+      max-width: 168px;
+    }
+    & .jm-glass svg {
+      display: block;
+      width: 100%;
+    }
+    & .jm-jar-glass {
+      fill: rgba(255, 253, 246, 0.75);
+      stroke: #4a3324;
+      stroke-width: 2;
+    }
+    & .jm-jar-lid {
+      fill: #b98a52;
+      stroke: #4a3324;
+      stroke-width: 2;
+    }
+    & .jm-jar-fill {
+      fill: var(--full);
+      fill-opacity: 0.62;
+    }
+    & .jm-jar-ink {
+      fill: none;
+      stroke: var(--full);
+      stroke-width: 1.6;
+    }
+    & .jm-jar.is-green { --full: #5f6a35; }
+    & .jm-jar.is-brown { --full: #a8632f; }
+    & .jm-jar.is-blue { --full: #3d5874; }
+    & .jm-jar.is-red { --full: #a63d2a; }
+    & .jm-label {
+      position: absolute;
+      top: 41%;
+      right: 9%;
+      left: 9%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 5px 6px 6px;
+      border: 1px solid #8a7660;
+      background: #fffaf0;
+    }
+    & .jm-label .sg-name {
+      font-size: 15px;
+      line-height: 1.12;
+      text-align: center;
+      overflow-wrap: break-word;
+    }
+    & .jm-label b {
+      font-size: 14.5px;
+    }
+    & .jm-goals .sg-accounts {
+      border-left: 14px solid #35523f;
+      background-color: #f1f0da;
+    }
+    & .jm-goals :is(.of-sv-bal, .sg-total b) {
+      font-family: var(--font-type);
+      font-size: 16.5px;
+    }
+
+    /* ---------- 308: paying it down ---------- */
+    & > .view:has(.jm-debt) {
+      --left: var(--paper) #f3e8cf;
+      --right: var(--grid), var(--paper) #fbf4e4;
+    }
+    & .jm-paying ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jm-paying li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 16px;
+      align-items: baseline;
+      padding: 8px 0;
+    }
+    & .jm-paying b {
+      font: 400 20px/1.2 var(--font-serif);
+    }
+    & .jm-paying .jw-bar {
+      grid-column: 1 / -1;
+      height: 18px;
+    }
+    & .jm-paying .jw-bar i {
+      background: var(--hatch-green);
+    }
+    & .jm-debt .mp-saves {
+      color: var(--blue-pen);
+      font: 400 27px/1.1 var(--font-pen);
+    }
+    & .jm-debt .jm-page > .bl-card:has(.of-payoff) {
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jm-debt .of-payoff :is(figcaption, figcaption *, .of-payoff-note) {
+      color: var(--text-muted);
+    }
+    & .jm-debt .of-payoff-bars span {
+      background: var(--hatch-brown);
+      border: 1px solid #5b3a24;
+      border-bottom: 0;
+    }
+    & .jm-debt .of-payoff-bars span.is-after {
+      background: var(--hatch-green);
+    }
+    & > .view:has(.jm-debt) .page-head {
+      align-items: start;
+    }
+    & .jm-round b {
+      white-space: nowrap;
+    }
+    & .jm-debt .jm-page > .jm-round {
+      align-self: flex-end;
+    }
+
+    /* ---------- 309: the certificate ---------- */
+    & .jm-certificate {
+      position: relative;
+      display: grid;
+      place-items: center;
+      padding: 46px 44px 40px;
+      background: radial-gradient(circle at 5px 5px, transparent 3px, #7d9a7c 3px 4px, transparent 4.5px) 0 0 / 10px 10px, #dfe7cf;
+      box-shadow: var(--lies);
+      text-align: center;
+      transform: rotate(-0.6deg);
+    }
+    & .jm-certificate::before {
+      content: '';
+      position: absolute;
+      inset: 18px;
+      border: 1.5px solid #5d7d5c;
+      outline: 1px solid #5d7d5c;
+      outline-offset: 3px;
+      background: #f9f4e0 var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .jm-certificate > * {
+      position: relative;
+    }
+    & .jm-certificate .hb-rosette {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      color: rgba(93, 125, 92, 0.32);
+      transform: translate(-50%, -50%);
+    }
+    & .jm-certificate > div {
+      width: 100%;
+    }
+    & .jm-certificate > div > p {
+      margin: 0;
+      font: 22px/1.3 var(--font-serif);
+    }
+    & .jm-worth-of {
+      display: block;
+      padding: 0.3em 0 0.02em;
+      font: 400 clamp(54px, 14cqw, 88px) / 1 var(--font-hand);
+    }
+    & .jm-certificate dl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 30px;
+      justify-content: space-between;
+      margin: 34px 0 0;
+      text-align: left;
+    }
+    & .jm-certificate dt {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    & .jm-certificate dd {
+      margin: 0;
+      font: 25px/1.2 var(--font-serif);
+      font-variant-numeric: lining-nums;
+    }
+    & .jm-certificate .jm-round {
+      position: absolute;
+      top: 4px;
+      right: -8px;
+      padding: 14px;
+      font: 13px/1.15 var(--font);
+    }
+    & .jm-invest .jm-page > .bl-card {
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jm-invest .of-inv-bar {
+      display: flex;
+      height: 32px;
+      border: 1.4px solid #33251c;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    & .jm-invest :is(.of-inv-bar span, .of-inv-key).is-c0 { background: var(--hatch-green); }
+    & .jm-invest :is(.of-inv-bar span, .of-inv-key).is-c1 { background: var(--hatch-brown); }
+    & .jm-invest :is(.of-inv-bar span, .of-inv-key).is-c2 { background: var(--hatch-blue); }
+    & .jm-invest :is(.of-inv-bar span, .of-inv-key).is-c3 { background: var(--hatch-red); }
+
+    /* ---------- 310: brown leather with a stitched pocket ---------- */
+    & > .view:has(.jm-cards) {
+      --left: linear-gradient(transparent, rgba(30, 12, 2, 0.24)), var(--leather) 0 0 / 420px #9c5a30;
+      --right: var(--left);
+      --blend: normal, multiply;
+    }
+    & > .view:has(.jm-cards) h1 {
+      color: #fbe6c2;
+    }
+    & > .view:has(.jm-cards) .page-tools .button-ghost {
+      background: #fbf4e4;
+      color: var(--text);
+    }
+    & > .view:has(.jm-cards) .page-tools .button-primary {
+      border-color: rgba(246, 216, 160, 0.5);
+      background-color: #3f2415;
+    }
+    & .jm-wallet {
+      padding: 14px 24px 20px;
+      border: 2px dashed rgba(246, 216, 160, 0.62);
+      border-radius: 11px;
+      color: #fdeccb;
+    }
+    & .jm-wallet h2 {
+      margin: 0;
+      padding-top: 0.24em;
+      font: 400 34px/1.05 var(--font-hand);
+    }
+    & .jm-wallet ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+      gap: 18px 22px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jm-wallet li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 6px 12px;
+      min-height: 158px;
+      box-sizing: border-box;
+      padding: 14px 18px 12px;
+      border-radius: 11px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.24), transparent 46%, rgba(0, 0, 0, 0.18)), color-mix(in srgb, var(--card) 70%, #2a1a10);
+      box-shadow: 0 5px 9px rgba(20, 8, 2, 0.5);
+      color: #fff;
+    }
+    & .jm-wallet li:nth-child(odd) {
+      transform: rotate(-0.9deg);
+    }
+    & .jm-wallet li:nth-child(even) {
+      transform: rotate(1deg);
+    }
+    & .jm-wallet li > b,
+    & .jm-card-balance {
+      font: 400 20px/1.2 var(--font-serif);
+      font-variant-numeric: lining-nums;
+    }
+    & .jm-chip {
+      grid-column: 1 / -1;
+      width: 36px;
+      height: 26px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, transparent 32%, rgba(80, 50, 10, 0.7) 32% 35%, transparent 35% 65%, rgba(80, 50, 10, 0.7) 65% 68%, transparent 68%), linear-gradient(transparent 46%, rgba(80, 50, 10, 0.7) 46% 51%, transparent 51%), #e2bd6c;
+    }
+    & .jm-wallet li p {
+      grid-column: 1 / -1;
+      align-self: end;
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.35;
+    }
+    & .jm-wallet li p > strong {
+      display: block;
+    }
+    & .jm-wallet .jm-card-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    & .jm-wallet .text-button {
+      color: #fff;
+      font-size: 13px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    & .jm-wallet .cg-month {
+      margin: 20px 0 0;
+      padding: 16px 24px 18px;
+      border-radius: 4px 4px 12px 12px;
+      background: #3f2415 var(--leather) 0 0 / 420px;
+      background-blend-mode: multiply;
+      box-shadow: 0 -4px 7px rgba(20, 8, 2, 0.5);
+    }
+    & .jm-wallet .cg-month :is(p, .cg-eyebrow, .cg-month-sub) {
+      margin: 0;
+      color: #ffe3ad;
+    }
+    & .jm-wallet .cg-month .cg-month-name {
+      font: 32px/1.05 var(--font-pen);
+    }
+    & .jm-wallet .which-checked {
+      margin: 14px 0 0;
+      color: #fdeccb;
+      font-size: 14px;
+    }
+    & .jm-cards .cg2-table .cg-rate {
+      font-size: 22px;
+    }
+    & .jm-pair.is-rotation {
+      grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+    }
+    & .jm-pair.is-rotation:not(:has(.jm-sticky)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .jm-cards .mp-rotation {
+      background-color: #f3e4c2;
+      transform: rotate(0.6deg);
+    }
+    & .jm-cards .mp-rot {
+      background: #fffaf0;
+    }
+
+    /* ---------- 311: the newspaper, and the year on squared paper ---------- */
+    & > .view:has(.jm-report) {
+      --left: var(--paper) #f3e8cf;
+      --right: var(--grid), var(--paper) #fbf4e4;
+    }
+    & > .view.is-news .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 2;
+      grid-row: 1;
+    }
+    & > .view.is-news .page-tools {
+      grid-column: 1;
+    }
+    & > .view.is-news > .jm-spread {
+      display: contents;
+    }
+    & > .view.is-news .jm-page:first-child {
+      grid-row: 1 / span 9;
+      grid-column: 1;
+    }
+    & > .view.is-news .jm-page:last-child {
+      grid-column: 2;
+    }
+    & > .view.is-news > .notice {
+      grid-column: 2;
+    }
+    & .jm-news {
+      padding: 18px 30px 30px;
+      background: linear-gradient(100deg, rgba(255, 255, 255, 0.3), transparent 40%, rgba(120, 100, 60, 0.12)), #ece6d4;
+      box-shadow: 0 2px 7px rgba(40, 20, 6, 0.42);
+      color: #2b2320;
+      transform: rotate(-0.4deg);
+    }
+    & .jm-dateline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 16px;
+      justify-content: space-between;
+      margin: 0;
+      padding-bottom: 5px;
+      border-bottom: 1px solid #2b2320;
+      font-size: 13.5px;
+    }
+    & .jm-news h1 {
+      margin: 0;
+      padding: 8px 0 4px;
+      font: 400 clamp(32px, 8.4cqw, 54px) / 1.12 var(--font-serif);
+      text-align: center;
+    }
+    & .jm-headline {
+      margin: 0;
+      padding: 12px 0 9px;
+      border-top: 4px double #2b2320;
+      border-bottom: 1px solid #2b2320;
+      font: 400 clamp(25px, 6cqw, 38px) / 1.1 var(--font-serif);
+      font-variant-numeric: lining-nums;
+    }
+    & .jm-story {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
+      gap: 22px;
+      padding: 14px 0;
+    }
+    & .jm-story.is-wide {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .jm-story p {
+      margin: 0 0 9px;
+      font: 17.5px/1.45 var(--font-serif);
+      font-variant-numeric: lining-nums;
+    }
+    & .jm-news .nw-strip {
+      display: block;
+      margin: 0;
+      padding-left: 20px;
+      border-left: 1px solid #2b2320;
+    }
+    & .jm-news > .nw-strip {
+      margin-bottom: 14px;
+      padding: 0;
+      border: 0;
+    }
+    & .jm-news .nw-strip > div:nth-child(n) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      align-items: baseline;
+      justify-content: space-between;
+      height: auto;
+      padding: 7px 0;
+      border: 0;
+      border-bottom: 1px solid rgba(43, 35, 32, 0.4);
+      background: none;
+      box-shadow: none;
+      clip-path: none;
+    }
+    & .jm-news .nw-strip b {
+      margin: 0;
+      font: 600 15.5px/1.3 var(--font);
+    }
+    & .jm-news .nw-strip small {
+      flex-basis: 100%;
+      margin: 0;
+    }
+    & .jm-news .bl-card {
+      margin: 0 0 14px;
+      padding: 10px 0 0;
+      border-top: 1px solid #2b2320;
+      background: none;
+      box-shadow: none;
+    }
+    & .jm-news .rp-card-title {
+      margin: 0 0 4px;
+      padding: 0;
+      font: 400 25px/1.2 var(--font-serif);
+    }
+    & .jm-news .rp-budget-name {
+      font: 14.5px/1.3 var(--font);
+    }
+    & .jm-news .jw-bar i {
+      background: var(--hatch-brown);
+    }
+    & .jm-news .is-over .jw-bar i {
+      background: var(--hatch-red);
+    }
+    & .jm-yearly h2 {
+      font-size: 46px;
+    }
+    & .jm-kept-cols {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 0 3.5%;
+      height: 220px;
+      margin-top: 34px;
+      background: linear-gradient(#33251c 0 0) 0 calc(100% - var(--zero)) / 100% 1.6px no-repeat;
+    }
+    & .jm-kept-cols > div {
+      position: relative;
+    }
+    & .jm-kept i {
+      position: absolute;
+      right: 0;
+      bottom: var(--zero);
+      left: 0;
+      box-sizing: border-box;
+      min-height: 3px;
+      border: 1.4px solid #33251c;
+      background: var(--hatch-green);
+    }
+    & .jm-kept i.is-short {
+      top: calc(100% - var(--zero));
+      bottom: auto;
+      background: var(--hatch-red);
+    }
+    & .jm-kept em {
+      position: absolute;
+      bottom: calc(100% + 3px);
+      left: 50%;
+      color: var(--blue-pen);
+      font: normal 26px/0.9 var(--font-pen);
+      transform: translateX(-50%) rotate(-3deg);
+    }
+    & .jm-kept em.is-worst {
+      color: #a12d1c;
+    }
+    & .jm-kept-months {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 0 3.5%;
+      margin-top: 6px;
+      font: 16px/1 var(--font-serif);
+      text-align: center;
+    }
+    & .jm-sofar {
+      transform: rotate(-0.6deg);
+    }
+    & .jm-sofar dl {
+      margin: 6px 0 8px;
+    }
+    & .jm-sofar dl > div {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--ruled);
+      font-size: 15px;
+    }
+    & .jm-sofar dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    & .jm-sofar .is-main {
+      color: #4c5a26;
+      font-weight: 700;
+    }
+    & .jm-report .rp-top-costs {
+      background-color: #f3e4c2;
+      transform: rotate(1deg);
+    }
+
+    /* ---------- A narrow page: what stood side by side goes one under the other ---------- */
+    @container (max-width: 560px) {
+      & .jm-envelope {
+        grid-template-columns: minmax(0, 1fr) 76px;
+        gap: 14px 18px;
+      }
+      & .jm-owed {
+        flex-flow: row wrap;
+        grid-row: 2;
+        grid-column: 1 / -1;
+        align-items: center;
+        justify-content: space-between;
+      }
+      & .jm-story {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
+      & .jm-story .nw-strip {
+        padding: 0;
+        border: 0;
+      }
+    }
+    @container (max-width: 560px) {
+      & .jm-pair.is-tape {
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+        gap: 24px 22px;
+      }
+      & .jm-roll {
+        padding: 20px 14px 42px;
+        font-size: 14.5px;
+      }
+      & .jm-roll h2 {
+        font-size: 15px;
+      }
+      & .jm-roll-net {
+        font-size: 17px;
+      }
+      & .jm-roll-net b {
+        margin: -10px -6px;
+        padding: 15px 12px;
+      }
+      & .jm-rise h2 {
+        font-size: 26px;
+      }
+      & .jm-rise .jw-month:not(:nth-last-of-type(4n + 1)) {
+        opacity: 0;
+      }
+    }
+    @container (max-width: 480px) {
+      & .jm-pair:nth-child(n) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .jm-overview .wo-band {
+        grid-template-columns: repeat(2, minmax(0, auto));
+      }
+      & .jm-news {
+        padding: 16px 18px 22px;
+      }
+    }
+  }
+}

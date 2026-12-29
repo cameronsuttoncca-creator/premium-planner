@@ -6,7 +6,8 @@ import SheetReconnect from './SheetReconnect'
 import { useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useJournalLook } from '../lib/journalLook'
-import { timeAgo } from '../lib/dates'
+import { formatLongDate, timeAgo } from '../lib/dates'
+import { isBestMonth } from '../lib/journalMoney'
 import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
 import { monthScoreboard, phoneYear, topSpending, yearFigures, yearMonths } from '../lib/reportView'
@@ -17,6 +18,8 @@ import { YearMonthsCard, YearSourcesCard } from './BudgetYear'
 import { Modal } from './Modal'
 import { PhoneCard, PhoneRow, Rows } from './MoneyPhone'
 import { PageEyebrow } from './PageEyebrow'
+import { Tape } from './BookParts'
+import { KeptBars, Spread } from './JournalMoney'
 
 const whole = (n) => formatMoney(n, { whole: true }).replace('-', '−')
 const cents = (n) => formatMoney(n).replace('-', '−')
@@ -499,7 +502,7 @@ function BudgetCard({ title, budget }) {
   }
   const amounts = (l) => (l.actualText && l.budgetText ? `${l.actualText} of ${l.budgetText}` : l.actualText || l.budgetText)
   return (
-    <section className="bl-card report-section rp-budget" aria-label="Budget, category by category" data-testid="report-section">
+    <section className="bl-card report-section rp-budget" aria-label="Budget, category by category" data-note="Budget by category" data-testid="report-section">
       <h2 className="rp-card-title">Budget, category by category</h2>
       <p className="bl-muted rp-budget-tally" data-testid="budget-tally">
         {tally.join(' · ') || 'No budget lines'}
@@ -742,16 +745,45 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
     ? `${monthWord(app ? longMonth(month) : report?.month)}: ${keptWords(net.value)}`
     : `Monthly Report${app ? `: ${longMonth(month)}` : report?.month ? `: ${report.month}` : ''}`
   const others = board ? board.others.filter((s) => !/^expense summary/i.test(s.title)) : []
+  const incomeCard = board?.income && (
+    <section className="bl-card report-section" aria-label="Where the money came from" data-testid="report-section">
+      <h2 className="rp-card-title">Where the money came from</h2>
+      <div className="table-scroll">
+        <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
+      </div>
+    </section>
+  )
+  const otherCards = others.map((s) => (
+    <section key={s.title} className="bl-card report-section" aria-label={s.title} data-testid="report-section">
+      <h2 className="rp-card-title">{s.title.replace(/ report$/i, '')}</h2>
+      <div className="table-scroll">
+        <ReportTable section={s} />
+      </div>
+    </section>
+  ))
+  const hint = report && (
+    <p className="field-hint">
+      {app
+        ? 'Worked out from your transactions. Use the arrows at the top to see another month.'
+        : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet's Main Dashboard, then press Refresh now.`}
+    </p>
+  )
+  const { shown: journal } = useJournalLook()
+  const news = journal && Boolean(year ? annual : report) // the Heirloom's newspaper, which has the title on it
+  const shownMonth = app ? longMonth(month) : report?.month
+  const best = news && !year && app && annual && isBestMonth(yearMonths(annual), month)
   return (
-    <div className="view report-view is-wide rp-desk">
+    <div className={`view report-view is-wide rp-desk ${news ? 'is-news' : ''}`}>
       <header className="page-head nw-head">
-        <div>
-          <PageEyebrow className="nw-eyebrow" section="Wealth" page={`Report${year ? ' · Year' : ''}`} />
-          <h1 data-testid="report-headline">{headline}</h1>
-          <span className="nw-updated" data-testid="report-updated">
-            {updated}
-          </span>
-        </div>
+        {!news && (
+          <div>
+            <PageEyebrow className="nw-eyebrow" section="Wealth" page={`Report${year ? ' · Year' : ''}`} />
+            <h1 data-testid="report-headline">{headline}</h1>
+            <span className="nw-updated" data-testid="report-updated">
+              {updated}
+            </span>
+          </div>
+        )}
         <div className="page-tools nw-head-right">
           <div className="view-switch report-span" role="group" aria-label="Show">
             <button type="button" aria-pressed={!year} onClick={() => setSpan('month')}>
@@ -811,8 +843,47 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
         </div>
       )}
 
-      {year ? (
-        <DeskYear annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} budget={budget} now={now} onOpenBudgetMonth={onOpenBudgetMonth} />
+      {news && !year ? (
+        <Spread
+          className="jm-report"
+          left={
+            <Newspaper title={`The ${monthWord(shownMonth)} Ledger`} date={formatLongDate(now)} updated={updated} headline={`${keptHeadline(net?.value)}${best ? ', the best month this year' : ''}`}>
+              <div className="jm-story">
+                <div>
+                  {board.bullets.map((b, i) => (
+                    <p key={i}>{b}</p>
+                  ))}
+                </div>
+                <MonthStrip figures={board.figures} />
+              </div>
+              {board.budget && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
+              {incomeCard}
+            </Newspaper>
+          }
+          right={
+            <>
+              {annual && <YearInMoney annual={annual} year={yearLabel} />}
+              {annual && (
+                <div className="jm-pair is-year">
+                  <YearSoFar annual={annual} year={yearLabel} onOpen={() => setSpan('year')} />
+                  <BiggestCosts annual={annual} />
+                </div>
+              )}
+              {app && <CheckCard check={app.check} month={month} copyMonth={app.copyMonth} onGo={setMonth} />}
+              {otherCards}
+              {app && onOpenBudgetMonth && (
+                <p>
+                  <button type="button" className="button button-primary" onClick={() => onOpenBudgetMonth(month)}>
+                    {monthWord(shownMonth)}’s budget
+                  </button>
+                </p>
+              )}
+              {hint}
+            </>
+          }
+        />
+      ) : year ? (
+        <DeskYear updated={updated} annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} budget={budget} now={now} onOpenBudgetMonth={onOpenBudgetMonth} />
       ) : !report && app ? (
         <section className="card finance-empty" data-testid="report-empty">
           <h3 className="card-title">Nothing in {longMonth(month)} yet</h3>
@@ -844,14 +915,7 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
           <div className="nw-grid rp-cards">
             <div className="nw-main">
               {board.budget && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
-              {board.income && (
-                <section className="bl-card report-section" aria-label="Where the money came from" data-testid="report-section">
-                  <h2 className="rp-card-title">Where the money came from</h2>
-                  <div className="table-scroll">
-                    <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
-                  </div>
-                </section>
-              )}
+              {incomeCard}
             </div>
             <div className="nw-side">
               {board.bullets.length > 0 && (
@@ -870,21 +934,10 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
                   <KeptLine months={yearMonths(annual)} />
                 </section>
               )}
-              {others.map((s) => (
-                <section key={s.title} className="bl-card report-section" aria-label={s.title} data-testid="report-section">
-                  <h2 className="rp-card-title">{s.title.replace(/ report$/i, '')}</h2>
-                  <div className="table-scroll">
-                    <ReportTable section={s} />
-                  </div>
-                </section>
-              ))}
+              {otherCards}
             </div>
           </div>
-          <p className="field-hint">
-            {app
-              ? 'Worked out from your transactions. Use the arrows at the top to see another month.'
-              : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet's Main Dashboard, then press Refresh now.`}
-          </p>
+          {hint}
         </>
       )}
     </div>
@@ -914,8 +967,100 @@ function MonthStrip({ figures }) {
   )
 }
 
+/** The three biggest costs of the year, with the change from last year. */
+function BiggestCosts({ annual }) {
+  const { top } = phoneYear(annual)
+  if (!top.length) return null
+  return (
+    <section className="bl-card rp-top-costs" aria-label="Biggest costs" data-testid="year-top-costs">
+      <h2 className="rp-card-title">Biggest costs</h2>
+      <ul>
+        {top.map((t) => (
+          <li key={t.name} data-testid="year-top-cost">
+            <span>{t.name}</span>
+            <span>
+              <b>{whole(t.amount)}</b>
+              {t.change != null && t.change !== 0 && <small className={t.change > 0 ? 'is-up' : 'is-down'}>{t.change > 0 ? '▲' : '▼'} {Math.abs(t.change)}%</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// ---------- The Heirloom's newspaper (Step 243) ----------
+
+const keptHeadline = (v) => (v == null ? 'The story so far' : keptWords(v).replace('you', 'You'))
+
+/** A front page: the masthead, the headline and the story under it. The title is the page's h1. */
+function Newspaper({ title, date, updated, headline, children }) {
+  return (
+    <article className="jm-news">
+      <p className="jm-dateline">
+        <span>{date}</span>
+        <span data-testid="report-updated">{updated}</span>
+      </p>
+      <h1>{title}</h1>
+      <h2 className="jm-headline" data-testid="report-headline">
+        {headline}
+      </h2>
+      {children}
+    </article>
+  )
+}
+
+const YearInMoney = ({ annual, year }) => (
+  <section className="jm-yearly" aria-labelledby="jm-yearly-title">
+    <h2 id="jm-yearly-title">{year ? `${year} in money` : 'The year in money'}</h2>
+    <KeptBars months={yearMonths(annual)} />
+  </section>
+)
+
+/** The year so far on a taped slip; its button turns to the Year side of the report. */
+function YearSoFar({ annual, year, onOpen }) {
+  const f = yearFigures(annual)
+  const rows = [
+    ['Came in', f.income],
+    ['Went out', f.spending],
+    [f.kept < 0 ? 'Short' : 'Kept', f.kept, true],
+  ].filter(([, v]) => v != null)
+  return (
+    <section className="jm-sofar" aria-labelledby="jm-sofar-title">
+      <Tape tone="is-green" />
+      <h2 id="jm-sofar-title">{year} so far</h2>
+      <dl>
+        {rows.map(([label, v, main]) => (
+          <div key={label} className={main ? 'is-main' : ''}>
+            <dt>{label}</dt>
+            <dd>{whole(v)}</dd>
+          </div>
+        ))}
+        {f.rate != null && (
+          <div>
+            <dt>Savings rate</dt>
+            <dd>{f.rate.toFixed(1)}%</dd>
+          </div>
+        )}
+        {f.best && (
+          <div>
+            <dt>Best month</dt>
+            <dd>
+              {f.best.month}, {whole(f.best.kept)}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <button type="button" className="text-button" onClick={onOpen}>
+        Open the year
+      </button>
+    </section>
+  )
+}
+
 /** Step 167: the computer Year: four figures, month by month, In short and Biggest costs, then the tables. */
-function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpenBudgetMonth }) {
+function DeskYear({ updated, annual, connected, onOpenBudget, appYear, budget, now, onOpenBudgetMonth }) {
+  const { shown: journal } = useJournalLook()
   if (!annual) return <YearSummary annual={annual} connected={connected} onOpenBudget={onOpenBudget} appYear={appYear} />
   // Budget's Year view (Step 168) reads the spreadsheet's trackers, so it shows only for that year.
   const fromBudget = budget && !appYear
@@ -937,34 +1082,88 @@ function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpe
     annual.compare?.rows.length > 0 && { title: annual.toDate ? 'This year vs last year, to this date' : 'This year vs last year', section: annual.compare },
     annual.categories?.rows.length > 0 && { title: 'Where it went', section: annual.categories },
   ].filter(Boolean)
+  const strip = cards.length > 0 && (
+    <section className="nw-strip rp-strip" aria-label="This year at a glance">
+      {cards.map((c) => (
+        <div key={c.id} data-testid={c.id}>
+          <span className="nw-label">{c.label}</span>
+          <b className={c.value.startsWith('−') ? 'is-neg' : ''}>{c.value}</b>
+          {c.sub && <small>{c.sub}</small>}
+        </div>
+      ))}
+    </section>
+  )
+  const chart = (
+    <section className="bl-card rp-year-chart" aria-label="Month by month">
+      <h2 className="rp-card-title">Month by month</h2>
+      <YearBars months={months} height={300} />
+    </section>
+  )
+  const tableCards = tables.map((t) => (
+    <section key={t.title} className="bl-card report-section" aria-label={t.title} data-testid="year-section">
+      <h2 className="rp-card-title">{t.title}</h2>
+      <div className="table-scroll">
+        <ReportTable section={t.section} />
+      </div>
+    </section>
+  ))
+  const snapshot = annual.snapshot.length > 0 && (
+    <section className="bl-card report-section rp-snapshot" aria-label="Wealth snapshot" data-testid="year-snapshot">
+      <h2 className="rp-card-title">Wealth snapshot</h2>
+      <dl className="finance-facts">
+        {annual.snapshot.map((x) => (
+          <div key={x.label} className="finance-fact">
+            <dt>{x.label}</dt>
+            <dd>{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+  const hint = (
+    <p className="field-hint" data-testid="year-from">
+      {appYear
+        ? `Worked out from your transactions.${annual.copied?.length ? ' Paler months were copied from your spreadsheet.' : ''}`
+        : "So far this year, from your spreadsheet's Annual Financial Summary."}
+    </p>
+  )
+  if (journal)
+    return (
+      <Spread
+        className="jm-report"
+        data-testid="year-summary"
+        left={
+          <Newspaper title={`The ${appYear ?? annual.year ?? ''} Ledger`.replace('  ', ' ')} date={formatLongDate(now)} updated={updated} headline={keptHeadline(f.kept)}>
+            {y.inShort && (
+              <div className="jm-story is-wide" data-testid="year-in-short">
+                <p>{y.inShort}</p>
+              </div>
+            )}
+            {strip}
+            {chart}
+          </Newspaper>
+        }
+        right={
+          <>
+            <YearInMoney annual={annual} year={appYear ?? annual.year} />
+            <BiggestCosts annual={annual} />
+            {fromBudget && <YearMonthsCard budget={budget} now={now} onOpenMonth={onOpenBudgetMonth} />}
+            {fromBudget && <YearSourcesCard budget={budget} now={now} />}
+            {tableCards}
+            {snapshot}
+            {hint}
+          </>
+        }
+      />
+    )
   return (
     <div data-testid="year-summary">
-      {cards.length > 0 && (
-        <section className="nw-strip rp-strip" aria-label="This year at a glance">
-          {cards.map((c) => (
-            <div key={c.id} data-testid={c.id}>
-              <span className="nw-label">{c.label}</span>
-              <b className={c.value.startsWith('−') ? 'is-neg' : ''}>{c.value}</b>
-              {c.sub && <small>{c.sub}</small>}
-            </div>
-          ))}
-        </section>
-      )}
+      {strip}
       <div className="nw-grid rp-cards">
         <div className="nw-main">
-          <section className="bl-card rp-year-chart" aria-label="Month by month">
-            <h2 className="rp-card-title">Month by month</h2>
-            <YearBars months={months} height={300} />
-          </section>
+          {chart}
           {fromBudget && <YearMonthsCard budget={budget} now={now} onOpenMonth={onOpenBudgetMonth} />}
-          {tables.map((t) => (
-            <section key={t.title} className="bl-card report-section" aria-label={t.title} data-testid="year-section">
-              <h2 className="rp-card-title">{t.title}</h2>
-              <div className="table-scroll">
-                <ReportTable section={t.section} />
-              </div>
-            </section>
-          ))}
+          {tableCards}
         </div>
         <div className="nw-side">
           {y.inShort && (
@@ -973,43 +1172,12 @@ function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpe
               <p>{y.inShort}</p>
             </section>
           )}
-          {y.top.length > 0 && (
-            <section className="bl-card rp-top-costs" aria-label="Biggest costs" data-testid="year-top-costs">
-              <h2 className="rp-card-title">Biggest costs</h2>
-              <ul>
-                {y.top.map((t) => (
-                  <li key={t.name} data-testid="year-top-cost">
-                    <span>{t.name}</span>
-                    <span>
-                      <b>{whole(t.amount)}</b>
-                      {t.change != null && t.change !== 0 && <small className={t.change > 0 ? 'is-up' : 'is-down'}>{t.change > 0 ? '▲' : '▼'} {Math.abs(t.change)}%</small>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <BiggestCosts annual={annual} />
           {fromBudget && <YearSourcesCard budget={budget} now={now} />}
-          {annual.snapshot.length > 0 && (
-            <section className="bl-card report-section rp-snapshot" aria-label="Wealth snapshot" data-testid="year-snapshot">
-              <h2 className="rp-card-title">Wealth snapshot</h2>
-              <dl className="finance-facts">
-                {annual.snapshot.map((x) => (
-                  <div key={x.label} className="finance-fact">
-                    <dt>{x.label}</dt>
-                    <dd>{x.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
+          {snapshot}
         </div>
       </div>
-      <p className="field-hint" data-testid="year-from">
-        {appYear
-          ? `Worked out from your transactions.${annual.copied?.length ? ' Paler months were copied from your spreadsheet.' : ''}`
-          : "So far this year, from your spreadsheet's Annual Financial Summary."}
-      </p>
+      {hint}
     </div>
   )
 }

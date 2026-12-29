@@ -1,0 +1,628 @@
+/* Step 242: the app's pages inside the Heirloom (journalHeirloom.css is the book around them). Before the book each
+   of them lay on a desk of its own, in a folder or a cover; here the desk and the folders are gone, each chapter has
+   its own paper, and a page is laid out as two: what was a wide column and a narrow one is a left and a right page,
+   with the fold (--fold) between them. (`:not(#hb)` outweighs those older rules; nothing has that id.) */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .in-book .main:not(#hb) {
+    --fold: 84px;
+    --edge: 46px;
+    --own: var(--hb-paper);
+    --page: var(--own);
+
+    /* ---------- Each chapter's own paper ---------- */
+    &[data-chapter='plan'] {
+      background: radial-gradient(circle, rgba(110, 80, 50, 0.36) 1px, transparent 1.4px) 0 0 / 22px 22px, #f6efdd var(--paper);
+      background-blend-mode: normal, multiply;
+    }
+    &[data-chapter='money'] {
+      --own: #e6ebcf;
+      background: var(--own) var(--paper);
+      background-blend-mode: multiply;
+    }
+    &[data-chapter='travels'] {
+      background: radial-gradient(1100px 800px at 45% 25%, rgba(255, 240, 210, 0.26), rgba(70, 38, 14, 0.12)), var(--kraft) 0 0 / 420px #fff2dc;
+      background-blend-mode: normal, multiply;
+    }
+    &[data-chapter='library'] {
+      background: radial-gradient(circle, rgba(110, 80, 50, 0.32) 1px, transparent 1.4px) 0 0 / 22px 22px, #f0dfb0 var(--paper);
+      background-blend-mode: normal, multiply;
+    }
+    &[data-chapter='kitchen'] {
+      background: repeating-linear-gradient(90deg, rgba(163, 52, 38, 0.4) 0 26px, transparent 26px 52px), repeating-linear-gradient(rgba(163, 52, 38, 0.4) 0 26px, transparent 26px 52px), var(--linen) 0 0 / 300px #fbf3e4;
+      background-blend-mode: normal, normal, multiply;
+    }
+    &[data-chapter='health'] {
+      background: repeating-linear-gradient(90deg, transparent 0 23px, rgba(150, 110, 60, 0.2) 23px 24px), repeating-linear-gradient(transparent 0 23px, rgba(150, 110, 60, 0.2) 23px 24px), #f7f0df var(--paper);
+      background-blend-mode: normal, normal, multiply;
+    }
+    &[data-chapter='airforce'] {
+      background: repeating-linear-gradient(60deg, transparent 0 39px, rgba(230, 215, 180, 0.1) 39px 40px), repeating-linear-gradient(-60deg, transparent 0 39px, rgba(230, 215, 180, 0.1) 39px 40px), #3a5068 var(--linen) 0 0 / 300px;
+      background-blend-mode: normal, normal, multiply;
+    }
+    &[data-chapter='year'] {
+      background: #2b201b var(--paper);
+      background-blend-mode: multiply;
+    }
+
+    /* ---------- A page with a title: two pages of papers ---------- */
+    &:has(> .view .page-head),
+    &:has(> .view > .view-header) {
+      display: block;
+      padding: 22px var(--edge) 78px;
+    }
+    & > .view:has(.page-head),
+    & > .view:has(> .view-header),
+    &:not(.is-book) > .view > div:only-child:has(> .page-head) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px var(--fold);
+      align-items: start;
+      width: auto;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
+    & > .view:has(.page-head)::before {
+      content: none;
+    }
+    & > .view:has(.page-head) > :not(.modal-backdrop),
+    & > .view > div:only-child:has(> .page-head) > * {
+      grid-row: auto;
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    & .page-head {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px var(--fold);
+      align-items: center;
+      padding: 0 !important;
+    }
+    & .page-head > div:first-child {
+      gap: 0 16px;
+    }
+    & .page-head h1 {
+      padding: 0.24em 0 0.1em;
+      font-size: clamp(34px, 2.8vw, 48px);
+      line-height: 1.08;
+      overflow-wrap: anywhere;
+    }
+    & .page-tools {
+      grid-column: 2;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      justify-self: end;
+    }
+    & .page-head :is([class*='eyebrow'], .eb-section) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    & .page-head [class*='eyebrow']:has(.eb-note) {
+      display: contents;
+    }
+    & :is(.notice, .save-failed, .update-notice) {
+      margin: 0 0 14px;
+    }
+
+    /* On a dark page or the gingham the title is written on a piece of paper. */
+    &:is([data-chapter='kitchen'], [data-chapter='airforce'], [data-chapter='year']) .page-head {
+      padding: 6px 26px 8px !important;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 5px rgba(20, 8, 2, 0.5);
+    }
+
+    /* ---------- The grids that hold those papers ---------- */
+    & :is(.nw-grid, .of-two, .txl-grid, .bl-overview, .notes-layout, .recipes-layout, .yr-grid, .sc-grid) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px var(--fold);
+      align-items: start;
+      padding: 0;
+    }
+    & :is(.nw-main, .nw-side, .txl-side, .bl-side) {
+      min-width: 0;
+      width: auto;
+      gap: 22px;
+    }
+    & :is(.bl-card, .dash-card, .card, .wo-panel, .txl-card, .sc-nav, .sc-card) {
+      margin: 0;
+      border-radius: 1px;
+      box-shadow: 0 2px 5px rgba(40, 20, 6, 0.4);
+    }
+
+    /* The row of figures: two slips, one on each page */
+    & .nw-strip {
+      grid-template-columns: 1fr 1fr var(--fold) 1fr 1fr;
+      gap: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .nw-strip.sg-strip {
+      grid-template-columns: 2fr var(--fold) 1fr 1fr;
+    }
+    & .nw-strip > div {
+      height: 100%;
+      box-sizing: border-box;
+      padding: 13px 18px;
+      border: 0;
+      background: #fffaf0 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 5px rgba(40, 20, 6, 0.4);
+      clip-path: inset(-6px -6px -8px -6px);
+    }
+    & .nw-strip:not(.sg-strip) > div:nth-child(1) { grid-column: 1; }
+    & .nw-strip:not(.sg-strip) > div:nth-child(2) { grid-column: 2; }
+    & .nw-strip:not(.sg-strip) > div:nth-child(3) { grid-column: 4; }
+    & .nw-strip:not(.sg-strip) > div:nth-child(4) { grid-column: 5; }
+    & .nw-strip:not(.sg-strip) > div:nth-child(odd) {
+      clip-path: inset(-6px 0 -8px -6px);
+    }
+    & .nw-strip:not(.sg-strip) > div:nth-child(even) {
+      border-left: 1px solid var(--rule, rgba(120, 90, 60, 0.28));
+      clip-path: inset(-6px -6px -8px 0);
+    }
+    & .nw-strip.sg-strip > div {
+      grid-row: 1;
+      clip-path: none;
+    }
+    & .nw-strip.sg-strip > div:nth-child(1) { grid-column: 3; }
+    & .nw-strip.sg-strip > div:nth-child(2) { grid-column: 4; }
+    & .nw-strip.sg-strip > div:nth-child(3) { grid-column: 1; }
+
+    /* ---------- The Days: Today, the month, the week and the hours ---------- */
+    &.is-book {
+      padding: 6px 0 0;
+      grid-template-rows: repeat(8, auto) minmax(0, 1fr) auto;
+      min-height: 0;
+    }
+    & .jb-tools {
+      grid-area: 8 / 1 / 9 / -1;
+      margin: 0 var(--edge);
+      padding: 4px 0;
+      color: var(--hb-ink);
+    }
+    & .jb-tools .gcal-button {
+      color: #7c3f1d;
+    }
+    & :is(.jb-book > .jb-page, .jb-binder, .jb-cover > .jb-page, .jb-sheet, .jg-page, .jh-page) {
+      box-shadow: none;
+    }
+    & .jb-book {
+      min-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 54px);
+    }
+    & .jb-book > .is-left {
+      padding: 14px 54px 60px var(--edge);
+      background: none;
+    }
+    & .jb-book > .is-right {
+      padding-top: 20px;
+      padding-bottom: 70px;
+      background: linear-gradient(90deg, transparent calc(var(--margin) - 1px), rgba(170, 70, 50, 0.5) 0 var(--margin), transparent 0), repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), rgba(94, 120, 150, 0.34) 0 var(--line));
+      background-blend-mode: normal;
+    }
+
+    /* The month: Sunday to Wednesday fill the left page, so the rings stand in the spine. */
+    & .jb-binder {
+      --panel: clamp(178px, 17vw, 250px); /* `vw`, so it is the same inside the binder and on it */
+      --day: calc((50cqw - var(--rings) / 2) / 4);
+      margin: 0;
+      padding: 4px 48px 54px;
+      border-radius: 0;
+      background: none;
+    }
+    /* Its finances are laid over the same two pages, so none of their columns is a page of its own. */
+    & .jb-binder :is(.fc-layout, .nw-main, .nw-side) {
+      display: contents;
+    }
+    & .jb-binder :is(.month-grid, .fc-grid) {
+      grid-template-columns: repeat(4, var(--day)) var(--rings) repeat(3, minmax(0, 1fr));
+    }
+    & .jb-seam {
+      left: calc(50% - (var(--rings) - 30px) / 2);
+      z-index: 4; /* the rings close over the bars too */
+      background: none;
+      box-shadow: none;
+    }
+    & .jb-months {
+      top: 4px;
+      right: 0;
+      bottom: 62px;
+      width: 36px;
+      justify-items: end;
+    }
+    & .jb-months button {
+      border-radius: 8px 0 0 8px;
+      box-shadow: -1px 1px 3px rgba(40, 20, 8, 0.4);
+    }
+
+    /* The week: seven days on the left page, what matters on the right. */
+    & .jb-week {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto auto 1fr;
+      padding: 0 0 60px;
+    }
+    & .jb-cover {
+      display: contents;
+    }
+    & .jb-weeks {
+      display: flex;
+      grid-area: 1 / 1;
+      gap: 5px;
+      padding: 2px 0 0 var(--edge);
+    }
+    & .jb-weeks button {
+      width: 58px;
+      height: 40px;
+      border-radius: 3px;
+      font-size: 16px;
+      box-shadow: 0 1px 3px rgba(30, 15, 5, 0.4);
+    }
+    & .jb-weeks button[aria-current] {
+      width: 58px;
+      margin: 0;
+      background: #7c3f1d;
+      color: #fff3df;
+    }
+    & .jb-week .jb-page.is-left {
+      grid-area: 2 / 1 / 4 / 2;
+      padding: 4px 40px 0 var(--edge);
+      background: none;
+    }
+    & .jb-week .jb-page.is-right {
+      grid-area: 1 / 2 / 3 / 3;
+      padding: 4px var(--edge) 20px 56px;
+      background: none;
+    }
+    & .jb-week .jb-page.is-right::after {
+      content: none;
+    }
+    & .jb-stickies {
+      grid-area: 3 / 2;
+      width: auto;
+      padding: 0 var(--edge) 0 56px;
+      color: var(--hb-ink);
+    }
+    & .jb-stickies :is(h2, p, .text-button) {
+      color: inherit;
+    }
+    & .jb-stickies ul {
+      grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    }
+    & .jb-sheet {
+      padding: 0 var(--edge) 56px;
+      background: none;
+    }
+    & .hours-top {
+      background: var(--hb-paper);
+    }
+
+    /* ---------- Habits: the page of dots is the page itself ---------- */
+    & .jh-desk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .jh-page {
+      min-height: 0;
+      padding: 8px var(--edge) 70px 84px;
+      background: none;
+    }
+    & .jh-below {
+      gap: 26px var(--fold);
+      margin-right: 0;
+    }
+    &.is-habits .archived-block {
+      margin: 0 var(--edge) 80px 84px;
+    }
+    &.is-habits .archived-block > .text-button {
+      color: var(--accent);
+    }
+
+    /* ---------- Budget: the ledger on the left page, its receipts on the right ---------- */
+    & .jg-desk {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto;
+      column-gap: var(--fold);
+      min-height: 0;
+      padding: 10px var(--edge) 80px;
+    }
+    & .jg-desk.is-alone {
+      grid-template-columns: minmax(0, 1fr);
+      padding-right: var(--edge);
+    }
+    & .jg-book {
+      padding: 0;
+    }
+    & .jg-book::before {
+      content: none;
+    }
+    & .jg-page {
+      padding: 0;
+      background: none;
+    }
+    & .jg-head {
+      padding-left: 0;
+    }
+    & .jg-figures {
+      padding-left: 14px;
+    }
+    & .jg-figures dl {
+      gap: 8px 20px;
+    }
+    & .jg-figures dd:not(.jg-figure-note) {
+      font-size: 26px;
+    }
+    & .jg-figures .is-main dd:not(.jg-figure-note) {
+      font-size: 40px;
+    }
+    & .jg-table :is(th, td) {
+      padding-right: 10px;
+    }
+    & .jg-name em,
+    & .jg-name small {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jg-receipts {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 26px 30px;
+      align-items: start;
+      padding-top: 26px;
+    }
+    & .jg-receipt:nth-of-type(n) {
+      margin: 0;
+    }
+    & .jg-all {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    & > .view > .bd-foot {
+      margin: 0 var(--edge) 76px;
+      color: #4d4a36;
+    }
+    & > .view > .bd-foot .desk-link {
+      color: #4d4a2a;
+    }
+    &.is-budget > .view > :is(.notice, .card, .budget-sheet-line) {
+      margin: 8px var(--edge) 6px;
+    }
+
+    & .jg-foot > span,
+    & .jb-folio {
+      display: none;
+    }
+
+    /* ---------- Travels ---------- */
+    & .js-spread {
+      gap: 0 var(--fold);
+      padding: 6px var(--edge) 70px;
+    }
+    & .js-spread::before {
+      content: none;
+    }
+    &.is-scrap > .view:has(> .js-spread) {
+      display: contents;
+    }
+
+    /* ---------- Money ---------- */
+    & .wo-band {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 34px;
+      grid-column: 1 !important;
+      box-shadow: 0 2px 5px rgba(40, 20, 6, 0.4);
+    }
+    & .txl-bar {
+      grid-column: 1 !important;
+      flex-wrap: wrap;
+    }
+    & .txl-page .mt-quick {
+      grid-column: 2 !important;
+    }
+    & .bl-cols {
+      display: contents;
+    }
+    & .bl-table-card {
+      grid-column: 1;
+    }
+
+    & > .view > .pay-strip-months {
+      grid-column: 1;
+    }
+    & .pay-strip-months button:not(.is-on),
+    & .pay-strip-months button:not(.is-on) span,
+    & > .view > :is(.pay-dist-note, .pay-foot, .field-hint, .tx-added, .tx-from) {
+      color: #4d4a36;
+      opacity: 1;
+    }
+    & > .view > .empty-state,
+    & > .view > .pay-empty,
+    & > .view > .pay-dist-note {
+      grid-column: 1;
+    }
+
+    /* ---------- Plan ---------- */
+    & > .view > :is(.progress, .pj-progress, [role='progressbar']) {
+      grid-column: 1;
+    }
+    & .notes-view .page-head > :last-child {
+      justify-self: end;
+      grid-column: 2;
+    }
+    & .jp-folders {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px var(--fold);
+    }
+    & > .view > .jp-road {
+      grid-column: 1 / -1;
+    }
+    & > .projects-view:has(> .jp-folders > li:only-child) > .jp-folders {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 1;
+    }
+    & > .projects-view:has(> .jp-folders > li:only-child) > .jp-road {
+      grid-column: 2;
+    }
+    & .notes-layout {
+      align-items: stretch;
+      min-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 190px);
+    }
+
+    /* ---------- The other chapters ---------- */
+    &[data-chapter='kitchen'] .view-switch.finance-tabs {
+      justify-self: start;
+    }
+    & .bo-goal-bar {
+      display: none;
+    }
+    & .af-page > .af-tabs {
+      grid-column: 1 / -1 !important;
+    }
+    & .af-page > .af-today {
+      grid-column: 1 !important;
+    }
+    & .af-page > .af-cal {
+      grid-column: 2 !important;
+      grid-row: 3 / span 3 !important;
+    }
+    & .af-page > .af-sheet {
+      grid-column: 1 !important;
+    }
+    & > .yr-view.yr-view:not(.lt-view)::after {
+      content: none;
+    }
+    & > .view > :is(.yr-band, .yr-grid, .yr-refl, .yr-frozen, .yr-empty-all) {
+      margin: 0;
+      padding: 0;
+    }
+    & > .view > .yr-refl {
+      padding: 16px 20px;
+    }
+    & .yr-six {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) calc(var(--fold) - 28px) repeat(3, minmax(0, 1fr));
+    }
+    & .yr-six > div:nth-child(4) {
+      grid-column: 5;
+    }
+
+    /* ---------- The back of the book ---------- */
+    & .view-header {
+      margin: 0;
+    }
+    & > .search-view > .view-header {
+      grid-row: 1 / span 30;
+      grid-column: 1;
+    }
+    & > .search-view > :not(.view-header, .modal-backdrop) {
+      grid-column: 2;
+      margin: 0;
+    }
+    & > .search-view .gl-search-field {
+      width: 100%;
+      max-width: none;
+    }
+    & > .settings-view > * {
+      grid-column: 1 / -1;
+    }
+    & .view-header .eyebrow {
+      display: none;
+    }
+    & .view-header h1 {
+      font-size: 48px;
+    }
+    & .sc-grid {
+      max-width: none;
+    }
+    & .hb-index h2 {
+      margin: 0 0 10px;
+      font-family: var(--font-hand);
+      font-size: 40px;
+      font-weight: 400;
+      line-height: 1.2;
+    }
+    & .hb-index ol {
+      columns: 2;
+      column-gap: 40px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .hb-index li {
+      break-inside: avoid;
+    }
+    & .hb-index button {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      width: 100%;
+      min-height: 32px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--hb-ink);
+      font-family: var(--font-serif);
+      font-size: 18px;
+      text-align: left;
+      cursor: pointer;
+    }
+    & .hb-index button:hover {
+      color: var(--accent);
+    }
+    & .hb-index i {
+      flex: 1;
+      border-bottom: 2px dotted rgba(91, 58, 36, 0.45);
+    }
+    & .hb-index b {
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+/* Smaller windows: narrower margins. It stays an open book, a page on each side. */
+@media screen and (min-width: 761px) and (max-width: 1240px) {
+  :root[data-journal] .in-book .main:not(#hb) {
+    --fold: 44px;
+    --edge: 28px;
+
+    & .jb-book {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .jb-book > .is-left {
+      padding-right: 34px;
+    }
+    & .jb-book > .is-right {
+      --margin: 40px;
+      padding-right: 22px;
+      padding-left: 52px;
+    }
+    & .jg-desk {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      column-gap: 30px;
+      padding-right: 22px;
+    }
+    & .jg-desk > aside {
+      grid-area: 1 / 2;
+      margin: 0;
+    }
+    & .notes-layout {
+      grid-template-columns: minmax(210px, 0.6fr) minmax(0, 1fr);
+    }
+    & .recipes-layout {
+      grid-template-columns: minmax(240px, 0.7fr) minmax(0, 1fr);
+    }
+    & .sc-grid {
+      grid-template-columns: 250px minmax(0, 1fr);
+    }
+  }
+}
+

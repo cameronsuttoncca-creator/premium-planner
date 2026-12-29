@@ -2,7 +2,7 @@
 // from the trip plan, and each paper opens the plan at its own part. The map is a drawing, not a map of the place.
 
 import { daysBetween, fromDateKey } from '../lib/dates'
-import { firstFlight, hotelDates, planActivities } from '../lib/itinerary'
+import { firstFlight, hotelDates, planActivities, shortTimes } from '../lib/itinerary'
 import { bookedChange, rulerMarks, torn, tripBookings, tripDay } from '../lib/journalTrip'
 import { formatMoney } from '../lib/money'
 import { TRIP_STATUSES, tripCostBar, tripCountdown, tripDays } from '../lib/travel'
@@ -103,19 +103,27 @@ function Ruler({ bar }) {
   const filled = (bar.total / whole) * 100
   const over = bar.total > bar.budget
   const usd = (n) => formatMoney(n, { whole: true })
+  const says = `${formatMoney(bar.total)} planned of the ${formatMoney(bar.budget)} budget`
   return (
-    <div className={`js-ruler ${over ? 'is-over' : ''}`} role="img" aria-label={`${formatMoney(bar.total)} planned of the ${formatMoney(bar.budget)} budget`} data-testid="js-ruler">
-      <i style={{ width: `${filled}%` }} />
-      {rulerMarks(whole).map((n) => {
-        const at = (n / whole) * 100
-        return (
-          <span key={n} className={`${n === 0 ? 'is-first' : ''} ${at < filled - 1 ? 'is-in' : ''}`} style={{ left: `${at}%` }}>
-            {usd(n)}
-          </span>
-        )
-      })}
-      <span className={`is-last ${filled > 99 ? 'is-in' : ''}`}>{usd(whole)}</span>
-      {over && <b style={{ left: `${(bar.budget / whole) * 100}%` }} title={`Budget ${formatMoney(bar.budget)}`} />}
+    <div className="js-budget" data-note="Trip budget">
+      {/* Only on its note, where there is nothing else beside it. */}
+      <div className="js-budget-says" aria-hidden="true">
+        <b>Trip budget</b>
+        <span>{says}</span>
+      </div>
+      <div className={`js-ruler ${over ? 'is-over' : ''}`} role="img" aria-label={says} data-testid="js-ruler">
+        <i style={{ width: `${filled}%` }} />
+        {rulerMarks(whole).map((n) => {
+          const at = (n / whole) * 100
+          return (
+            <span key={n} className={`${n === 0 ? 'is-first' : ''} ${at < filled - 1 ? 'is-in' : ''}`} style={{ left: `${at}%` }}>
+              {usd(n)}
+            </span>
+          )
+        })}
+        <span className={`is-last ${filled > 99 ? 'is-in' : ''}`}>{usd(whole)}</span>
+        {over && <b style={{ left: `${(bar.budget / whole) * 100}%` }} title={`Budget ${formatMoney(bar.budget)}`} />}
+      </div>
     </div>
   )
 }
@@ -145,7 +153,7 @@ export function TripScrapbook({ trip, today, onPlan, onEdit, onChange, children 
   return (
     <section className="js-spread" aria-label={`Next trip: ${trip.name}`} data-testid="trip-card">
       <div className="js-left">
-        <Scrap seed={3} className="js-title">
+        <Scrap seed={3} className="js-title" data-whole data-stays>
           <h1 className={long} data-testid="travel-subtitle">
             <span className="visually-hidden">Next trip: </span>
             {trip.name}
@@ -156,7 +164,7 @@ export function TripScrapbook({ trip, today, onPlan, onEdit, onChange, children 
             <span className={`trip-status is-${trip.status}`}>{TRIP_STATUSES.find((s) => s.id === trip.status)?.label ?? trip.status}</span>
           </p>
         </Scrap>
-        <div className="js-map-row">
+        <div className="js-map-row" data-whole data-stays>
           <Scrap seed={7} className="js-map">
             <DrawnMap />
             <span className="js-pen is-here" title={stay || trip.destination}>{stay || trip.destination.trim() || 'here!'}</span>
@@ -238,7 +246,7 @@ export function TripScrapbook({ trip, today, onPlan, onEdit, onChange, children 
               {first.items.slice(0, ROWS).map((x) => (
                 <li key={x.id}>
                   <span title={x.text}>{x.text}</span>
-                  <em>{x.time}</em>
+                  <em>{shortTimes(x.time)}</em>
                 </li>
               ))}
             </ul>

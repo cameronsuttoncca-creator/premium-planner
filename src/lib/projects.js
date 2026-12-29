@@ -210,9 +210,10 @@ export function projectPace(project, tasks, today) {
 /**
  * The days from today to a project's target date, laid out as a ruler (places are 0 to 100).
  * marks: up to 6 dates, evenly spaced; pins: the days with open tasks, named where there is room for it.
+ * `perLetter`: how much of the ruler one letter of a name takes up (more in handwriting).
  * null when there is no road to show: no target date, or it is today or past.
  */
-export function finishRuler(project, tasks, today) {
+export function finishRuler(project, tasks, today, perLetter = 0.85) {
   const days = project.targetDate ? daysBetween(today, project.targetDate) : 0
   if (days < 1) return null
   const at = (day) => (daysBetween(today, day) / days) * 100
@@ -226,7 +227,7 @@ export function finishRuler(project, tasks, today) {
     .map((day) => {
       const titles = byDay[day]
       const text = titles.length > 1 ? `${titles.length} tasks` : titles[0].length > 24 ? `${titles[0].slice(0, 23).trimEnd()}…` : titles[0]
-      const end = at(day) + text.length * 0.85 + 2
+      const end = at(day) + text.length * perLetter + 2
       const fits = at(day) >= room && end <= 96
       if (fits) room = end
       return { day, at: at(day), titles, label: fits ? text : null }

@@ -4,17 +4,17 @@
 
 import { addDays, daysBetween } from './dates'
 import { compareTasks, isOpen } from './tasks'
-import { startOfWeek } from './planner'
+import { startOfCalendarWeek } from './planner'
 
 const byDate = (a, b) => (a.dueDate === b.dueDate ? compareTasks(a, b) : a.dueDate < b.dueDate ? -1 : 1)
 
 /**
  * The countdown list: open tasks due after today, in date order, grouped by calendar week
- * (weeks start on Monday). → [{ id: 'week'|'next'|'later', label, tasks }], empty groups left out.
+ * (weeks start on Sunday). → [{ id: 'week'|'next'|'later', label, tasks }], empty groups left out.
  */
 export function countdownGroups(tasks, today) {
-  const nextMonday = addDays(startOfWeek(today), 7)
-  const afterNext = addDays(nextMonday, 7)
+  const nextSunday = addDays(startOfCalendarWeek(today), 7)
+  const afterNext = addDays(nextSunday, 7)
   const groups = [
     { id: 'week', label: 'This week', tasks: [] },
     { id: 'next', label: 'Next week', tasks: [] },
@@ -22,7 +22,7 @@ export function countdownGroups(tasks, today) {
   ]
   for (const t of tasks) {
     if (!isOpen(t) || !t.dueDate || t.dueDate <= today) continue
-    groups[t.dueDate < nextMonday ? 0 : t.dueDate < afterNext ? 1 : 2].tasks.push(t)
+    groups[t.dueDate < nextSunday ? 0 : t.dueDate < afterNext ? 1 : 2].tasks.push(t)
   }
   for (const g of groups) g.tasks.sort(byDate)
   return groups.filter((g) => g.tasks.length)

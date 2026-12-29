@@ -221,7 +221,7 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
       setAmount('')
     }
     return (
-      <section className={`card sheet-panel ${bare ? 'is-bare' : ''}`} data-testid="sheet-panel" aria-label={`${habit.name}, ${longDay(day)}`}>
+      <section className={`card sheet-panel ${bare ? 'is-bare' : ''}`} data-whole data-stays data-testid="sheet-panel" aria-label={`${habit.name}, ${longDay(day)}`}>
         <header className="sheet-panel-head">
           <div>
             <p className="eyebrow">{dayName}</p>
@@ -315,7 +315,7 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
   }
   const prog = dayProgress(routine, day)
   return (
-    <section className={`card sheet-panel ${bare ? 'is-bare' : ''}`} data-testid="sheet-panel" aria-label={`${routine.name}, ${longDay(day)}`}>
+    <section className={`card sheet-panel ${bare ? 'is-bare' : ''}`} data-whole data-stays data-testid="sheet-panel" aria-label={`${routine.name}, ${longDay(day)}`}>
       <header className="sheet-panel-head">
         <div>
           <p className="eyebrow">
@@ -536,7 +536,7 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
   )
   // The week and the history: the same in every look.
   const glance = (
-    <section className="nw-strip" aria-label="Habits at a glance">
+    <section data-whole className="nw-strip" aria-label="Habits at a glance">
       <div data-testid="sheet-habits-on-target">
         <span className="nw-label">Habits on target</span>
         <b>
@@ -569,8 +569,8 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
     <HabitHistory habits={active} routines={sortedRoutines} today={today} />
   ) : (
     <div className="nw-grid">
-      <div className="nw-main">
-        <section className="bl-card hr-week" aria-labelledby="sheet-week" data-testid="habit-sheet">
+      <div className="nw-main" data-papers>
+        <section data-stays data-of="habits" className="bl-card hr-week" aria-labelledby="sheet-week" data-testid="habit-sheet">
           <h2 className="nw-card-title">
             {monday === thisMonday ? 'This week' : 'That week'} <small className="hr-hint">Tap a square to log that day</small>
           </h2>
@@ -618,10 +618,12 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
             </table>
           </div>
         </section>
-        {showPanel && selHabit && dayPanel}
+        {showPanel && selHabit && !journal && dayPanel}
       </div>
-      <aside className="nw-side" aria-label="Routines">
-        <section className="bl-card hr-routines">
+      <aside className="nw-side" data-papers aria-label="Routines">
+        {/* In the book a habit's day opens on the right page, over the routines, so the week stays as it is. */}
+        {showPanel && selHabit && journal && dayPanel}
+        <section data-stays={showPanel && journal ? undefined : ''} data-of="routines" className="bl-card hr-routines" aria-label="Routines">
           <h2 className="nw-card-title">Routines</h2>
           {routines.length === 0 ? (
             <p className="section-empty">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
@@ -730,9 +732,10 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
         </>
       )}
       {journal && (
-        <DotPage onNavigate={onNavigate}>
-          <header className="jh-head">
-            <h1 data-testid="habits-headline">{view === 'month' ? `${fmt(`${month}-01`, { month: 'long' })} habits` : view === 'week' ? (monday === thisMonday ? 'This week' : 'That week') : 'Looking back'}</h1>
+        <DotPage>
+          <header className="jh-head" data-whole>
+            <h1 data-testid="habits-headline">{view === 'month' ? `${fmt(`${month}-01`, { month: 'long' })} habits` : view === 'week' ? (monday === thisMonday ? 'This week' : 'That week') : 'A year of habits'}</h1>
+            {view === 'week' && weekNav}
             {view === 'month' && month.slice(0, 4) !== thisMonth.slice(0, 4) && <span className="jh-year">{month.slice(0, 4)}</span>}
             {view === 'month' && (
               <div className="fc-monthnav" role="group" aria-label="Choose a month">
@@ -744,7 +747,7 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
                 </button>
               </div>
             )}
-            <div className="jh-tools">
+            <div className="jh-tools" data-whole>
               <div className="view-switch" role="group" aria-label="Habits view">
                 {[
                   ['month', 'Month'],
@@ -756,7 +759,6 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
                   </button>
                 ))}
               </div>
-              {weekNav}
               {addButtons}
             </div>
           </header>
