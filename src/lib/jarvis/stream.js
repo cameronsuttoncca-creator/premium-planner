@@ -1,4 +1,4 @@
-// Claude's answer as it's being written (Step 278). The planner doesn't show half an answer, since a look-up or a
+// Claude's answer as it's being written (Step 279). The planner doesn't show half an answer, since a look-up or a
 // change can still follow it, but it can already have the voice made for the first sentence.
 
 /** An answer that stopped halfway. */

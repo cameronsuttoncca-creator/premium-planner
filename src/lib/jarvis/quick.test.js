@@ -1,4 +1,4 @@
-// Automatic checks for answering sooner (Step 278). Run: npm test
+// Automatic checks for answering sooner (Step 279). Run: npm test
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claudeEvents, claudeStream } from '../../../tests/claudeStream.mjs'

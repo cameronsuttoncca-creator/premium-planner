@@ -58,7 +58,7 @@ Each search costs about 1 cent, from the same credit, and there can be at most 6
 
 ## Answering sooner
 
-This was added in Step 278. If the page in Part 3 shows `"version":6`, JARVIS works, but it can only start talking once Claude has written the whole answer. Do Part 2 once more, and it can get the first sentence's voice ready while the rest is still being written. Your key and the voice stay as they are.
+This was added in Step 279. If the page in Part 3 shows `"version":6`, JARVIS works, but it can only start talking once Claude has written the whole answer. Do Part 2 once more, and it can get the first sentence's voice ready while the rest is still being written. Your key and the voice stay as they are.
 
 ## Stopping it
 

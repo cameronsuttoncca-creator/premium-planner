@@ -4,7 +4,6 @@
 //
 // Money out is a negative amount, money in positive (the same as the spreadsheet's transactions).
 
-import { bankLink } from './bankFeed/saved'
 import { makeId } from './tasks'
 import { parseCsv, parseDate, rowText, SKIPPED_SHOWN, TYPES } from './budget'
 import { parseSignedAmount } from './money'
@@ -90,14 +89,14 @@ function markEdited(before, after) {
 
 /** Step 180: changing a transaction keeps what links it to a bank file or a bill payment. */
 function keepLinks(before, after) {
-  const old = new Map(before.transactions.filter((t) => t.bankText || t.billPayment || t.bankId).map((t) => [t.id, t]))
+  const old = new Map(before.transactions.filter((t) => t.bankText || t.billPayment).map((t) => [t.id, t]))
   if (!old.size) return after
   return {
     ...after,
     transactions: after.transactions.map((t) => {
       const was = old.get(t.id)
       if (!was || was === t) return t
-      return { ...t, ...(was.bankText ? { bankText: was.bankText, bankDate: was.bankDate || was.date } : {}), ...(was.billPayment ? { billPayment: was.billPayment } : {}), ...bankLink(was) }
+      return { ...t, ...(was.bankText ? { bankText: was.bankText, bankDate: was.bankDate || was.date } : {}), ...(was.billPayment ? { billPayment: was.billPayment } : {}) }
     }),
   }
 }

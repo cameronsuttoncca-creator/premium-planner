@@ -50,7 +50,6 @@ const PAGE_WORDS = {
   whichcard: 'cards|credit cards|card guide|which card',
   report: 'report|reports|monthly report',
   vault: 'vault|money vault',
-  bankfeed: 'bank feed',
   today: 'today|to do|to do list|to dos|tasks|task list',
   completed: 'done|completed|finished|finished tasks',
   projects: 'projects|project list',

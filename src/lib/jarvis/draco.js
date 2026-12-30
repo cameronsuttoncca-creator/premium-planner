@@ -46,7 +46,7 @@ function fetched(sentence, signal) {
 }
 
 /**
- * Have the beginning of an answer made while the rest is still being written (Step 278). sentences: those that are
+ * Have the beginning of an answer made while the rest is still being written (Step 279). sentences: those that are
  * whole. It waits until it's sure that this is the first part as inParts will make it. all: this is the whole answer.
  */
 export function getReady(sentences, signal, all = false) {

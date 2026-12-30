@@ -1,4 +1,4 @@
-// Looking things up before Claude asks for them (Step 278). Each time Claude looks something up, the question goes
+// Looking things up before Claude asks for them (Step 279). Each time Claude looks something up, the question goes
 // there and back once more, and you wait for it. When a question names a day, or something in the planner, it's plain
 // what it will look up first, so that goes along with the question. Only what the question itself is about.
 

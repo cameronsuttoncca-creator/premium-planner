@@ -2,7 +2,7 @@
 //
 //   POST /jarvis/ask    passes one question on to Claude, and gives back its answer
 //   POST /jarvis/speak  turns one sentence into sound, in the Draco voice
-//   { warm: true } to the first only checks the pass, so the first question doesn't wait for that (Step 278)
+//   { warm: true } to the first only checks the pass, so the first question doesn't wait for that (Step 279)
 //
 // Both need the planner's pass, like reminders do. What's asked and said is never stored or logged here: only how
 // many questions there were today is counted, so that nothing gone wrong can keep asking all day.
