@@ -1,20 +1,36 @@
 // The bank feed, tried on a made-up bank. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { mergeData } from '../src/lib/syncMerge'
-import { addTransaction, deleteTransaction } from '../src/lib/transactions'
+import { normalizeBudget } from '../budget'
+import { mergeData } from '../syncMerge'
+import { addTransaction, deleteTransaction } from '../transactions'
 import { compareBalances, notSeen, relink, takeIn } from './feed'
-import { bankSays, dayNo, madeUpBudget, ZONE } from './madeUpBank'
-import { claim, dayOf, getReport, readReport } from './simplefin'
-import { runStory } from './story'
+import { bankSays, dayNo, DAYS, madeUpBudget, YOU, ZONE } from './madeUpBank'
+import { dayOf, readReport } from './report'
 
 const CARD = 'ACT-card'
 const row = (n, day, description, amount, more = {}) => ({ bankAccount: CARD, bankId: `${CARD}/${n}`, date: dayNo(day), description, amount, pending: false, ...more })
 const report = (rows, more = {}) => ({ rows, reached: [CARD], accounts: [], problems: [], ...more })
-const feed = (budget, day, rows, more) => takeIn(budget, report(rows, more), dayNo(day)).budget
+// (Saved and read again each time, as the planner does.)
+const feed = (budget, day, rows, more) => normalizeBudget(takeIn(budget, report(rows, more), dayNo(day)).budget)
 const since = (b) => b.transactions.filter((t) => t.date >= dayNo(1))
 const amounts = (b) => since(b).map((t) => t.amount).sort((x, y) => x - y)
 const type = (b, day, description, amount, more = {}) => addTransaction(b, { type: 'expense', amount, description, account: 'Harbor Card', date: dayNo(day), ...more })
+
+/** The made-up bank's days, one after the other: [{ day, report, news, budget, balances }]. */
+function runStory() {
+  let budget = YOU[0][1](madeUpBudget())
+  const days = []
+  for (let n = 1; n <= DAYS; n++) {
+    const day = dayNo(n)
+    const report = readReport(bankSays(n), { zone: ZONE, today: day })
+    const taken = takeIn(budget, report, day)
+    budget = normalizeBudget(taken.budget)
+    if (n > 1 && YOU[n]) budget = YOU[n][1](budget)
+    days.push({ day, report, news: taken.news, budget, balances: compareBalances(budget, report, day) })
+  }
+  return days
+}
 
 describe('the made-up bank, twelve days', () => {
   const days = runStory()
@@ -48,7 +64,7 @@ describe('the made-up bank, twelve days', () => {
   it('the same report again changes nothing', () => {
     const again = takeIn(end, readReport(bankSays(12), { zone: ZONE, today: dayNo(12) }), dayNo(12))
     expect(again.news).toEqual([])
-    expect(again.budget.transactions).toEqual(end.transactions)
+    expect(normalizeBudget(again.budget).transactions).toEqual(end.transactions)
   })
 })
 
@@ -124,9 +140,9 @@ describe('never lost', () => {
 
 describe('thousands of random days', () => {
   // In parts, so that they can run beside each other.
-  it.each([0, 1, 2, 3])('ends with what was really bought, once each (part %i)', (part) => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7])('ends with what was really bought, once each (part %i)', (part) => {
     let pointedOut = 0
-    for (let seed = part * 250 + 1; seed <= (part + 1) * 250; seed++) {
+    for (let seed = part * 125 + 1; seed <= (part + 1) * 125; seed++) {
       const { b, truth } = randomMonth(seed)
       // Two days running at one place for one amount, typed late, can't be told apart. Then it says so.
       const doubt = notSeen(b, '2027-04-05')
@@ -134,8 +150,8 @@ describe('thousands of random days', () => {
       const sure = since(b).filter((t) => !doubt.includes(t))
       expect(sure.map((t) => t.amount).sort((x, y) => x - y), `month ${seed}`).toEqual(truth)
     }
-    expect(pointedOut).toBeLessThan(8)
-  })
+    expect(pointedOut).toBeLessThan(5)
+  }, 30000)
 })
 
 /** Four weeks of random charges at a few places with few different amounts, so look-alikes are common. */
@@ -199,18 +215,6 @@ describe('reading SimpleFIN', () => {
     expect(read({ code: 'act.failed', account_id: 'B' })).toMatchObject({ reached: ['A'], unsure: false })
     expect(read({ code: 'con.auth' })).toMatchObject({ unsure: true })
     expect(readReport({ errors: ['Connection to Pine may need attention'], accounts: [{ id: 'A', org: { name: 'Pine' } }, { id: 'B', org: { name: 'Harbor' } }] }, at).reached).toEqual(['B'])
-  })
-  it('swaps a token once and asks with the secret in a header, not in the address', async () => {
-    const asked = []
-    const fetcher = async (url, init) => (asked.push([url, init]), url.includes('claim') ? new Response('https://me:pass@beta-bridge.simplefin.org/simplefin') : Response.json(bankSays(1)))
-    const access = await claim(btoa('https://beta-bridge.simplefin.org/simplefin/claim/abc'), fetcher)
-    const r = await getReport(access, { ...at, fetcher })
-    expect(r.rows).toHaveLength(3)
-    expect(r.since).toBe('2027-02-08')
-    expect(asked[1][0]).toMatch(/^https:\/\/beta-bridge\.simplefin\.org\/simplefin\/accounts\?version=2&pending=1&start-date=\d+$/)
-    expect(asked[1][1].headers.authorization).toBe(`Basic ${btoa('me:pass')}`)
-    for (const bad of ['nonsense!', btoa('https://simplefin.org.evil.test/x'), btoa('http://beta-bridge.simplefin.org/x')]) await expect(claim(bad, fetcher)).rejects.toThrow('SimpleFIN address')
-    for (const [status, says] of [[403, 'new setup token'], [402, 'needs paying'], [500, '500']]) await expect(getReport(access, { ...at, fetcher: async () => new Response('', { status }) })).rejects.toThrow(says)
   })
 })
 

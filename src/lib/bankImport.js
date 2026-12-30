@@ -10,6 +10,7 @@
 // you said are not a match. Each row keeps the bank's own words (bankText), so the same row is
 // recognised in a later file even after you rename it (bankDate: the bank's day, when it's another one).
 
+import { bankLink } from './bankFeed/saved'
 import { payBill } from './bills'
 import { daysBetween } from './dates'
 import { makeId } from './tasks'
@@ -252,7 +253,7 @@ export function undoBillPayment(budget, paymentId) {
       if (x.billPayment === paymentId) return [{ ...x, type: 'expense', billPayment: '' }]
       if (x.id !== added) return [x]
       // Linked to a row of a bank file: the money did leave the account, so that row stays.
-      return x.bankText ? [{ ...makeTransaction({ ...x, id: makeId(), type: 'expense', description: x.bankText }, 'bank'), bankText: x.bankText, bankDate: x.bankDate }] : []
+      return x.bankText ? [{ ...makeTransaction({ ...x, id: makeId(), type: 'expense', description: x.bankText }, 'bank'), bankText: x.bankText, bankDate: x.bankDate, ...bankLink(x) }] : []
     }),
   }
 }

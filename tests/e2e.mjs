@@ -122,6 +122,7 @@ const NAV_ROUTES = {
   'Card Guide': ['Cards'],
   'Monthly Report': ['Reports'],
   'Money Vault': ['Reports', 'Money Vault'],
+  'Bank feed': ['Transactions', 'Bank feed'],
   Today: ['Today', 'To do'],
   Completed: ['Today', 'Done'],
   Planner: ['Calendar', 'Calendar'],
@@ -132,7 +133,7 @@ const NAV_ROUTES = {
   'Bucket List': ['Travel', 'Someday'],
 }
 // In the Heirloom (Step 242) there is no sidebar: a page is opened by its number.
-const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
+const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, 'Bank feed': 315, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
 async function openBook(pg = page) {
   await pg.locator('.hb-jump').waitFor({ state: 'attached' }) // hidden while the cover is shut
   if (await pg.getByTestId('heirloom-cover').count()) await pg.getByTestId('heirloom-cover').click()
@@ -540,7 +541,7 @@ await step('Delete from inside the edit form', async () => {
 // Step 206: on a phone, tap the section in the bottom bar, then the page in the row of buttons under the
 // title, then (for pages kept together) its tab. Settings is the gear on Home.
 const PHONE_PAGE = {
-  'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
+  'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], 'Bank feed': ['Wealth', 'Transactions', 'Bank feed'], Bills: ['Wealth', 'Bills'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
   'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'], 'Money Vault': ['Wealth', 'Reports', 'Money Vault'],
   Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Calendar', null, 'Calendar'], Upcoming: ['Calendar', null, 'Agenda'], 'Important Dates': ['Calendar', null, 'Dates'],
   Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
@@ -3037,7 +3038,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 56)
+  assert.equal((await stored()).version, 57)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10233,7 +10234,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 56)
+  assert.equal((await stored()).version, 57)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10528,7 +10529,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 56)
+  assert.equal(saved.version, 57)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10605,7 +10606,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 56)
+  assert.equal(saved.version, 57)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -13085,6 +13086,156 @@ await step('Money Vault (Step 262): page 313 of the Heirloom, with nothing to sc
   } finally {
     await own.close()
   }
+})
+
+// The Bank feed page (Step 276): off, with a made-up bank to try.
+const feedWindow = async (options = {}, { journal = false, look = 'wealth', budget = {} } = {}) => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`bank feed: ${e.message}`))
+  const asked = []
+  p.on('request', (r) => !r.url().startsWith(new globalThis.URL(URL).origin) && !/^(data|blob):/.test(r.url()) && asked.push(r.url()))
+  await p.clock.setFixedTime(new Date('2028-02-10T12:00:00'))
+  await p.addInitScript(([d, book]) => {
+    if (sessionStorage.getItem('seeded')) return
+    localStorage.setItem('premium-planner:data', d)
+    if (book) localStorage.setItem('premium-planner:journal-look', 'on')
+    sessionStorage.setItem('seeded', '1')
+  }, [JSON.stringify({ version: 56, settings: { name: 'Test', backupAuto: false, look, moneySource: 'app' }, tasks: [], projects: [], budget: { transactions: [{ id: 'mine', date: '2028-02-01', description: 'Test Noodle Bar', amount: -30, category: 'Eating out', account: 'Test Card', type: 'expense' }], ...budget } }), journal])
+  await p.goto(URL)
+  const m = p.locator('.main:not(.is-picture)')
+  return {
+    own, p, m, asked,
+    go: (name) => m.getByRole('button', { name, exact: true }).click(),
+    days: async (n) => {
+      for (let i = 0; i < n; i++) await m.getByRole('button', { name: 'Next day' }).click()
+    },
+    saved: async () => (await p.waitForTimeout(600), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+  }
+}
+
+await step('Bank feed (Step 276): it is off; the made-up bank can be tried, and nothing of it reaches your planner', async () => {
+  const { own, p, m, asked, go, days, saved, fits } = await feedWindow()
+  try {
+    await nav('Bank feed', p)
+    await m.getByRole('heading', { name: 'The bank feed is off' }).waitFor()
+    const before = await saved()
+    assert.equal(before.budget.bankFeed, undefined)
+    await p.screenshot({ path: `${OUT}/276-off.png` })
+    await go('Try it with a made-up bank')
+    assert.equal(await m.getByTestId('feed-link').count(), 3)
+    // Two banks' accounts can't be the same one of yours.
+    await m.getByLabel('Your account for Pine Savings (2002)').selectOption('Checking')
+    await m.getByRole('alert').getByText(/linked to the same account/).waitFor()
+    assert.ok(await m.getByRole('button', { name: 'Link 3 accounts' }).isDisabled())
+    await m.getByLabel('Your account for Pine Savings (2002)').selectOption('Savings')
+    await go('Link 3 accounts')
+    assert.deepEqual(await m.getByTestId('feed-news').allTextContents(), ['Northwind Payroll Dir Dep+$1,850.00New, Income', 'Fresh Fields−$64.12Matched to the one you entered, Groceries', 'Gull Coffee−$5.75Pending, Eating out'])
+    await days(1)
+    await m.getByLabel('Category for Luna Cantina').selectOption('Eating out')
+    await days(2)
+    await m.getByTestId('feed-news').filter({ hasText: 'Luna Cantina' }).first().getByText('Final, was $42.00, Eating out').waitFor()
+    await days(3)
+    await m.getByTestId('feed-problem').getByText('Pine Credit Union needs you to sign in again.').waitFor()
+    await days(2)
+    const doubt = m.getByTestId('feed-doubt')
+    await doubt.getByText('Corner Sandwiches').waitFor()
+    const card = m.getByTestId('feed-account').filter({ hasText: 'Harbor Card' })
+    await card.getByText('$12.00 apart').waitFor()
+    await go('Remove Corner Sandwiches')
+    await card.getByText('Matches').waitFor()
+    await go('Undo')
+    await go('Corner Sandwiches is right')
+    await doubt.waitFor({ state: 'detached' })
+    await fits()
+    await p.screenshot({ path: `${OUT}/276-computer.png`, fullPage: true })
+    await days(3)
+    await go('Start over')
+    assert.equal(await m.getByTestId('feed-link').count(), 3)
+    await go('Leave practice')
+    await m.getByRole('heading', { name: 'The bank feed is off' }).waitFor()
+    assert.deepEqual((await saved()).budget, before.budget, 'the practice changed nothing of yours')
+    assert.deepEqual(asked, [], 'and asked nothing of any other site')
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Bank feed (Step 276): once it is on, sorting and removing change your own planner, with its trash', async () => {
+  const account = { id: 'a1', name: 'Test Card', group: 'cards', balance: 0, start: { balance: 0, on: '2028-01-01', seen: [] } }
+  const row = (id, date, description, amount, more) => ({ id, date, description, amount, category: '', account: 'Test Card', type: 'expense', origin: 'bank', ...more })
+  const { own, p, m, saved, go } = await feedWindow({}, { look: 'navy', budget: {
+    accounts: { list: [account] },
+    transactions: [
+      { ...row('typed', '2028-01-20', 'Test Bakery', -9), origin: 'manual', category: 'Eating out' },
+      row('b1', '2028-02-02', 'Test Airline', -400, { bankId: 'B/1', bankText: 'TEST AIRLINE', bankDate: '2028-02-02' }),
+      row('b2', '2028-02-09', 'Test Diner', -20, { bankId: 'B/2', pending: true, bankText: 'TEST DINER', bankDate: '2028-02-09', category: 'Eating out' }),
+    ],
+    bankFeed: { on: true, links: { B: { account: 'Test Card', from: '2028-01-01' } }, seen: [], at: '2028-02-10', accounts: [{ id: 'B', name: 'Card 12', bank: 'Test Bank', balance: -400, on: '2028-02-10' }] },
+  } })
+  try {
+    await nav('Bank feed', p)
+    await m.getByRole('heading', { name: '2 things need you' }).waitFor()
+    await m.getByText('$9.00 apart').waitFor()
+    await m.getByLabel('Category for Test Airline').selectOption({ index: 1 })
+    await go('Remove Test Bakery')
+    await m.getByRole('heading', { name: 'All caught up' }).waitFor()
+    await m.getByText('Matches').waitFor()
+    const now = await saved()
+    assert.ok(now.budget.transactions.find((t) => t.id === 'b1').category)
+    assert.equal(now.budget.transactions.find((t) => t.id === 'b1').bankId, 'B/1')
+    assert.equal(now.budget.transactions.find((t) => t.id === 'b2').pending, true)
+    assert.equal(now.trash.length, 1)
+    await p.screenshot({ path: `${OUT}/276-on-dark.png`, fullPage: true })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Bank feed (Step 276): on a phone the accounts come first, and page 315 of the Heirloom has nothing to scroll', async () => {
+  const phone = async () => {
+    const { own, p, m, go, days, fits } = await feedWindow({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    try {
+      await phoneGo(p, 'Bank feed')
+      await go('Try it with a made-up bank')
+      assert.equal(await m.locator('.bf .bl-card h2').first().textContent(), 'Your accounts')
+      await fits()
+      await go('Link 3 accounts')
+      assert.equal(await m.locator('.bf .bl-card h2').first().textContent(), 'Needs you')
+      await days(8)
+      await fits()
+      await p.screenshot({ path: `${OUT}/276-phone.png`, fullPage: true })
+    } finally {
+      await own.close()
+    }
+  }
+  const book = async () => {
+    const { own, p, m, go, days } = await feedWindow({}, { journal: true })
+    const still = async (what) => {
+      let found
+      for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+      assert.equal(found.length, 0, `${what}: nothing scrolls (${found.slice(0, 4)})`)
+    }
+    try {
+      for (const size of [{ width: 1280, height: 820 }, { width: 1180, height: 820 }]) {
+        await p.setViewportSize(size)
+        await bookPage(315, p)
+        await still(`off at ${size.width}`)
+        await go('Try it with a made-up bank')
+        await still(`linking at ${size.width}`)
+        await go('Link 3 accounts')
+        await days(8)
+        await still(`day 9 at ${size.width}`)
+        await p.screenshot({ path: `${OUT}/276-heirloom-${size.width}.png` })
+        await go('Leave practice')
+      }
+    } finally {
+      await own.close()
+    }
+  }
+  await Promise.all([phone(), book()])
 })
 
 // The Job matcher (Step 263), with made-up marks and scores.
