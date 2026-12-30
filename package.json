@@ -1,7 +1,7 @@
 {
   "name": "premium-planner",
   "private": true,
-  "version": "0.249.0",
+  "version": "0.249.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:e2e:parts": "node tests/e2e-parts.mjs",
     "night-watch": "node scripts/night-watch.mjs",
+    "service:build": "node service/build.mjs",
     "connector:try": "node connector/try.mjs"
   },
   "dependencies": {

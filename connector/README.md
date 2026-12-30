@@ -1,8 +1,8 @@
-# Planner connector (a trial)
+# Planner connector
 
 Lets any Claude chat look at and change the planner: "add the dentist on Tuesday at 3 and move my reading to Wednesday".
 
-**This is a trial. The connector itself isn't published, and it has only ever run with a made-up planner.** The planner's side (Settings → Claude, Step 265) is in the app, switched off until you turn it on.
+**It's finished but not in use yet.** It runs inside the planner's sign-in service on Cloudflare (`worker.js` here joins the two). Setting it up is in [service/CLAUDE-SETUP.md](../service/CLAUDE-SETUP.md). After changing anything in this folder or in `service/worker.js`, run `npm run service:build`; a test fails if you forget.
 
 Try it on a computer with `npm run connector:try`. That starts it at `http://localhost:4320/mcp` with a made-up planner and a pretend Google, and forgets everything when stopped. The checks run with `npm test`.
 
@@ -26,10 +26,11 @@ There is no tool that deletes. `undo_change` only undoes what Claude did, and on
 
 You add the connector in Claude's settings once. It shows a page saying what Claude will and won't be able to do, then sends you to Google. Only the one allowed Google account gets in. The connector keeps nothing: Claude's key is Google's sign-in, locked so Claude can't read it. Each key lasts an hour and renews by itself. Removing the planner's access on your Google Account page stops it at once.
 
-## Before it could be used for real
+## What to know
 
-- **Done in Step 265:** the planner's side, and `driveStore.js`, which reads the window and leaves notes in the planner's hidden Drive folder. Both have only been tried with a pretend Drive.
+- **Same Worker as the sign-in service.** Both need the same Google secret. Google allows two secrets per app and shows each only once, so a second Worker could mean deleting one the planner uses. The connector answers its own addresses and leaves the rest alone.
+- **Same Google app as the planner.** Another one would get its own, empty hidden folder.
 - **Google's permission covers that whole hidden folder**, including the planner's sync copy. The connector's code doesn't open that file, but Google can't be told to forbid it.
-- **A second Worker in Cloudflare**, with its own secrets, and its address added in Google Cloud. `ALLOW_THIS_COMPUTER` must stay off there.
-- **Speed:** Cloudflare's free plan allows 10 ms of work per request. A crowded month (400 tasks, 80 of them daily) took 7 to 12 ms here.
-- **Not tried:** claude.ai itself, a phone, real Google sign-in, and Cloudflare.
+- **Speed:** Cloudflare's free plan allows 10 ms of work per request. In Cloudflare's own engine, a very crowded month (400 tasks, 80 of them daily) took about 10 ms from start to finish, of which about 3 is the test itself.
+- **Limits:** at most 40 changes wait at once. Reading them all takes 44 requests to Google, and the free plan allows 50.
+- **Tried:** the very file that gets pasted, in Cloudflare's engine (workerd), with a pretend Google and the real planner in a browser. **Not tried:** the Claude app, a phone, real Google, and Cloudflare itself.

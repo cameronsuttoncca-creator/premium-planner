@@ -5908,7 +5908,7 @@ async function useFakeGoogle(ctx) {
       return json(route, { items: fakeCal.events.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
     }
     // Step 265: the window and the notes, in the same hidden folder as the sync file.
-    if (path === '/drive/v3/files' && decodeURIComponent(req.url()).includes("'claude-'")) {
+    if (path === '/drive/v3/files' && req.url().includes('fields=files(id,name,createdTime)&orderBy=createdTime&')) {
       fakeClaude.asked++
       return json(route, { files: fakeClaude.files.map(({ id, name, createdTime }) => ({ id, name, createdTime })) })
     }

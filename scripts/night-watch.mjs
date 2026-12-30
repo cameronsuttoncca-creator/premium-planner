@@ -134,11 +134,12 @@ await check('Sign-in and reminders service', async () => {
   const res = await get(address)
   if (!res.ok) return problem('Sign-in and reminders service', `answers ${res.status}`)
   const now = await res.json()
-  const wanted = Number(readFileSync('service/worker.js', 'utf8').match(/^const VERSION = (\d+)/m)[1])
+  // The one without Claude's connector (worker.js), or the one with it (Step 266). Both are fine.
+  const wanted = ['service/worker.js', 'connector/worker.js'].map((file) => Number(readFileSync(file, 'utf8').match(/^const VERSION = (\d+)/m)[1]))
   if (!now.ready) problem('Sign-in and reminders service', 'is missing a setting')
   else if (now.reminders !== 'ready') problem('Sign-in and reminders service', `reminders say “${now.reminders}”`)
-  else if (now.version !== wanted) problem('Sign-in and reminders service', `runs version ${now.version}, the code is version ${wanted}`)
-  else ok('Sign-in and reminders service', `version ${now.version}, reminders ready`)
+  else if (!wanted.includes(now.version)) problem('Sign-in and reminders service', `runs version ${now.version}, the code is version ${wanted.join(' or ')}`)
+  else ok('Sign-in and reminders service', `version ${now.version}, reminders ready${now.claude ? `, Claude’s connector ${now.claude}` : ''}`)
 })
 
 // ---------- Backups ----------

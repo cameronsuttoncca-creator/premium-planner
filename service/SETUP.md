@@ -1,6 +1,6 @@
 # Setting up the sign-in service
 
-This keeps Premium Planner signed in to Google, and can send reminders to your phone while the app is closed (its own part below). Signing in takes about 15 minutes, once, on a computer.
+This keeps Premium Planner signed in to Google, can send reminders to your phone while the app is closed (its own part below), and can let Claude use the planner (`CLAUDE-SETUP.md`). Signing in takes about 15 minutes, once, on a computer.
 Button names in Google Cloud and Cloudflare change now and then, so look for the closest match.
 
 **Never put the Google secret in a chat, an email or this repository.** It goes from Google straight into Cloudflare.
@@ -10,7 +10,7 @@ Button names in Google Cloud and Cloudflare change now and then, so look for the
 1. Create a free account at https://dash.cloudflare.com and confirm your email.
 2. Open **Workers & Pages** (it may be under **Compute**) and create a Worker, starting from the "Hello World" example.
 3. Name it `planner-sign-in` and press **Deploy**.
-4. Press **Edit code**. Delete everything in the file, paste in all of `worker.js` from this folder, and press **Deploy**.
+4. Press **Edit code**. Delete everything in the file, paste in all of `paste-into-cloudflare.js` from this folder, and press **Deploy**.
 5. Note the Worker's address. It looks like `https://planner-sign-in.your-name.workers.dev`. This isn't a secret.
 
 ## Part 2: Google Cloud
@@ -55,7 +55,7 @@ This adds reminders to the same Worker. It takes about 10 minutes, once, and fit
 Your two secrets stay as they are.
 
 1. **The new code.** Open https://dash.cloudflare.com, then **Workers & Pages**, then `planner-sign-in`, and press **Edit code**.
-   Delete everything in the file, paste in all of the new `worker.js` from this folder, and press **Deploy**.
+   Delete everything in the file, paste in all of `paste-into-cloudflare.js` from this folder, and press **Deploy**.
 2. **The storage.** Go to **Storage & Databases → KV** and create a namespace called `planner-reminders`.
    Then go back to the Worker, open its **Bindings** (they may be under **Settings**), add a **KV namespace**, and fill in:
    - Variable name: `REMINDERS` (exactly, in capitals)
@@ -76,4 +76,4 @@ If a device is lost, open https://myaccount.google.com/connections, find the pla
 That ends the sign-in on every device; sign in again on the ones you still have.
 
 Reminders are separate. After removing the access above, sign in again on a device you still have, open **Settings → You → Reminders**, and press **Stop on other devices**.
-The lost phone can't sign up again, because the service asks Google first. This needs the service's code from Step 220 or later: its address shows `"version":3`.
+The lost phone can't sign up again, because the service asks Google first. This needs the service's code from Step 220 or later: its address shows `"version":3` or higher.

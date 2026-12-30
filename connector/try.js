@@ -13,7 +13,7 @@ const PORT = Number(settings.PORT) || 4320
 const AT = `http://localhost:${PORT}`
 const ZONE = 'America/Chicago'
 const today = () => todayIn(ZONE, new Date())
-const env = { SEALING_SECRET: crypto.randomUUID(), GOOGLE_CLIENT_ID: 'made-up', GOOGLE_CLIENT_SECRET: 'made-up', ALLOWED_EMAIL: 'made-up@example.com', ALLOW_THIS_COMPUTER: 'yes', GOOGLE_PAGE: `${AT}/pretend-google` }
+const env = { GOOGLE_CLIENT_ID: 'made-up', GOOGLE_CLIENT_SECRET: crypto.randomUUID(), ALLOWED_EMAIL: 'made-up@example.com', ALLOW_THIS_COMPUTER: 'yes', GOOGLE_PAGE: `${AT}/pretend-google` }
 
 let planner = madeUpPlanner(today())
 let notes = []
@@ -22,7 +22,7 @@ const store = {
   readNotes: async () => notes,
   addNote: async (note) => void (notes = [...notes, note]),
 }
-const pretendGoogle = async () => Response.json({ access_token: 'made-up', refresh_token: 'made-up', id_token: `x.${btoa(JSON.stringify({ aud: 'made-up', email: 'made-up@example.com', email_verified: true }))}.x` })
+const pretendGoogle = async () => Response.json({ access_token: 'made-up', refresh_token: 'made-up', scope: 'https://www.googleapis.com/auth/drive.appdata', id_token: `x.${btoa(JSON.stringify({ aud: 'made-up', email: 'made-up@example.com', email_verified: true }))}.x` })
 
 async function reply(request) {
   const url = new URL(request.url)

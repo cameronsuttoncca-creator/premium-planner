@@ -1,5 +1,5 @@
 // The planner connector: lets Claude look at and change the planner through the tools in tools.js.
-// A trial (see README.md): it isn't published anywhere, and only ever ran with made-up data.
+// worker.js runs it on Cloudflare, and try.js on this computer with made-up data. See README.md.
 //
 // It speaks MCP, the standard way Claude uses other software, and OAuth, the standard way to sign in.
 //   /mcp                 where Claude sends its requests. Nothing works without a valid key.
@@ -7,10 +7,12 @@
 //   /google              where Google sends you back
 //   /token, /register    what Claude uses to get and renew its key
 //
-// It keeps nothing. Claude's key is Google's sign-in locked (AES-GCM) with a secret only this service has,
-// so Claude can't read it, and removing the planner's access at Google ends every key.
 //
-// Settings: SEALING_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALLOWED_EMAIL.
+// It keeps nothing. Claude's key is Google's sign-in, locked (AES-GCM) with a key made from the Google secret
+// (as in service/worker.js), so Claude can't read it. Removing the planner's access at Google ends every key,
+// and so does replacing that secret.
+//
+// Settings: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALLOWED_EMAIL.
 
 import { Refusal, runTool, TOOLS } from './tools'
 
@@ -90,12 +92,12 @@ async function askYou(url, { env, now, origin }) {
   const resource = q.get('resource')
   if (q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !/^[\w-]{43}$/.test(challenge) || (resource && resource.replace(/\/$/, '') !== `${origin}/mcp` && resource.replace(/\/$/, '') !== origin)) return trouble('Claude’s request was missing something.')
   const browser = randomText()
-  const ticket = await seal('page', { ...back, challenge, browser: await sha256(browser), until: now + PAGE_LASTS }, env.SEALING_SECRET)
+  const ticket = await seal('page', { ...back, challenge, browser: await sha256(browser), until: now + PAGE_LASTS }, env.GOOGLE_CLIENT_SECRET)
   return page(
     200,
     'Let Claude use your planner?',
     `<p><strong>Claude will be able to</strong> see your tasks and calendar items, add new ones, move them, and tick tasks off. You can undo each change.</p>
-<p><strong>It won’t be able to</strong> see money, health, journal, notes or anything else, or delete what you made.</p>
+<p><strong>It isn’t given</strong> notes, health, your journal, tasks under Finance or titles with an amount in them, and it can’t delete what you made.</p>
 <p>What Claude looks up becomes part of that chat.</p>
 <form method="post" action="/authorize"><input type="hidden" name="ticket" value="${ticket}"><button>Continue to Google</button></form>`,
     { 'set-cookie': `${COOKIE}=${browser}; Path=/; Max-Age=${PAGE_LASTS}; Secure; HttpOnly; SameSite=Lax` },
@@ -106,7 +108,7 @@ async function askYou(url, { env, now, origin }) {
 
 /** The ticket, if it was made for this very browser: nobody can send you a link that skips the page above. */
 async function readTicket(ticket, request, { env, now }) {
-  const asked = await unseal('page', ticket ?? '', env.SEALING_SECRET, now)
+  const asked = await unseal('page', ticket ?? '', env.GOOGLE_CLIENT_SECRET, now)
   const browser = cookieIn(request)
   return asked && browser && asked.browser === (await sha256(browser)) ? asked : null
 }
@@ -144,9 +146,13 @@ async function backFromGoogle(url, request, ctx) {
   } catch {
     /* not said: refused below */
   }
-  if (!answer.ok || !answer.refresh_token || who.aud !== ctx.env.GOOGLE_CLIENT_ID || who.email_verified !== true || !sameAccount(who.email, ctx.env.ALLOWED_EMAIL)) return trouble('That isn’t the Google account this planner belongs to.')
+  if (answer.error === 'invalid_client') return trouble('Google didn’t accept the secret saved in Cloudflare. Check GOOGLE_CLIENT_SECRET there.')
+  if (!answer.ok || !answer.refresh_token) return trouble('Google didn’t finish signing you in.')
+  if (who.aud !== ctx.env.GOOGLE_CLIENT_ID || who.email_verified !== true || !sameAccount(who.email, ctx.env.ALLOWED_EMAIL)) return trouble('That isn’t the Google account this planner belongs to.')
+  // Google lets you leave a permission's box unticked.
+  if (!String(answer.scope).split(' ').includes(DRIVE_HIDDEN_FOLDER)) return trouble('Google didn’t give permission for the planner’s own folder in Drive. When Google asks, leave that box ticked.')
   const back = new URL(asked.redirect)
-  back.searchParams.set('code', await seal('code', { google: answer.refresh_token, redirect: asked.redirect, challenge: asked.challenge, until: ctx.now + CODE_LASTS }, ctx.env.SEALING_SECRET))
+  back.searchParams.set('code', await seal('code', { google: answer.refresh_token, redirect: asked.redirect, challenge: asked.challenge, until: ctx.now + CODE_LASTS }, ctx.env.GOOGLE_CLIENT_SECRET))
   back.searchParams.set('state', asked.state)
   back.searchParams.set('iss', ctx.origin)
   return goTo(back, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax` })
@@ -156,17 +162,17 @@ async function giveKey(request, { env, now }) {
   const f = new URLSearchParams(await request.text())
   let google
   if (f.get('grant_type') === 'authorization_code') {
-    const code = await unseal('code', f.get('code') ?? '', env.SEALING_SECRET, now)
+    const code = await unseal('code', f.get('code') ?? '', env.GOOGLE_CLIENT_SECRET, now)
     if (code && code.redirect === f.get('redirect_uri') && code.challenge === (await sha256(f.get('code_verifier') ?? ''))) google = code.google
   } else if (f.get('grant_type') === 'refresh_token') {
-    google = (await unseal('renew', f.get('refresh_token') ?? '', env.SEALING_SECRET, now))?.google
+    google = (await unseal('renew', f.get('refresh_token') ?? '', env.GOOGLE_CLIENT_SECRET, now))?.google
   } else return json(400, { error: 'unsupported_grant_type' })
   if (!google) return json(400, { error: 'invalid_grant' })
   return json(200, {
-    access_token: await seal('key', { google, until: now + KEY_LASTS }, env.SEALING_SECRET),
+    access_token: await seal('key', { google, until: now + KEY_LASTS }, env.GOOGLE_CLIENT_SECRET),
     token_type: 'Bearer',
     expires_in: KEY_LASTS,
-    refresh_token: await seal('renew', { google }, env.SEALING_SECRET),
+    refresh_token: await seal('renew', { google }, env.GOOGLE_CLIENT_SECRET),
     scope: SCOPE,
   })
 }
@@ -196,6 +202,9 @@ async function answerClaude(message, store, options) {
   return failure(id, -32601, 'Not something this connector does')
 }
 
+/** The addresses answered here. The rest belong to service/worker.js. */
+export const isForConnector = (pathname) => ['/mcp', '/authorize', '/google', '/token', '/register'].includes(pathname) || pathname.startsWith('/.well-known/')
+
 /**
  * `storeFor(googleAccess)` gives the window and the notes for that sign-in. Every request asks Google for
  * fresh access first, so a sign-in you removed stops working at once.
@@ -207,7 +216,9 @@ export async function handle(request, env, { storeFor, fetcher = fetch, clock = 
   const ctx = { env, origin, fetcher, now: Math.floor(ms / 1000) }
   const is = (method, path) => request.method === method && pathname === path
   try {
-    if (![env.SEALING_SECRET, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.ALLOWED_EMAIL].every(Boolean)) return json(503, { error: 'not-set-up' })
+    // Everything here is a secret on its way somewhere, so never over an open connection.
+    if (url.protocol !== 'https:' && env.ALLOW_THIS_COMPUTER !== 'yes') return json(403, { error: 'https-only' })
+    if (![env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.ALLOWED_EMAIL].every(Boolean)) return json(503, { error: 'not-set-up' })
     if (Number(request.headers.get('content-length')) > MAX_BODY) return json(413, { error: 'too-big' })
     if (request.method === 'GET' && ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(pathname)) return json(200, { resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: [SCOPE], bearer_methods_supported: ['header'], resource_name: 'Premium Planner' })
     if (is('GET', '/.well-known/oauth-authorization-server')) {
@@ -228,7 +239,7 @@ export async function handle(request, env, { storeFor, fetcher = fetch, clock = 
     const from = request.headers.get('origin')
     if (from && from !== 'https://claude.ai' && from !== origin) return json(403, { error: 'not-from-here' })
     const locked = () => json(401, { error: 'invalid_token' }, { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="${SCOPE}"` })
-    const key = await unseal('key', request.headers.get('authorization')?.match(/^Bearer ([\w-]+)$/i)?.[1] ?? '', env.SEALING_SECRET, ctx.now)
+    const key = await unseal('key', request.headers.get('authorization')?.match(/^Bearer ([\w-]+)$/i)?.[1] ?? '', env.GOOGLE_CLIENT_SECRET, ctx.now)
     if (!key) return locked()
     if (request.method !== 'POST') return json(405, { error: 'post-only' }, { allow: 'POST' })
     const version = request.headers.get('mcp-protocol-version')

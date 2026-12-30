@@ -1,5 +1,5 @@
 // What Claude can do through the connector, and the words it gets back. Every tool works on the window
-// (notes.js) with the notes still waiting added in, so Claude sees its own changes straight away.
+// (claudeNotes.js) with the notes still waiting added in, so Claude sees its own changes straight away.
 
 import { eventItems } from '../src/lib/calendarEvents'
 import { daysBetween, fromDateKey, isValidDateKey } from '../src/lib/dates'
@@ -212,7 +212,7 @@ export async function runTool(name, given, store, { now = new Date(), newId = ()
   const wrong = problemWith(tool.inputSchema, given)
   if (wrong) throw new Refusal(`${wrong} Nothing was changed.`)
   const [window, notes] = await Promise.all([store.readWindow(), store.readNotes()])
-  if (!window) throw new Refusal('The planner hasn’t shared anything with Claude yet. Open the planner first.')
+  if (!window) throw new Refusal('The planner isn’t sharing anything with Claude. The owner can switch it on in the planner, under Settings → Claude, and leave the planner open until it has synced.')
   const known = new Set(window.fromClaude.map((c) => c.id))
   const waiting = notes.filter((n) => !known.has(n.id))
   return tool.run({ store, now, newId, waiting, today: todayIn(window.zone, now), view: applyNotes(window, waiting) }, given)

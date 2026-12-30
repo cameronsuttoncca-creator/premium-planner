@@ -1,4 +1,5 @@
 // The planner's own small service. Runs on Cloudflare Workers, not in the app. Set-up steps: SETUP.md.
+// What gets pasted there is paste-into-cloudflare.js: this file with the connector for Claude added to it.
 //
 // 1. Staying signed in (Step 191). Google only gives a long-lasting sign-in to an app with a service
 //    that can keep a secret.
