@@ -3,10 +3,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBack } from '../../hooks/useBack'
-import { CloudFault, askClaude } from '../../lib/jarvis/cloud'
+import { CloudFault, askClaude, warmUp } from '../../lib/jarvis/cloud'
 import { COMMANDS, answer } from '../../lib/jarvis/commands'
-import { speakDraco } from '../../lib/jarvis/draco'
+import { getReady, speakDraco } from '../../lib/jarvis/draco'
 import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/jarvis/ears'
+import { fillPause, readyFillers } from '../../lib/jarvis/filler'
 import { retell, route, think } from '../../lib/jarvis/mind'
 import { DRACO, allowedBy, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
@@ -50,6 +51,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const [typed, setTyped] = useState('')
   const [waiting, setWaiting] = useState(null) // `start`, when the browser wants a tap before it may speak
   const [suggestions] = useState(() => { const all = tryNow(new Date().getHours()); return prefs.free ? [...all.slice(0, 2), ...TRY_FREELY] : all })
+  const [took, setTook] = useState('') // how long the last answer took, for "What Claude was given"
   const [note, setNote] = useState('') // why it isn't Claude, or Draco, just now
 
   const box = useRef(null)
@@ -115,16 +117,21 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     setNote((was) => `${was} ${why} This device’s own voice took over.`.trim())
   }
 
-  /** Say it (or only show it), lighting each word as it's reached. False when something else took over. */
-  const say = async ({ show, say: quietly, aloud }, mine) => {
+  const deviceVoice = (p) => ({ voice: p.mute ? null : pickVoice(readVoices(), p.voice, navigator.onLine !== false), rate: p.rate, pitch: p.pitch })
+
+  /** Say it (or only show it), lighting each word as it's reached. onStart: it can be heard. False when something else took over. */
+  const say = async ({ show, say: quietly, aloud }, mine, onStart = null) => {
     const p = now.current.prefs
     const { said, wordAt } = followAlong(show, aloud || p.amounts || p.mute ? show : quietly)
     setSaying(show)
     setLit(-1)
     become('speaking')
-    const device = { voice: p.mute ? null : pickVoice(readVoices(), p.voice, navigator.onLine !== false), rate: p.rate, pitch: p.pitch }
+    const device = deviceVoice(p)
+    let started = false
     const onWord = (i) => {
       if (mine !== job.current) return
+      if (!started) onStart?.()
+      started = true
       setLit((was) => Math.max(was, wordAt(i)))
       sphere.current?.word()
     }
@@ -159,24 +166,36 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
    * With "Talk freely" on: the planner's rules first, for what's quick or stays private, and else Claude. When Claude
    * can't be reached, the rules' own answer. Null when something else took over.
    */
-  const freely = async (said, ctx, by, mine) => {
-    const allow = allowedBy(now.current.prefs)
+  const freely = async (said, ctx, by, mine, beat) => {
+    const p = now.current.prefs
+    const allow = allowedBy(p)
     const ruled = route(said, ctx, allow)
     if (ruled.here) {
       const reply = retell(said, ctx, allow, ruled)
       if (reply) turns.current.push({ said, reply })
+      await beat
       return { ...ruled.out, hidden: ruled.hidden }
     }
     const stopper = new AbortController()
     asking.current = stopper
+    // Not after something it only happened to hear while it kept listening: that may not be for it.
+    const filler = p.fill && !p.mute && by !== 'again' ? fillPause({ name: ctx.name, draco: p.voice === DRACO, rate: p.rate, device: deviceVoice(p) }) : null
+    voice.current = filler
+    const onEarly = p.voice === DRACO && !p.mute ? (part, all) => getReady(followAlong(part.show, p.amounts ? part.show : part.say).said, stopper.signal, all) : null
     try {
-      const out = await think(said, { ctx, turns: turns.current, allow, overheard: by === 'again', ask: (q) => askClaude(q, stopper.signal) })
+      const out = await think(said, { ctx, turns: turns.current, allow, overheard: by === 'again', ask: (q, onText) => askClaude(q, stopper.signal, onText), onEarly })
+      if (mine !== job.current) return null
+      const claude = performance.now()
+      if (!out.quiet) onEarly?.(out, true)
+      await filler?.over()
       if (mine !== job.current) return null
       if (!out.quiet) turns.current.push({ said, reply: out.show.join(' '), did: out.did })
-      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what you asked JARVIS to remember.']] }
+      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what you asked JARVIS to remember.']], claude }
     } catch (e) {
       if (mine !== job.current) return null
       if (!(e instanceof CloudFault)) console.error(e)
+      await filler?.over()
+      if (mine !== job.current) return null
       setNote(`${e instanceof CloudFault ? e.message : 'Claude didn’t give an answer that can be used.'} These are the planner’s own answers.`)
       if (ruled.out.id) return ruled.out
       const sorry = ['I am afraid that is beyond me without Claude.']
@@ -196,13 +215,17 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     setProblem('')
     setAskEars(null)
     setNote('')
+    setTook('')
     become('thinking')
-    await wait(still ? 0 : 450)
+    // Quick answers wait a moment, so it's seen that it heard you. Claude is asked at once.
+    const from = performance.now()
+    const beat = wait(still ? 0 : 200)
+    if (!now.current.prefs.free) await beat
     if (mine !== job.current) return
     let out
     try {
       const ctx = { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, ...talk.current, pick }
-      out = now.current.prefs.free ? await freely(said, ctx, by, mine) : answer(said, ctx)
+      out = now.current.prefs.free ? await freely(said, ctx, by, mine, beat) : answer(said, ctx)
       if (!out || mine !== job.current) return
     } catch (e) {
       console.error(e)
@@ -225,7 +248,9 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
-    if (!(await say(out, mine))) return
+    const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
+    const onStart = out.claude ? () => setTook(`${seconds(performance.now() - from)} before it answered. Claude took ${seconds(out.claude - from)} of that${out.looks > 1 ? `, in ${out.looks} steps` : ''}.`) : null
+    if (!(await say(out, mine, onStart))) return
     if (out.go) return close(() => now.current.onGo(out.go))
     if (out.search) return close(() => now.current.onSearch(out.search))
     if (out.close) return close()
@@ -374,7 +399,9 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     // The canvas is made here, so a window drawn twice never shares one.
     const canvas = document.createElement('canvas')
     holder.current.append(canvas)
-    const { sphere: kind, colour } = now.current.prefs
+    const { sphere: kind, colour, free, voice: picked, fill, mute } = now.current.prefs
+    if (free || picked === DRACO) warmUp()
+    if (free && picked === DRACO && fill && !mute) readyFillers(now.current.read().name)
     sphere.current = createSphere(canvas, target.current, { sphere: kind, colour, still })
     setDrawn(Boolean(sphere.current))
     wake.current()
@@ -571,7 +598,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
           <details className="jv-sent" data-testid="jarvis-sent">
             <summary>What Claude was given</summary>
             <dl>
-              {sent.map(([what, given], i) => (
+              {[...sent, ...(took ? [['How long it took', took]] : [])].map(([what, given], i) => (
                 <div key={i}>
                   <dt>{what}</dt>
                   <dd>{readable(given)}</dd>

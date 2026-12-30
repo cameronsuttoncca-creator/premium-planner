@@ -43,7 +43,7 @@ export const PITCH = { min: 0.6, max: 1.2, step: 0.05 }
  * free: Claude leads the conversation (Step 274); freeMoney, freeHealth and the rest of REACH: what it may know and do besides (Step 277).
  * amounts: money amounts are said out loud too. wake: "Hey Jarvis" wakes it (Step 273). follow: after it answers something you said, it listens again.
  */
-export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, amounts: false, ears: null, parts: ALL_PARTS, morning: true, wake: false, follow: true, free: false, freeMoney: false, freeHealth: false, freeNotes: false, freeWeb: false, freeCalendar: false, freeDelete: false }
+export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, amounts: false, ears: null, parts: ALL_PARTS, morning: true, wake: false, follow: true, fill: true, free: false, freeMoney: false, freeHealth: false, freeNotes: false, freeWeb: false, freeCalendar: false, freeDelete: false }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback)
 const within = (v, { min, max }, fallback) => (typeof v === 'number' && v >= min && v <= max ? v : fallback)
@@ -66,6 +66,7 @@ export function cleanPrefs(raw) {
     morning: p.morning !== false,
     wake: p.wake === true,
     follow: p.follow !== false,
+    fill: p.fill !== false,
     free: p.free === true,
     ...Object.fromEntries(REACH.map((r) => [r.id, p[r.id] === true])),
   }

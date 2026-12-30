@@ -101,6 +101,7 @@ export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }
               )}
             </SettingsRow>
           ))}
+          <SettingsRow title="Say “One moment”" testId="jarvis-fill" note="When an answer takes longer than a moment, it says so instead of staying silent." control={<Switch on={prefs.fill} label="Say “One moment”" onChange={(fill) => setPrefs({ fill })} />} />
           <SettingsRow title="Cost this month" testId="jarvis-cost" note={spent.asks ? `${dollars(spent.cost)} on this device, worked out from what Claude read and wrote. The Claude Console has the exact bill.` : 'Nothing yet on this device.'} />
         </>
       )}

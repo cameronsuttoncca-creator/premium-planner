@@ -10,6 +10,7 @@
 import { fromDateKey, addDays, todayKey } from '../dates'
 import { formatTime } from '../time'
 import { clockKey } from '../dashboard'
+import { lookAhead } from './ahead'
 import { COMMANDS, answer } from './commands'
 import { memoryOf } from './memory'
 import { quiet } from './next'
@@ -137,15 +138,24 @@ export class NoAnswer extends Error {}
  * Returns an answer like commands.js gives, with did: [what was changed] and sent: [[what, text]], the look-ups.
  * Throws when there's no answer; nothing has been changed then.
  */
-export async function think(said, { ctx, turns = [], allow, overheard = false, ask }) {
+export async function think(said, { ctx, turns = [], allow, overheard = false, ask, onEarly = null }) {
   const { data, now, places, name, last, readGoogle } = ctx
   const desk = makeDesk({ data, now, places, last, allow, overheard, readGoogle })
   const system = rulesFor({ now, name, allow, memory: memoryOf(data) })
-  const messages = [...historyFor(turns), { role: 'user', content: `${said}\n\n(It is ${formatTime(clockKey(now))}.${overheard ? ' Heard while you were still listening after your last answer. If it clearly wasn’t meant for you, use stay_quiet.' : ''})` }]
+  const ahead = []
+  for (const [tool, input] of overheard ? [] : lookAhead(said, seen(data, allow), now)) {
+    const { text, wrong } = await desk.run(tool, input)
+    if (!wrong) ahead.push(`${tool} ${JSON.stringify(input)}: ${text}`)
+  }
+  const messages = [...historyFor(turns), { role: 'user', content: `${said}\n\n(It is ${formatTime(clockKey(now))}.${overheard ? ' Heard while you were still listening after your last answer. If it clearly wasn’t meant for you, use stay_quiet.' : ''})${ahead.length ? `\n\n(The planner looked this up for you already. Use it as if you had asked for it, ids included, and only look further if you need more.\n${ahead.join('\n')})` : ''}` }]
   let words = ''
   let sources = []
+  let looks = 0
+  // The voice for the first sentence can be made while the rest is still being written.
+  const early = (content) => onEarly && !content.some((b) => b?.type === 'tool_use') && onEarly(spoken(sentencesOf(answerIn(content.filter(Boolean)).words).slice(0, -1)))
   for (let look = 0; ; look++) {
-    const res = await ask({ system, tools: desk.tools, messages, ...(allow.web && { web: true }) })
+    looks += 1
+    const res = await ask({ system, tools: desk.tools, messages, ...(allow.web && { web: true }) }, early)
     if (res.stop_reason === 'refusal') return { id: 'mind', ...spoken(['I would rather leave that one alone.']), did: [], sent: desk.result().sent }
     const uses = res.content.filter((b) => b.type === 'tool_use')
     for (const b of res.content) if (b.type === 'server_tool_use') desk.fromWeb(String(b.input?.query ?? ''))
@@ -177,6 +187,7 @@ export async function think(said, { ctx, turns = [], allow, overheard = false, a
     id: 'mind',
     ...spoken(say),
     did: r.did,
+    looks,
     sent: r.sent,
     ...(sources.length ? { sources } : {}),
     ...(r.change ? { change: r.change } : {}),

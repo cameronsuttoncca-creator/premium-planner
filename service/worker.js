@@ -31,7 +31,7 @@ import { ask, jarvisStatus, speak } from './jarvis.js'
 const CLIENT_ID = '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com'
 const APP_URL = 'https://cameronsuttoncca-creator.github.io/premium-planner/'
 const GOOGLE = 'https://oauth2.googleapis.com/token'
-const VERSION = 5 // shown on the status page, to see which code is in place
+const VERSION = 6 // shown on the status page, to see which code is in place
 const MAX_BODY = 8000
 const MAX_LIST_BODY = 400_000 // the list of reminders
 const MAX_QUESTION = 1_000_000 // what JARVIS asks Claude, with what it looked up, web pages included
@@ -361,6 +361,7 @@ export async function handle(request, env, fetcher = fetch) {
     }
     if (!asked || typeof asked !== 'object') throw new Refused(400, 'bad-request')
     const answer = await action(asked, env, fetcher)
+    if (answer instanceof Response) return new Response(answer.body, { headers: { ...headers, 'content-type': answer.headers.get('content-type') } })
     if (answer instanceof ReadableStream) return new Response(answer, { headers: { ...headers, 'content-type': 'audio/mpeg' } })
     return reply(200, answer)
   } catch (e) {

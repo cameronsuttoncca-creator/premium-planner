@@ -21,7 +21,8 @@ function readQuestion({ system, tools, messages, web }) {
     output_config: { effort: "low" },
     cache_control: { type: "ephemeral" },
     // the same rules and tools go along every time: that part is then cheaper
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ttl: "1h" } }],
+    // (for an hour: talking comes in bursts)
     tools: [...tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })), ...web === true ? [WEB] : []],
     messages: messages.map(({ role, content }) => ({ role, content }))
   };
@@ -41,8 +42,23 @@ async function askedToday(kv, day) {
 }
 const keep = (kv, day, { n, web }) => kv?.put("asked", JSON.stringify({ day, n, web })).catch(() => {
 });
+function counting(tell) {
+  const decoder = new TextDecoder();
+  let end = "";
+  return new TransformStream({
+    transform(piece, out) {
+      out.enqueue(piece);
+      end = (end + decoder.decode(piece, { stream: true })).slice(-4e3);
+    },
+    async flush() {
+      const n = Number([...end.matchAll(/"web_search_requests":\s*(\d+)/g)].at(-1)?.[1] ?? 0);
+      if (n > 0) await tell(n);
+    }
+  });
+}
 async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   await letIn2(body.pass);
+  if (body.warm === true) return {};
   if (!env.ANTHROPIC_API_KEY) throw new Refused2(503, "no-key");
   const question = readQuestion(body);
   if (!question) throw new Refused2(400, "bad-request");
@@ -50,10 +66,12 @@ async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   const was = await askedToday(env.REMINDERS, day);
   if (was.n >= MOST_A_DAY) throw new Refused2(429, "enough-today");
   const now = { n: was.n + 1, web: was.web };
-  await keep(env.REMINDERS, day, now);
+  const counted = keep(env.REMINDERS, day, now);
+  const searched = (n) => keep(env.REMINDERS, day, { ...now, web: now.web + n });
   if (now.web >= MOST_SEARCHES && typeof question.messages.at(-1).content === "string") question.tools = question.tools.filter((t) => t !== WEB);
   let res;
   try {
+    if (body.stream === true) question.stream = true;
     res = await fetcher(CLAUDE$1, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY.trim(), "anthropic-version": "2026-10-21" },
@@ -63,10 +81,12 @@ async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   } catch {
     throw new Refused2(502, "claude-busy");
   }
+  await counted;
+  if (res.ok && res.body && /event-stream/.test(res.headers.get("content-type") ?? "")) return new Response(res.body.pipeThrough(counting(searched)), { headers: { "content-type": "text/event-stream" } });
   const answer2 = await res.json().catch(() => null);
   if (!res.ok || !Array.isArray(answer2?.content)) throw new Refused2(502, whyNot(res.ok ? 500 : res.status, answer2?.error?.message));
   const searches = answer2.usage?.server_tool_use?.web_search_requests;
-  if (searches > 0) await keep(env.REMINDERS, day, { ...now, web: now.web + searches });
+  if (searches > 0) await searched(searches);
   return { content: answer2.content, stop_reason: answer2.stop_reason, usage: answer2.usage };
 }
 async function speak({ pass, text: text2 }, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
@@ -86,7 +106,7 @@ const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? "ready" : "no-k
 const CLIENT_ID = "285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com";
 const APP_URL = "https://cameronsuttoncca-creator.github.io/premium-planner/";
 const GOOGLE = "https://oauth2.googleapis.com/token";
-const VERSION$1 = 5;
+const VERSION$1 = 6;
 const MAX_BODY$1 = 8e3;
 const MAX_LIST_BODY = 4e5;
 const MAX_QUESTION = 1e6;
@@ -365,6 +385,7 @@ async function handle$1(request, env, fetcher = fetch) {
     }
     if (!asked || typeof asked !== "object") throw new Refused(400, "bad-request");
     const answer2 = await action(asked, env, fetcher);
+    if (answer2 instanceof Response) return new Response(answer2.body, { headers: { ...headers, "content-type": answer2.headers.get("content-type") } });
     if (answer2 instanceof ReadableStream) return new Response(answer2, { headers: { ...headers, "content-type": "audio/mpeg" } });
     return reply(200, answer2);
   } catch (e) {
@@ -1418,7 +1439,7 @@ async function handle(request, env, { storeFor, fetcher = fetch, clock: clock2 =
     return json(500, { error: "problem" });
   }
 }
-const VERSION = 6;
+const VERSION = 7;
 const worker = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);

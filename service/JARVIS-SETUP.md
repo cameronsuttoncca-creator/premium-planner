@@ -31,7 +31,7 @@ This is separate from a Claude subscription.
 2. Open **Bindings** (it may be under **Settings**), press **Add**, choose **Workers AI**, and name it `AI` (exactly, in capitals). Press **Deploy** if it asks.
 3. Open https://planner-sign-in.cameron-sutton-cca.workers.dev. It should show all of these:
 
-   `"version":6` `"ready":true` `"jarvis":"ready"` `"voice":"ready"` `"web":"ready"`
+   `"version":7` `"ready":true` `"jarvis":"ready"` `"voice":"ready"` `"web":"ready"`
 
    - `"jarvis":"no-key"`: the name in step 1 isn't exactly `ANTHROPIC_API_KEY`.
    - `"voice":"no-voice"`: the name in step 2 isn't exactly `AI`.
@@ -52,9 +52,13 @@ Notes and journal, money, health, the web, Google Calendar and deleting are all 
 
 ## Searching the web
 
-This was added later (Step 277). If you set up JARVIS before that, do Part 2 once more: the page in Part 3 then shows `"version":6` and `"web":"ready"`. Your key and the voice stay as they are.
+This was added later (Step 277). If you set up JARVIS before that, do Part 2 once more: the page in Part 3 then shows `"version":7` and `"web":"ready"`. Your key and the voice stay as they are.
 
 Each search costs about 1 cent, from the same credit, and there can be at most 60 a day. If JARVIS says that web search is switched off, switch it on at https://platform.claude.com/settings/capabilities.
+
+## Answering sooner
+
+This was added in Step 278. If the page in Part 3 shows `"version":6`, JARVIS works, but it can only start talking once Claude has written the whole answer. Do Part 2 once more, and it can get the first sentence's voice ready while the rest is still being written. Your key and the voice stay as they are.
 
 ## Stopping it
 

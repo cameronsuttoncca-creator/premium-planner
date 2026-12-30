@@ -2,6 +2,7 @@
 //
 //   POST /jarvis/ask    passes one question on to Claude, and gives back its answer
 //   POST /jarvis/speak  turns one sentence into sound, in the Draco voice
+//   { warm: true } to the first only checks the pass, so the first question doesn't wait for that (Step 278)
 //
 // Both need the planner's pass, like reminders do. What's asked and said is never stored or logged here: only how
 // many questions there were today is counted, so that nothing gone wrong can keep asking all day.
@@ -45,7 +46,7 @@ export function readQuestion({ system, tools, messages, web }) {
     max_tokens: LONGEST_ANSWER,
     output_config: { effort: 'low' },
     cache_control: { type: 'ephemeral' }, // the same rules and tools go along every time: that part is then cheaper
-    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }], // (for an hour: talking comes in bursts)
     tools: [...tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })), ...(web === true ? [WEB] : [])],
     messages: messages.map(({ role, content }) => ({ role, content })),
   }
@@ -69,9 +70,29 @@ async function askedToday(kv, day) {
 }
 const keep = (kv, day, { n, web }) => kv?.put('asked', JSON.stringify({ day, n, web })).catch(() => {}) // too many at once: this one isn't counted
 
-/** `Refused` and `letIn(pass)` come from worker.js. */
+/** Passes the answer on as it's written, and at the end tells how many web searches it took. */
+function counting(tell) {
+  const decoder = new TextDecoder()
+  let end = '' // the counts are in the last piece but one
+  return new TransformStream({
+    transform(piece, out) {
+      out.enqueue(piece)
+      end = (end + decoder.decode(piece, { stream: true })).slice(-4000)
+    },
+    async flush() {
+      const n = Number([...end.matchAll(/"web_search_requests":\s*(\d+)/g)].at(-1)?.[1] ?? 0)
+      if (n > 0) await tell(n)
+    },
+  })
+}
+
+/**
+ * `Refused` and `letIn(pass)` come from worker.js. With stream: true the answer comes as Claude writes it, as a
+ * Response; otherwise all at once.
+ */
 export async function ask(body, env, fetcher, { Refused, letIn }) {
   await letIn(body.pass)
+  if (body.warm === true) return {}
   if (!env.ANTHROPIC_API_KEY) throw new Refused(503, 'no-key')
   const question = readQuestion(body)
   if (!question) throw new Refused(400, 'bad-request')
@@ -79,11 +100,13 @@ export async function ask(body, env, fetcher, { Refused, letIn }) {
   const was = await askedToday(env.REMINDERS, day)
   if (was.n >= MOST_A_DAY) throw new Refused(429, 'enough-today')
   const now = { n: was.n + 1, web: was.web }
-  await keep(env.REMINDERS, day, now)
+  const counted = keep(env.REMINDERS, day, now) // at the same time as Claude is asked: it needn't wait for this
+  const searched = (n) => keep(env.REMINDERS, day, { ...now, web: now.web + n })
   // Only at the start of a question: in the middle of one, Claude wants the same tools as before.
   if (now.web >= MOST_SEARCHES && typeof question.messages.at(-1).content === 'string') question.tools = question.tools.filter((t) => t !== WEB)
   let res
   try {
+    if (body.stream === true) question.stream = true
     res = await fetcher(CLAUDE, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY.trim(), 'anthropic-version': '2026-10-21' },
@@ -93,10 +116,12 @@ export async function ask(body, env, fetcher, { Refused, letIn }) {
   } catch {
     throw new Refused(502, 'claude-busy')
   }
+  await counted
+  if (res.ok && res.body && /event-stream/.test(res.headers.get('content-type') ?? '')) return new Response(res.body.pipeThrough(counting(searched)), { headers: { 'content-type': 'text/event-stream' } })
   const answer = await res.json().catch(() => null)
   if (!res.ok || !Array.isArray(answer?.content)) throw new Refused(502, whyNot(res.ok ? 500 : res.status, answer?.error?.message))
   const searches = answer.usage?.server_tool_use?.web_search_requests
-  if (searches > 0) await keep(env.REMINDERS, day, { ...now, web: now.web + searches })
+  if (searches > 0) await searched(searches)
   return { content: answer.content, stop_reason: answer.stop_reason, usage: answer.usage }
 }
 

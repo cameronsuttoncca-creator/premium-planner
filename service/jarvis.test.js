@@ -1,6 +1,7 @@
 // Automatic checks for JARVIS's part of the service, with a pretend Google, Claude and voice. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
+import { claudeStream } from '../tests/claudeStream.mjs'
 import { whyNot } from './jarvis'
 import { handle } from './worker'
 
@@ -24,7 +25,7 @@ async function pretend({ claude = [REPLY, 200], google = {}, ...more } = {}) {
     }
     asked.claude.push({ url, headers: init.headers, body: JSON.parse(init.body) })
     if (claude === 'down') throw new Error('no')
-    return Response.json(claude[0], { status: claude[1] })
+    return asked.claude.at(-1).body.stream && claude[1] === 200 ? claudeStream(claude[0]) : Response.json(claude[0], { status: claude[1] })
   }
   const env = {
     GOOGLE_CLIENT_SECRET: 'made-up',
@@ -58,7 +59,7 @@ describe('asking Claude', () => {
   })
   it('fixes the model and the length, and takes no tools but the planner’s own', async () => {
     const s = await pretend()
-    await s.ask({ ...QUESTION, model: 'something-dearer', max_tokens: 100000, stream: true, tools: [{ ...TOOL, type: 'web_search_20260318', cache_control: {} }] })
+    await s.ask({ ...QUESTION, model: 'something-dearer', max_tokens: 100000, stream: 'yes', tools: [{ ...TOOL, type: 'web_search_20260318', cache_control: {} }] })
     const { body } = s.asked.claude[0]
     expect(body.model).not.toBe('something-dearer')
     expect(body.max_tokens).toBeLessThan(5000)
@@ -98,6 +99,23 @@ describe('asking Claude', () => {
     ended.google.error = 'invalid_grant'
     ended.google.access_token = undefined
     expect(await why(await ended.ask())).toEqual([401, 'signed-out'])
+  })
+  it('passes the answer on as it’s written when asked to, and still counts the web searches', async () => {
+    const answer = { ...REPLY, usage: { ...REPLY.usage, server_tool_use: { web_search_requests: 2 } } }
+    const s = await pretend({ claude: [answer, 200] })
+    const res = await s.ask({ ...QUESTION, stream: true })
+    expect([res.status, res.headers.get('content-type'), res.headers.get('access-control-allow-origin')]).toEqual([200, 'text/event-stream', APP])
+    expect(await res.text()).toBe(await claudeStream(answer).text())
+    expect(JSON.parse(s.env.REMINDERS.kept.get('asked'))).toMatchObject({ n: 1, web: 2 })
+    expect(await why(await (await pretend({ claude: [{ error: { message: 'invalid' } }, 401] })).ask({ ...QUESTION, stream: true }))).toEqual([502, 'wrong-key'])
+  })
+  it('only checks the pass when JARVIS wakes, without asking Claude or counting it', async () => {
+    const s = await pretend()
+    expect([(await s.post('/jarvis/ask', { pass: s.pass, warm: true })).status, s.asked.google]).toEqual([200, 2])
+    expect([s.asked.claude, s.env.REMINDERS.kept.size]).toEqual([[], 0])
+    await s.ask()
+    expect(s.asked.google, 'the question needn’t wait for Google').toBe(2)
+    expect(await why(await s.post('/jarvis/ask', { pass: 'made-up', warm: true }))).toEqual([401, 'signed-out'])
   })
   it('says why it can’t', async () => {
     const refusal = (message) => ({ type: 'error', error: { type: 'x', message } })

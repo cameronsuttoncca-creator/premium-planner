@@ -8,7 +8,7 @@ import { CloudFault, WHY, fetchVoice } from './cloud'
 import { shortenPauses } from './pauses'
 import { getPlayer, speak } from './voice'
 
-const PACE = 1.12 // it speaks slower by itself than the voices the speed in Settings was made for
+export const PACE = 1.12 // it speaks slower by itself than the voices the speed in Settings was made for
 const SHORT = 40 // letters: a first sentence like "Very good, Sir." is over before the rest is there, so it isn't sent alone
 const LONG = 600 // letters in one sound: a long one takes longer to make
 const KEEP = 30 // what it says often isn't made twice
@@ -31,10 +31,13 @@ export function inParts(sentences) {
   return parts
 }
 
+/** Words as a sound that's ready to play. */
+export const makeSound = (words, signal) => fetchVoice(words, signal).then(shortenPauses)
+
 function fetched(sentence, signal) {
   if (Date.now() < restUntil) return Promise.reject(new CloudFault(why))
   if (!kept.has(sentence)) {
-    const coming = fetchVoice(sentence, signal).then(shortenPauses)
+    const coming = makeSound(sentence, signal)
     kept.set(sentence, coming)
     coming.catch(() => kept.delete(sentence))
     if (kept.size > KEEP) kept.delete(kept.keys().next().value)
@@ -42,8 +45,17 @@ function fetched(sentence, signal) {
   return kept.get(sentence)
 }
 
+/**
+ * Have the beginning of an answer made while the rest is still being written (Step 278). sentences: those that are
+ * whole. It waits until it's sure that this is the first part as inParts will make it. all: this is the whole answer.
+ */
+export function getReady(sentences, signal, all = false) {
+  const first = inParts(sentences)[0]?.join(' ') ?? ''
+  if (first && (all || first.length >= SHORT)) fetched(first, signal).catch(() => {})
+}
+
 /** Plays one sound to its end. onPart(0 to 1) as it goes. Gives false when it can't be played. */
-function playOne(sound, rate, onPart, signal) {
+export function playOne(sound, rate, onPart, signal) {
   return new Promise((done) => {
     const p = getPlayer()
     const url = URL.createObjectURL(sound)
@@ -66,6 +78,7 @@ function playOne(sound, rate, onPart, signal) {
     p.preservesPitch = true
     p.playbackRate = rate
     p.play().then(() => {
+      onPart(0)
       timer = setInterval(() => p.duration > 0 && onPart(p.currentTime / p.duration), 60)
     }, () => signal.aborted || end(false))
   })

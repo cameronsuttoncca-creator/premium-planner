@@ -3,6 +3,7 @@
 // there, so that is asked for first; sending it out only ever happens after you've said yes to that ('online').
 
 const LANG = 'en-US'
+const SAID_IT_MS = 1400 // no new word for this long: that was all
 const Recogniser = () => globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null
 
 export const canHear = () => Boolean(Recogniser())
@@ -48,15 +49,20 @@ export function listen({ how, onText = () => {}, onSound = () => {} }) {
   let text = ''
   let problem = null
   let dropped = false
+  let still = null
   const done = new Promise((resolve) => {
     r.onresult = (e) => {
       text = [...e.results].map((x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim()
       onText(text)
+      // Some browsers wait for seconds before they're sure you've finished.
+      clearTimeout(still)
+      if (text) still = setTimeout(() => r.stop(), SAID_IT_MS)
     }
     r.onspeechstart = () => onSound(true)
     r.onspeechend = () => onSound(false)
     r.onerror = (e) => (problem = e.error)
     r.onend = () => {
+      clearTimeout(still)
       onSound(false)
       resolve(dropped ? { problem: 'aborted' } : text ? { text } : { problem: problem ?? 'no-speech' })
     }

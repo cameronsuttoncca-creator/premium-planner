@@ -608,7 +608,8 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         words = e instanceof Problem ? e.message : 'The planner could not do that. Nothing was changed by it.'
         wrong = true
       }
-      sent.push([tool ? tool.label(asked) : name, words])
+      const given = [tool ? tool.label(asked) : name, words]
+      if (!sent.some((s) => s[0] === given[0] && s[1] === given[1])) sent.push(given) // the same twice is shown once
       return { text: words, wrong }
     },
     /** Claude has read web pages for this question. words: what it looked for. */
