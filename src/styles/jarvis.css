@@ -305,6 +305,17 @@
 .jv-ask button:hover {
   background: rgba(var(--jv), 0.18);
 }
+.jv-aloud {
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border: 0;
+  background: none;
+  color: rgb(var(--jv));
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .jv .jv-main {
   border-color: transparent;
   background: rgb(var(--jv));

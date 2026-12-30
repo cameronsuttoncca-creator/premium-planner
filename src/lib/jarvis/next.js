@@ -38,7 +38,7 @@ export const listed = (names) => (names.length < 2 ? names.join('') : `${names.s
 export const someOf = (names, most = 3) => (names.length > most ? listed([...names.slice(0, most - 1), `${names.length - most + 1} more`]) : listed(names))
 
 /** An amount in a title is shown, never said out loud. */
-export const quiet = (text) => text.replace(/[$€£¥]\s*\d[\d,]*(\.\d+)?|\d[\d,]*(\.\d+)?\s*(dollars?|bucks|usd)\b/gi, 'an amount')
+export const quiet = (text) => text.replace(/[−-]?[$€£¥]\s*\d[\d,]*(\.\d+)?|\d[\d,]*(\.\d+)?\s*(dollars?|bucks|usd)\b/gi, 'an amount')
 
 /** Everything with a time today, earliest first: { title, at, end }. `done` ones are left out. */
 export function timedToday({ tasks, calendar }, today) {

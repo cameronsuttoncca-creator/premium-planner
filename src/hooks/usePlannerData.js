@@ -264,19 +264,7 @@ export function usePlannerData() {
   // Step 102: when money is kept in the app (Settings → Money → App), paying a bill also adds its
   // payment to Transactions (in the bill's budget category), and Undo takes that back out.
   // Batch 1 (item 15): `pay` = { amount, date, account } from the payment panel (all optional).
-  const payBill = useCallback((id, pay = {}) => {
-    setData((d) => {
-      const bill = d.bills.find((b) => b.id === id)
-      if (!bill) return d
-      const paid = billRules.payBill(bill, todayKey(), new Date(), pay)
-      const next = { ...d, bills: d.bills.map((b) => (b.id === id ? paid : b)) }
-      const payment = paid.payments.length > bill.payments.length ? paid.payments.at(-1) : null
-      if (d.settings.moneySource !== 'app' || !payment) return next
-      const category = d.budget.categories.find((c) => c.id === bill.budgetCategory)?.name ?? ''
-      // Never two transactions for one payment (Step 180: also when a bank file brought it in first).
-      return { ...next, budget: bankRules.addBillPayment(d.budget, bill, payment, category) }
-    })
-  }, [])
+  const payBill = useCallback((id, pay = {}) => setData((d) => bankRules.payBillIn(d, id, pay, todayKey())), [])
   const undoBillPayment = useCallback((id) => {
     setData((d) => {
       const bill = d.bills.find((b) => b.id === id)

@@ -8,13 +8,13 @@ import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/j
 import { setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
-import { allowVoice, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
+import { allowVoice, followAlong, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
 import { ArrowIcon, CloseIcon, GearIcon } from '../Icons'
 import { MicIcon } from './JarvisButton'
 
 const PHASES = { waking: 'Waking', ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', closing: 'Closing' }
 /** What to offer while it waits: the briefing before noon, the wrap-up from 5 PM. Never something that changes anything. */
-const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', hour < 16 ? 'study' : 'meal', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
+const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', 'left', hour < 16 ? 'study' : 'meal', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 const stillHere = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]'
@@ -32,7 +32,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const [you, setYou] = useState('')
   const [saying, setSaying] = useState([]) // the answer, sentence by sentence
   const [lit, setLit] = useState(-1)
-  const [shown, setShown] = useState(null) // what the answer shows beside it: { panel, about, choices, lookUp, change }
+  const [shown, setShown] = useState(null) // what the answer shows beside it: { show, say, panel, about, choices, lookUp, change }
   const [problem, setProblem] = useState('')
   const [askEars, setAskEars] = useState(null) // before the microphone is first used: 'yes' | 'after a download' | 'no'
   const [drawn, setDrawn] = useState(true)
@@ -42,7 +42,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
 
   const box = useRef(null)
   const list = useRef(null)
-  const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook }
+  const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook, silent }
   const holder = useRef(null)
   const target = useRef(null)
   const input = useRef(null)
@@ -91,18 +91,19 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   useBack(!closing, () => close())
 
   /** Say it (or only show it), lighting each word as it's reached. False when something else took over. */
-  const say = async (sentences, mine) => {
+  const say = async ({ show, say: quietly, aloud }, mine) => {
     const p = now.current.prefs
-    setSaying(sentences)
+    const { said, wordAt } = followAlong(show, aloud || p.amounts || p.mute ? show : quietly)
+    setSaying(show)
     setLit(-1)
     become('speaking')
-    const speaking = speak(sentences, {
+    const speaking = speak(said, {
       voice: p.mute ? null : pickVoice(readVoices(), p.voice, navigator.onLine !== false),
       rate: p.rate,
       pitch: p.pitch,
       onWord: (i) => {
         if (mine !== job.current) return
-        setLit((was) => Math.max(was, i))
+        setLit((was) => Math.max(was, wordAt(i)))
         sphere.current?.word()
       },
     })
@@ -114,9 +115,16 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     return true
   }
 
+  /** The answer that's on the screen again, with its amounts said. Its question, if it asked one, is still open. */
+  const repeat = async (answered, mine) => {
+    setShown(answered)
+    if (await say({ ...answered, aloud: true }, mine)) become('ready')
+  }
+
   /** Answer something. pick: the choice that was tapped, when it was a button. */
   const respond = async (said, pick = null) => {
     const mine = quieten()
+    const before = shown
     setYou(said)
     setSaying([])
     setShown(null)
@@ -131,15 +139,18 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
       out = answer(said, { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, ...talk.current, pick })
     } catch (e) {
       console.error(e)
-      out = { say: ['I couldn’t work that one out, so I have changed nothing.'] }
+      const sorry = ['I couldn’t work that one out, so I have changed nothing.']
+      out = { say: sorry, show: sorry }
     }
+    if (out.aloud) return repeat(before, mine)
     const { it, cook } = talk.current
-    talk.current = { choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook }
+    const silent = out.show.some((s, i) => s !== out.say[i]) ? out.show : null
+    talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook }
     if (out.change) now.current.onChange(out.change)
     if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
-    if (!(await say(out.say, mine))) return
+    if (!(await say(out, mine))) return
     if (out.go) return close(() => now.current.onGo(out.go))
     if (out.search) return close(() => now.current.onSearch(out.search))
     if (out.close) return close()
@@ -287,6 +298,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   }, [close, closing])
 
   const { panel, about, choices, lookUp, change } = shown ?? {}
+  const silent = shown && !prefs.mute && !prefs.amounts && shown.show.some((s, i) => s !== shown.say[i])
   // A briefing shows the sentence it's at, with its part of the list lit up beside it; the list has all of it.
   const ends = saying.reduce((all, s) => [...all, (all.at(-1) ?? 0) + s.split(/\s+/).length], [])
   const at = Math.max(0, ends.findIndex((end) => lit < end))
@@ -404,6 +416,11 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
               </button>
             )}
           </div>
+        )}
+        {silent && phase === 'ready' && (
+          <button type="button" className="jv-aloud" onClick={() => repeat(shown, quieten())}>
+            Say the amounts
+          </button>
         )}
         {phase === 'ready' && !words.length && !askEars && !problem && !waiting && (
           <div className="jv-choices" data-testid="jarvis-try">

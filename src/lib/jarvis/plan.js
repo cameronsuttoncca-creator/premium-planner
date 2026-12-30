@@ -16,6 +16,7 @@ import { SHOWN_DURATION, rescheduleTask } from '../timegrid'
 import { nextTrip } from '../travel'
 import { finishStudy } from './force'
 import { finishBook, groceryItems, tickGroceries } from './life'
+import { askPaid } from './money'
 import { listed, plural, sayDay, sayTime, someOf } from './next'
 import { dayFor, lengthOf, minutesOf, numberOf, readWhen } from './when'
 import { asTitle, matching, plainWords, withOne, yesOrNo } from './words'
@@ -24,9 +25,6 @@ const calendarOf = (d) => d.calendar ?? emptyCalendar()
 const at = (time) => (time ? ` at ${sayTime(time)}` : '')
 const clock = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
 const repeats = (r) => (r.weekdays ? ', every weekday' : `, every ${r.interval === 1 ? '' : r.interval === 2 ? 'other ' : `${r.interval} `}${r.unit}${r.interval > 2 ? 's' : ''}`)
-
-/** Money is Step 5. Until then it says so, instead of making a task of it. */
-const MONEY = /^(?:i |we )?(?:just )?(?:spent|paid)\b.*\d|^(?:add|log|record|enter)\b (?:an? |my )?(?:\$\s?\d|\d[\d.]* (?:dollars|bucks)\b|(?:new )?(?:expense|transaction|purchase|spending|bill|subscription|paycheck)\b)/i
 
 // ---------- Adding ----------
 
@@ -311,7 +309,8 @@ function runFinish({ words }, ctx) {
     if (food.length === 1) return tickGroceries(food)
     const already = matching(name, [...getTodayGroups(data.tasks, today).doneToday.map((t) => ({ name: t.title })), ...(data.habits ?? []).filter((h) => tickedToday(h, today))])
     if (already.length) return { say: [`${already[0].name} is already ticked off.`] }
-    if (matching(name, data.bills ?? []).length) return { say: ['That is a bill, and I don’t touch money yet.'], choices: [{ label: 'Open Bills', view: 'bills' }] }
+    const bill = matching(name, (data.bills ?? []).filter((b) => !b.done))
+    if (bill.length === 1) return askPaid(bill[0], {}, ctx)
   }
   return withOne(found, { label: (x) => `${x.name}, ${x.kind === 'habit' ? 'the habit' : x.kind === 'step' || x.kind === 'routine' ? 'in your routine' : where(x, today)}`, run: (x, c = ctx) => finish(x, c), none: missing(name) })
 }
@@ -450,14 +449,6 @@ const onlyDay = (words, now) => {
 const WEEKS = { 'this week': 0, 'the week': 0, 'my week': 0, 'next week': 7, 'this weekend': 'weekend', 'the weekend': 'weekend', 'my weekend': 'weekend' }
 
 export const PLAN = [
-  {
-    id: 'money-later',
-    group: 'Planner',
-    examples: [],
-    changes: false,
-    hear: (_, { said }) => (MONEY.test(said) && !/ (?:on|to) (?:my |the )?(?:to ?-?do|task|calendar|grocery)/i.test(said) ? {} : null),
-    run: () => ({ say: ['Money is my next set of duties, so I have saved nothing.'], choices: [{ label: 'Open Transactions', view: 'transactions' }] }),
-  },
   {
     id: 'add-habit',
     group: 'Planner',

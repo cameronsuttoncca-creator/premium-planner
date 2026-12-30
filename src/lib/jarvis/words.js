@@ -15,6 +15,7 @@ const SPOKEN = new RegExp(`\\b(at|make it|make that|until|till|(?:move|push|chan
 export function tidy(text) {
   let t = String(text ?? '')
     .replace(/[’‘]/g, "'")
+    .replace(/\b(what|when|where|how|who)s\b/gi, "$1's") // typed without its apostrophe
     .replace(/\b([ap])\.\s?m\b\.?/gi, '$1m')
     .replace(/\s+/g, ' ')
     .trim()
