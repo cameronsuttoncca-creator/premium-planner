@@ -535,7 +535,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         if (did.length) throw new Problem('You already changed something in this answer. Undo works on its own.')
         if (!last) throw new Problem('There is nothing of yours to undo.')
         out.undo = true
-        return { undone: last.hidden ? 'the last change, which you weren’t told about' : last.back }
+        return { undone: last.hidden ? 'the last change, which you weren’t told about' : last.back, note: 'It is put back as soon as you answer. Looking it up now still shows it as it was.' }
       },
     },
     remember: {
