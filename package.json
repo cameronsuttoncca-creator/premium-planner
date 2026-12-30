@@ -13,7 +13,8 @@
     "test:e2e:parts": "node tests/e2e-parts.mjs",
     "night-watch": "node scripts/night-watch.mjs",
     "service:build": "node service/build.mjs",
-    "connector:try": "node connector/try.mjs"
+    "connector:try": "node connector/try.mjs",
+    "bankfeed:look": "node bankfeed/look.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.0",
