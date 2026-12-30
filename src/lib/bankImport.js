@@ -10,6 +10,7 @@
 // you said are not a match. Each row keeps the bank's own words (bankText), so the same row is
 // recognised in a later file even after you rename it (bankDate: the bank's day, when it's another one).
 
+import { payBill } from './bills'
 import { daysBetween } from './dates'
 import { makeId } from './tasks'
 import { guessCategory, makeTransaction, needsCategory, billTransaction, billTxId, placeKey } from './transactions'
@@ -222,6 +223,22 @@ export function addBillPayment(budget, bill, payment, categoryName = '') {
     .sort((a, b) => apart(a.date, t.date) - apart(b.date, t.date))[0]
   if (!match) return { ...budget, transactions: [...budget.transactions, t] }
   return { ...budget, transactions: budget.transactions.map((x) => (x === match ? { ...x, type: 'bill', category: x.category || t.category, billPayment: payment.id } : x)) }
+}
+
+/**
+ * Mark a bill paid, in all of the planner's data. pay = { amount, date, account }, all optional. When money is kept
+ * in the app its payment is also added to Transactions, in the bill's budget category (Step 102). Never two
+ * transactions for one payment (Step 180: also when a bank file brought it in first).
+ */
+export function payBillIn(data, id, pay, today, now = new Date()) {
+  const bill = data.bills.find((b) => b.id === id)
+  if (!bill) return data
+  const paid = payBill(bill, today, now, pay)
+  const next = { ...data, bills: data.bills.map((b) => (b.id === id ? paid : b)) }
+  const payment = paid.payments.length > bill.payments.length ? paid.payments.at(-1) : null
+  if (data.settings.moneySource !== 'app' || !payment) return next
+  const category = data.budget.categories.find((c) => c.id === bill.budgetCategory)?.name ?? ''
+  return { ...next, budget: addBillPayment(data.budget, bill, payment, category) }
 }
 
 /** Undo a bill's payment: what the app added goes; a bank row goes back to ordinary spending. */

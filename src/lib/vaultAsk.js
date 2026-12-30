@@ -56,6 +56,13 @@ const WORDS = [
   { say: ['debt', 'debts', 'loans'], categories: ['Car loan', 'Student loan', 'Debt Payments'] },
   { say: ['housing'], categories: ['Rent and utilities', 'Storage and moving'] },
 ]
+/** The Vault's categories an everyday word means ("eat out", "my car"), or null. The longest word wins. */
+export function topicOf(asked) {
+  const q = ` ${plain(asked)} `
+  const found = WORDS.flatMap((t) => t.say.filter((w) => q.includes(` ${w} `)).map((w) => [w.length, t.categories])).sort((a, b) => b[0] - a[0])[0]
+  return found ? found[1] : null
+}
+
 const INCOME_WORDS = [
   { say: ['tax refund', 'tax refunds'], categories: ['Tax refund'] },
   { say: ['paychecks', 'paycheck', 'salary', 'wages'], categories: ['Paychecks'] },

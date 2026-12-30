@@ -13931,13 +13931,13 @@ await step('JARVIS (Step 270): adds, moves and finishes by what you say, follows
     await until('Laundry', { completed: false })
     assert.deepEqual(await now(), start, 'everything is as it was')
     await type('I spent 20 dollars on lunch')
-    await says('I have saved nothing')
+    await says(/Shall I save it|Which category is Lunch/)
     assert.deepEqual(await now(), start)
     assert.ok((await said()).every((s) => !/\$/.test(s)), 'no amount was said')
     await type('what can you do?')
     await jarvis.getByTestId('jarvis-panel').waitFor()
     await is('ready')
-    assert.deepEqual(await jarvis.getByTestId('jarvis-panel').locator('h2').allTextContents(), ['Any time', 'Planner', 'Air Force', 'Life'])
+    assert.deepEqual(await jarvis.getByTestId('jarvis-panel').locator('h2').allTextContents(), ['Any time', 'Planner', 'Money', 'Air Force', 'Life'])
     await p.screenshot({ path: `${OUT}/270-help.png` })
   }, { more: DUTIES })
 })
@@ -13994,6 +13994,129 @@ await step('JARVIS (Step 270): dinner, a recipe read step by step, and groceries
   await Promise.all([
     withJarvis((t) => kitchen(t, 'phone'), { more: DUTIES, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
     withJarvis((t) => kitchen(t, 'book'), { more: DUTIES, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
+})
+
+const MONEY = {
+  settings: { name: 'Test', backupAuto: false, look: 'wealth', moneySource: 'app' },
+  budget: {
+    categories: [{ id: 'home', name: 'Housing', group: 'fixed' }, { id: 'food', name: 'Groceries', group: 'variable' }, { id: 'dining', name: 'Dining', group: 'variable' }],
+    plans: { '2027-03': { home: 1200, food: 400, dining: 100 } },
+    transactions: [
+      { id: 'm1', date: '2027-03-02', description: 'Joe’s Diner', category: 'Dining', type: 'expense', amount: -60, account: 'Gold Card', origin: 'manual' },
+      { id: 'm2', date: '2027-03-02', description: 'Corner Market', category: 'Groceries', type: 'expense', amount: -80, account: 'Blue Card', origin: 'manual' },
+    ],
+    accounts: { list: [['c', 'Checking', 'cash', 1500], ['b', 'Blue Card', 'cards', 200], ['g', 'Gold Card', 'cards', 350]].map(([id, name, group, balance]) => ({ id, name, group, balance, updatedOn: '2027-03-01', start: { amount: balance, date: '2027-03-01' } })) },
+    moneyPlans: { goals: [{ id: 'trip', name: 'Beach Trip', target: 1000, saved: 250, monthly: 100 }], debt: { loans: [] }, rotation: { 3: 'Gold Card' } },
+  },
+  cardRewards: { cards: { 'blue card': { rates: { groceries: 3, other: 1 } }, 'gold card': { rates: { dining: 4, other: 1.5 } } } },
+  bills: [{ id: 'rent', name: 'Rent', amount: 1200, dueDate: '2027-03-05', repeat: { unit: 'month', interval: 1 }, budgetCategory: 'home', payments: [] }],
+  paychecks: { months: { '2027-03': { checks: [{ name: 'Paycheck 1', projected: 900, date: '2027-03-12', lines: [{ name: 'Rent', amount: 600 }] }] } } },
+}
+
+await step('JARVIS (Step 271): spending is filled in, asked about, saved after a yes and undone; a bill the same way', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, wake }) => {
+    const data = async () => JSON.parse(await planOf(p))
+    const until = async (what, want) => {
+      let got
+      for (let i = 0; i < 60; i++) if (JSON.stringify((got = what(await data()))) === JSON.stringify(want)) return
+      else await p.waitForTimeout(50)
+      assert.deepEqual(got, want)
+    }
+    const spent = (d) => d.budget.transactions.map((t) => [t.description, t.amount])
+    const says = (text) => jarvis.getByTestId('jarvis-says').filter({ hasText: text }).waitFor()
+    await wake()
+    await is('ready')
+    const first = spent(await data())
+    await type('I spent $14 at joes diner')
+    await says('$14.00: Joe’s Diner, under Dining, from Gold Card')
+    await jarvis.getByRole('button', { name: 'Save it', exact: true }).waitFor()
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/271-spend.png` })
+    assert.deepEqual(spent(await data()), first, 'nothing is saved before a yes')
+    await type('make it 15')
+    await says('$15.00')
+    await jarvis.getByRole('button', { name: 'Save it', exact: true }).click()
+    await says('That leaves $25.00 in Dining')
+    await until(spent, [...first, ['Joe’s Diner', -15]])
+    await type('undo that')
+    await says('off your transactions')
+    await until(spent, first)
+    await type('I paid the rent')
+    await says('Shall I mark Rent paid, $1,200.00')
+    await type('yes')
+    await says('Rent is paid')
+    await until((d) => [d.bills[0].dueDate, d.bills[0].payments.length, spent(d).length], ['2027-04-05', 1, 3])
+    await jarvis.getByRole('button', { name: 'Undo' }).click()
+    await until((d) => [d.bills[0].dueDate, d.bills[0].payments.length, spent(d).length], ['2027-03-05', 0, 2])
+    assert.doesNotMatch((await said()).join(' '), /\$|\d\d|an amount/, 'no amount was said')
+  }, { more: MONEY })
+})
+
+await step('JARVIS (Step 271): money amounts are shown and silent until “Say the amounts”, or the setting', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, wake }) => {
+    const says = (text) => jarvis.getByTestId('jarvis-says').filter({ hasText: text }).waitFor()
+    const heard = async () => (await said()).slice()
+    await wake()
+    await is('ready')
+    await type('How much is left to eat out?')
+    await says('Dining has $40.00 left of $100.00')
+    await is('ready')
+    assert.deepEqual(await heard(), ['Dining still has money left, Sir.'])
+    assert.equal(await jarvis.locator('.jv-say span:not(.is-lit)').count(), 0, 'every word shown is lit')
+    await p.screenshot({ path: `${OUT}/271-left.png` })
+    await jarvis.getByRole('button', { name: 'Say the amounts' }).click()
+    await p.waitForFunction(() => window.said.length === 2)
+    assert.equal((await heard())[1], 'Dining has $40.00 left of $100.00, Sir.')
+    await is('ready')
+    await type('What’s next?')
+    await is('ready')
+    assert.equal(await jarvis.getByRole('button', { name: 'Say the amounts' }).count(), 0)
+  }, { more: MONEY })
+  // With the setting on, they're said straight away.
+  await withJarvis(async ({ p, jarvis, is, type, said, wake }) => {
+    await wake()
+    await is('ready')
+    await type('When is my next payday?')
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    assert.equal((await said())[0], 'Payday is on March 12, $900.00, Sir.')
+    assert.equal(await jarvis.getByRole('button', { name: 'Say the amounts' }).count(), 0)
+    await p.keyboard.press('Escape')
+    await openSettings('JARVIS', p)
+    const amounts = p.getByRole('switch', { name: 'Say money amounts' })
+    assert.equal(await amounts.isChecked(), true)
+    await amounts.click()
+    await p.getByText('only said when you tap “Say the amounts”').waitFor()
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:jarvis')).amounts), false)
+  }, { more: MONEY, jarvis: { amounts: true } })
+})
+
+await step('JARVIS (Step 271): which card, bills and balances, on a phone and in the book', async () => {
+  const money = async ({ p, jarvis, is, type, wake }, name) => {
+    const says = (text) => jarvis.getByTestId('jarvis-says').filter({ hasText: text }).waitFor()
+    if (name === 'book') {
+      await openBook(p)
+      await p.locator('.hb-tools').getByRole('button', { name: 'Wake JARVIS' }).click()
+    } else await wake()
+    await is('ready')
+    await type('Which card should I use?')
+    await says('What are you buying')
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/271-card-${name}.png` })
+    await jarvis.getByRole('button', { name: 'Groceries', exact: true }).click()
+    await says('Use the Blue Card for groceries: 3 percent')
+    await type('What are my balances?')
+    await says('You have $1,500.00 in cash')
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/271-balances-${name}.png` })
+    await type('What bills are coming up?')
+    await says('Only Rent is due in the next two weeks')
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  await Promise.all([
+    withJarvis((t) => money(t, 'phone'), { more: MONEY, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    withJarvis((t) => money(t, 'book'), { more: MONEY, journal: true, viewport: { width: 1180, height: 820 } }),
   ])
 })
 

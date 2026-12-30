@@ -54,6 +54,22 @@ export function allowVoice() {
 const BETWEEN = 320 // with no voice, a breath after each sentence
 
 /**
+ * What's said can be shorter than what's shown: amounts are left out. Gives { said, wordAt }: the sentences to say,
+ * and for the n-th word of them which word on the screen to light up to.
+ */
+export function followAlong(shown, said) {
+  const count = (s) => s.split(/\s+/).filter(Boolean).length
+  const words = []
+  let first = 0
+  shown.forEach((s, i) => {
+    const [there, here] = [count(s), said[i] ? count(said[i]) : 0]
+    for (let k = 1; k <= here; k++) words.push(first + Math.ceil((k * there) / here) - 1)
+    first += there
+  })
+  return { said: said.filter(Boolean), wordAt: (n) => words[Math.min(n, words.length - 1)] ?? -1 }
+}
+
+/**
  * Says the sentences one after another. onWord(i) is called as each word is reached, counted over all of them;
  * browsers give no sound level, and some don't say which word they're at, so then it's timed.
  * voice null: nothing is heard, but the words are still reached in time. Returns { done, stop }.

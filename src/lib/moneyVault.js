@@ -100,6 +100,8 @@ export function setVaultCategory(vault, row, category, everyOne) {
 // when no rule knows the name.
 const STRONG = { 'eating out': 'Eating out', gas: 'Gas', groceries: 'Groceries and household', 'household supplies': 'Groceries and household', haircuts: 'Haircuts', gifts: 'Gifts', travel: 'Travel', subscriptions: 'Subscriptions', 'tolls & parking': 'Parking and tolls', rideshare: 'Rides', entertainment: 'Movies and fun', storage: 'Storage and moving', utilities: 'Rent and utilities' }
 const WEAK = { 'online shopping': 'Shopping', 'housing & phone': 'Rent and utilities', miscellaneous: NOT_SORTED, 'n/a': NOT_SORTED }
+/** What the Vault calls one of your own spending categories. */
+export const sortedAs = (own) => STRONG[own.toLowerCase()] ?? WEAK[own.toLowerCase()] ?? own
 const INCOME = { paycheck: 'Paychecks', paychecks: 'Paychecks', salary: 'Paychecks', interest: 'Interest', gift: 'Gifts received', gifts: 'Gifts received', reimbursement: 'Paid back', 'tax refund': 'Tax refund' }
 
 /** One of the planner's transactions as a row of the Vault (null for moves between your own accounts). */

@@ -89,6 +89,14 @@ export function JarvisRows({ name = '' }) {
       />
       {!p.mute && (
         <SettingsRow
+          title="Say money amounts"
+          testId="jarvis-amounts"
+          note={p.amounts ? 'On. Amounts are said out loud, so anyone near you can hear them. A voice marked “online” sends them to your browser’s maker.' : 'Off. Amounts are shown, and only said when you tap “Say the amounts”.'}
+          control={<Switch on={p.amounts} label="Say money amounts" onChange={(amounts) => setPrefs({ amounts })} />}
+        />
+      )}
+      {!p.mute && (
+        <SettingsRow
           title="Voice"
           testId="jarvis-voice"
           note={

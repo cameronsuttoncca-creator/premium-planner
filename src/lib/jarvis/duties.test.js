@@ -107,15 +107,10 @@ describe('Adding', () => {
     expect(newest(talk(['new habit run 3 times a week']).data.habits)).toMatchObject({ name: 'Run', target: 3, period: 'week' })
   })
 
-  it('money isn’t saved yet, and nothing is made of it by mistake', () => {
-    const start = pretend()
-    for (const text of ['I spent 20 dollars on lunch', 'add $20 for gas', 'add an expense of $5', 'add a bill']) {
-      const { out, data } = talk([text], start)
-      expect([text, out.id, data === start]).toEqual([text, 'money-later', true])
-    }
-    expect(talk(['I paid the rent'], start)).toMatchObject({ out: { choices: [{ view: 'bills' }] }, data: start })
-    // An amount in a name is shown, never said.
-    expect(talk(['add pay Sam $40 on Friday'], start).out.say[0]).toBe('Pay Sam an amount is on your list for Friday.')
+  it('an amount in a name is shown, never said', () => {
+    const out = talk(['add pay Sam $40 on Friday']).out
+    expect(out.show[0]).toBe('Pay Sam $40 is on your list for Friday.')
+    expect(out.say[0]).toBe('Pay Sam an amount is on your list for Friday.')
   })
 })
 

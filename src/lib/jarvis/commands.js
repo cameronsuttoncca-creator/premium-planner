@@ -1,17 +1,18 @@
 // What JARVIS understands (Steps 268 and 270). Fixed rules, not AI, like the Money Vault's questions: the same words
 // always do the same thing, and nothing is sent anywhere to be understood.
 //
-// Every ability is one entry in COMMANDS; the ones about your days are in plan.js, the Air Force page in force.js,
-// and food, health, books and trips in life.js:
+// Every ability is one entry in COMMANDS; the ones about your days are in plan.js, money in money.js, the Air Force
+// page in force.js, and food, health, books and trips in life.js:
 //   id, group, examples   what to say to get it, and its heading under "What can you do?"
 //   changes        whether it can change anything in the planner. If so its answer has a `change` (below)
 //   days           it reads a day, so "next Friday" is asked about when that could be two days
 //   hear(t, ctx)   what was asked, or null when it isn't this one. t: small letters and no punctuation; ctx.said has both
 //   run(asked, ctx)  the answer: { say: [sentences], about, panel, go, search, choices, reply, close, lookUp, change, it, cook }
+//     A sentence can be a pair, [what's shown, what's said out loud], when it has an amount in it ('' says nothing)
 //     go: a page to open; search: words to look up; about: see briefing.js; choices, reply: a question (see words.js)
 //     change: { make(data) → the new data, back: what to say once it's undone }. It's made in one go, and undone the
-//       same way for every command (changes.js). Several things at once are only changed after a yes, money never
-//       (that's Step 5), and nothing is ever deleted
+//       same way for every command (changes.js). Money, and several things at once, are only changed after a yes,
+//       and nothing is ever deleted
 //     it: { kind, id }, what "it" means in the next thing said ("make it 7"); cook: the recipe being read out
 //
 // The first command that hears something answers, so the more particular ones come first.
@@ -23,6 +24,7 @@ import { clockKey } from '../dashboard'
 import { eveningWrapUp, morningBriefing } from './briefing'
 import { FORCE } from './force'
 import { LIFE } from './life'
+import { MONEY } from './money'
 import { quiet, sayDay, whatsNext } from './next'
 import { PLAN } from './plan'
 import { unsureDay } from './when'
@@ -87,7 +89,7 @@ const OPEN = /^(?:open(?: up)?|go to|go|show(?: me)?|take me to|bring up|pull up
 // (These would be taken for "what's next?" or for a page.)
 const BEFORE_NEXT = ['study', 'cook-on', 'day']
 /** The headings under "What can you do?". */
-export const GROUPS = ['Any time', 'Planner', 'Air Force', 'Life']
+export const GROUPS = ['Any time', 'Planner', 'Money', 'Air Force', 'Life']
 const only = (list, ids) => list.filter((c) => ids.includes(c.id))
 const but = (list, ids) => list.filter((c) => !ids.includes(c.id))
 
@@ -101,6 +103,13 @@ export const COMMANDS = [
     run: (_, { last }) => (last ? { say: ['As you were.', last.back, ...(last.part ? ['Some of it was changed since, so I left that alone.'] : [])], undo: true, it: null } : { say: ['There is nothing of mine to undo.'] }),
   },
   {
+    id: 'aloud',
+    examples: ['Say the amounts'],
+    changes: false,
+    hear: (t) => (/^(?:(?:say|read|tell me|speak) (?:it |that |them |me )?(?:(?:with )?(?:the |all the )?(?:amounts?|numbers?|figures?)|out loud|aloud)(?: (?:out loud|aloud|please))?)$/.test(t) ? {} : null),
+    run: (_, { silent }) => (silent ? { say: silent, aloud: true } : { say: ['There is no amount to say.'] }),
+  },
+  {
     id: 'delete',
     examples: [],
     changes: false,
@@ -110,6 +119,7 @@ export const COMMANDS = [
     },
     run: ({ words }) => ({ say: ['I never delete anything.', 'I can find it, and you can delete it yourself.'], lookUp: isSearchable(words) ? words : null }),
   },
+  ...MONEY,
   {
     id: 'morning',
     examples: ['Good morning'],
@@ -144,7 +154,7 @@ export const COMMANDS = [
     changes: false,
     hear: (t) => (/^(help|help me|what can (you|i) (do|say|ask)( .*)?|what do you do|commands)$/.test(t) ? {} : null),
     run: () => ({
-      say: ['I can brief you, look after your days, your training, your kitchen and your trips, and open any page.', 'Whatever I change, “undo that” puts back.'],
+      say: ['I can brief you, look after your days, your money, your training, your kitchen and your trips, and open any page.', 'Whatever I change, “undo that” puts back.'],
       panel: {
         title: 'You can say',
         groups: GROUPS.map((title) => ({ id: title, title, rows: COMMANDS.filter((c) => c.id !== 'help' && (c.group ?? GROUPS[0]) === title).flatMap((c) => c.examples.map((x) => [`“${x}”`, ''])) })),
@@ -240,12 +250,15 @@ function understand(said, ctx) {
  *   places: [{ view, label, words }] (the menu's pages and your projects); parts: what a briefing tells
  *   last: what "undo that" would take back: { back, part }, or null
  *   choices, reply: the question in the answer just before this one; pick: the choice that was tapped
- *   it, cook: what the answers so far were about
+ *   it, cook: what the answers so far were about; silent: the last answer's sentences, when they had amounts that weren't said
+ * It has `show`, the sentences as they're shown, and `say`, the same ones as they're said: without amounts, and '' for
+ * one that isn't said. aloud: it's the last answer again, with its amounts.
  */
 export function answer(text, ctx) {
   const said = tidy(text)
-  if (!plainWords(said)) return { id: null, say: ['Yes? I am listening.'] }
+  if (!plainWords(said)) return { id: null, say: ['Yes? I am listening.'], show: ['Yes? I am listening.'] }
   const out = understand(said, { ...ctx, said }) ?? { id: null, say: ['I am afraid I can’t do that yet.'], lookUp: isSearchable(plainWords(said)) ? plainWords(said) : null }
-  // An amount in a title is shown, never said out loud.
-  return { ...out, say: withName(out.say.map(quiet), ctx.name) }
+  const pairs = out.say.map((s) => (Array.isArray(s) ? s : [s, s])).filter(([shown]) => shown)
+  // An amount is shown, and not said out loud unless that's asked for.
+  return { ...out, ...(out.aloud ? { show: out.say, say: out.say } : { show: withName(pairs.map(([shown]) => shown), ctx.name), say: withName(pairs.map(([, said]) => quiet(said)), ctx.name) }) }
 }

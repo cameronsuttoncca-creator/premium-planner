@@ -3,11 +3,14 @@
 
 import { newAirforce } from '../airforce'
 import { createBill } from '../bills'
+import { normalizeBudget } from '../budget'
 import { createEvent, emptyCalendar } from '../calendarEvents'
+import { normalizeCardRewards } from '../cardRewards'
 import { addDays, todayKey } from '../dates'
 import { createHabit } from '../habits'
 import { normalizeHealth } from '../health'
 import { createDate } from '../importantDates'
+import { normalizePaychecks } from '../paychecks'
 import { createRecipe, normalizeRecipes, setPlanCell } from '../recipes'
 import { createTask } from '../tasks'
 import { createTrip } from '../travel'
@@ -24,10 +27,46 @@ const event = (id, more = {}) => ({ ...createEvent({ title: id, date: TODAY, ...
 const lasagna = { ...createRecipe({ name: 'Lasagna', totalMin: 75, ingredients: ['Sauce:', '1 jar tomato sauce', '1 lb ground beef', '12 noodles'], steps: ['Boil the noodles.', 'Brown the beef.', 'Layer it and bake.'] }, NOW), id: 'lasagna' }
 const tacos = { ...createRecipe({ name: 'Fish Tacos', ingredients: ['1 lb cod'], steps: ['Fry the fish.'] }, NOW), id: 'tacos' }
 
+/** Made-up money: a budget, five accounts, two cards, a loan, a goal and two paychecks. */
+export function pretendMoney() {
+  let n = 0
+  const t = (day, description, category, amount, account = 'Blue Card', more = {}) => ({ id: `t${++n}`, date: day, description, category, type: 'expense', amount: -amount, account, origin: 'manual', ...more })
+  const account = (id, name, group, balance, more = {}) => ({ id, name, group, balance, updatedOn: at(-2), start: { amount: balance, date: at(-2) }, ...more })
+  return {
+    budget: normalizeBudget({
+      categories: [
+        { id: 'rent', name: 'Housing', group: 'fixed' },
+        { id: 'food', name: 'Groceries', group: 'variable' },
+        { id: 'dining', name: 'Dining', group: 'variable' },
+        { id: 'gas', name: 'Gas', group: 'variable' },
+        { id: 'fun', name: 'Entertainment', group: 'variable' },
+      ],
+      plans: { '2027-03': { rent: 1200, food: 400, dining: 100, gas: 80, fun: 50 } },
+      transactions: [
+        t('2027-03-02', 'Corner Market', 'Groceries', 60),
+        t('2027-03-02', 'Joe’s Diner', 'Dining', 90, 'Gold Card'),
+        t('2027-03-01', 'City Cinema', 'Entertainment', 65),
+        t('2027-03-03', 'Fuel Stop', 'Gas', 40),
+        t('2027-02-20', 'Joe’s Diner', 'Dining', 24, 'Gold Card'),
+        t('2027-02-12', 'Fuel Stop', 'Gas', 38),
+        t('2027-02-10', 'Corner Market', 'Groceries', 82.5),
+        t('2027-02-05', 'Corner Market', 'Groceries', 70),
+        t('2026-11-20', 'Sample Shoes', 'Shopping', 120),
+        t('2027-02-26', 'Paycheck', 'Salary', -900, 'Checking', { type: 'income' }),
+      ],
+      accounts: { list: [account('c', 'Checking', 'cash', 1500), account('s', 'Savings', 'cash', 4000), account('b', 'Blue Card', 'cards', 200, { limit: 5000 }), account('g', 'Gold Card', 'cards', 350, { limit: 3000 }), account('car', 'Car Loan', 'loans', 6000)] },
+      moneyPlans: { goals: [{ id: 'trip', name: 'Beach Trip', target: 1000, saved: 250, targetMonth: '2027-12', monthly: 100 }, { id: 'rainy', name: 'Rainy Day Fund', target: 5000, accountId: 's' }], debt: { loans: [{ id: 'car', name: 'Car Loan', balance: 6000, apr: 5, minimum: 300 }] }, rotation: { 3: 'Gold Card' } },
+    }),
+    cardRewards: normalizeCardRewards({ cards: { 'blue card': { rates: { groceries: 3, gas: 2, other: 1 } }, 'gold card': { rates: { dining: 4, other: 1.5 } } } }),
+    paychecks: normalizePaychecks({ months: { '2027-03': { checks: [{ name: 'Paycheck 1', projected: 900, date: '2027-03-12', lines: [{ name: 'Rent', amount: 600 }, { name: 'Savings', amount: 200 }] }, { name: 'Paycheck 2', projected: 900, date: '2027-03-26', lines: [] }] } } }),
+    moneyVault: null,
+  }
+}
+
 export function pretend(more = {}) {
   const recipes = normalizeRecipes(null)
   return {
-    settings: { defaultCategory: 'Personal' },
+    settings: { defaultCategory: 'Personal', moneySource: 'app' },
     tasks: [
       task('Laundry'),
       task('Call the bank', { dueDate: at(1) }),
@@ -41,8 +80,9 @@ export function pretend(more = {}) {
     notes: [],
     habits: [{ ...createHabit({ name: 'Drink water', target: 8, period: 'day' }, NOW), id: 'water' }, { ...createHabit({ name: 'Stretch', target: 1, period: 'day' }, NOW), id: 'stretch' }],
     routines: [],
-    bills: [{ ...createBill({ name: 'Rent', amount: 1200, dueDate: at(2), type: 'bill', repeat: { unit: 'month', interval: 1 } }, NOW), id: 'rent' }],
+    bills: [{ ...createBill({ name: 'Rent', amount: 1200, dueDate: at(2), type: 'bill', repeat: { unit: 'month', interval: 1 }, budgetCategory: 'rent' }, NOW), id: 'rent' }, { ...createBill({ name: 'Electric', amount: 85.5, dueDate: at(9), type: 'bill', repeat: { unit: 'month', interval: 1 }, autopay: true }, NOW), id: 'electric' }, { ...createBill({ name: 'Movie Channel', amount: 15.99, dueDate: at(12), type: 'subscription', repeat: { unit: 'month', interval: 1 }, subscription: { status: 'active' } }, NOW), id: 'movies' }, { ...createBill({ name: 'Song Box', amount: 9.99, dueDate: at(20), type: 'subscription', repeat: { unit: 'month', interval: 1 }, subscription: { status: 'active' } }, NOW), id: 'songs' }],
     projects: [],
+    ...pretendMoney(),
     airforce: { ...newAirforce(), start: TODAY, test: '2027-07-01', ship: '2027-09-01' },
     recipes: { ...recipes, items: [lasagna, tacos], plan: setPlanCell(setPlanCell(recipes.plan, 'wed', 'dinner', { recipeId: 'lasagna' }), 'thu', 'dinner', { text: 'Leftovers' }) },
     health: normalizeHealth(null),
@@ -73,7 +113,7 @@ export function conversation(data = pretend(), { now = NOW, name = '', parts = [
       return null
     }
     const out = answer(said, { data: talk.data, now: talk.now, places: [{ view: 'budget', label: 'Budget' }], name, parts, last: top(), ...talk.last })
-    talk.last = { choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? talk.last.it : out.it, cook: out.cook === undefined ? talk.last.cook : out.cook }
+    talk.last = { choices: out.choices ?? null, reply: out.reply ?? null, silent: out.aloud ? talk.last.silent : out.show.some((s, i) => s !== out.say[i]) ? out.show : null, it: out.it === undefined ? talk.last.it : out.it, cook: out.cook === undefined ? talk.last.cook : out.cook }
     if (out.change) {
       const changes = changesBetween(talk.data, out.change.make(talk.data))
       talk.data = makeChanges(talk.data, changes)
