@@ -8,7 +8,6 @@ import {
   highlightParts,
   isSearchable,
   matchDestinations,
-  pageDestinations,
   rankByTitle,
   readableSub,
   searchEverything,
@@ -20,7 +19,7 @@ import { filterNotes, notePreview, noteTitle, sortNotes } from "../lib/notes";
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { useBack } from "../hooks/useBack";
 import { ArrowIcon, CloseIcon, PlusIcon, SearchIcon } from "./Icons";
-import { NAV } from "./nav";
+import { PAGES } from "./pages";
 import { NEW_KINDS } from "./newKinds";
 
 export function SearchView({
@@ -203,24 +202,6 @@ export function SearchView({
 
 // ---------- The "Search or jump to" palette (computer) ----------
 
-// Every page and tab in the sidebar's map; the extra words are the names pages used to have.
-const PAGES = pageDestinations(NAV, {
-  alias: {
-    dashboard: "wealth",
-    savings: "savings",
-    whichcard: "guide which",
-    report: "monthly",
-    completed: "completed finished",
-    planner: "planner week month schedule finances financial money",
-    dates: "important birthdays",
-    upcoming: "upcoming",
-    habits: "routines",
-    travel: "trips places journal experiences",
-    bucket: "bucket list",
-    books: "reading",
-    recipes: "groceries cooking meals",
-  },
-});
 const NEW_ACTIONS = NEW_KINDS.map((k) => ({
   kind: k.kind,
   label: `New ${k.label.toLowerCase()}`,

@@ -1,0 +1,377 @@
+// JARVIS over the page (Step 268): the hologram, what you said, its answer, and a box to type in.
+// What it understands is in lib/jarvis/commands.js. Read in only when it's first opened.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useBack } from '../../hooks/useBack'
+import { COMMANDS, answer } from '../../lib/jarvis/commands'
+import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/jarvis/ears'
+import { setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
+import { playSound } from '../../lib/jarvis/sounds'
+import { createSphere } from '../../lib/jarvis/sphere'
+import { pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
+import { ArrowIcon, CloseIcon, GearIcon } from '../Icons'
+import { MicIcon } from './JarvisButton'
+
+const PHASES = { waking: 'Waking', ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', closing: 'Closing' }
+const TRY = ['next', 'open', 'help'].map((id) => COMMANDS.find((c) => c.id === id).examples[0])
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+const stillHere = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled])'
+
+/**
+ * read(): { data, places, name } as they are at that moment. onGo(view) opens a page, onSearch(words) looks
+ * something up, onClose() when it has closed.
+ */
+export function Jarvis({ read, onGo, onSearch, onClose }) {
+  const prefs = useJarvisPrefs()
+  const [still] = useState(stillHere)
+  const [phase, setPhase] = useState('waking')
+  const [you, setYou] = useState('')
+  const [words, setWords] = useState([]) // the answer, a word at a time
+  const [lit, setLit] = useState(-1)
+  const [shown, setShown] = useState(null) // what the answer shows beside it: { panel, choices, lookUp }
+  const [problem, setProblem] = useState('')
+  const [askEars, setAskEars] = useState(null) // before the microphone is first used: 'yes' | 'after a download' | 'no'
+  const [drawn, setDrawn] = useState(true)
+  const [typed, setTyped] = useState('')
+
+  const box = useRef(null)
+  const holder = useRef(null)
+  const target = useRef(null)
+  const input = useRef(null)
+  const sphere = useRef(null)
+  const voice = useRef(null) // what's being said
+  const ears = useRef(null) // what's being heard
+  const job = useRef(0) // goes up when something new starts, so what was going on knows to stop
+  const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
+  const now = useRef({ prefs, read, onGo, onSearch, onClose })
+  useEffect(() => {
+    now.current = { prefs, read, onGo, onSearch, onClose }
+  })
+
+  const become = useCallback((next) => {
+    setPhase(next)
+    sphere.current?.set(next)
+  }, [])
+  const sound = (name) => now.current.prefs.sounds && playSound(name)
+  /** Stop talking and listening. Returns the number of what comes next. */
+  const quieten = useCallback(() => {
+    job.current += 1
+    voice.current?.stop()
+    voice.current = null
+    ears.current?.cancel()
+    ears.current = null
+    sphere.current?.hearing(false)
+    return job.current
+  }, [])
+
+  const close = useCallback(
+    async (then) => {
+      const mine = quieten()
+      sound('close')
+      become('closing')
+      await wait(0) // this window's step comes off the Back button before a page's goes on
+      then?.()
+      await (sphere.current?.shut() ?? wait(still ? 0 : 300))
+      if (mine !== job.current) return
+      const el = opener.current
+      now.current.onClose()
+      if (!then && el instanceof HTMLElement && el !== document.body && document.contains(el)) el.focus({ preventScroll: true })
+    },
+    [become, quieten, still],
+  )
+  const closing = phase === 'closing'
+  useBack(!closing, () => close())
+
+  /** Say it (or only show it), lighting each word as it's reached. False when something else took over. */
+  const say = async (sentences, mine) => {
+    const p = now.current.prefs
+    setWords(sentences.flatMap((s) => s.split(/\s+/)))
+    setLit(-1)
+    become('speaking')
+    const speaking = speak(sentences, {
+      voice: p.mute ? null : pickVoice(readVoices(), p.voice, navigator.onLine !== false),
+      rate: p.rate,
+      pitch: p.pitch,
+      onWord: (i) => {
+        if (mine !== job.current) return
+        setLit((was) => Math.max(was, i))
+        sphere.current?.word()
+      },
+    })
+    voice.current = speaking
+    await speaking.done
+    if (mine !== job.current) return false
+    voice.current = null
+    setLit(Infinity)
+    return true
+  }
+
+  const respond = async (said) => {
+    const mine = quieten()
+    setYou(said)
+    setWords([])
+    setShown(null)
+    setProblem('')
+    setAskEars(null)
+    become('thinking')
+    await wait(still ? 0 : 450)
+    if (mine !== job.current) return
+    const out = answer(said, { ...now.current.read(), now: new Date() })
+    sound('ok')
+    setShown(out)
+    if (!(await say(out.say, mine))) return
+    if (out.go) return close(() => now.current.onGo(out.go))
+    if (out.search) return close(() => now.current.onSearch(out.search))
+    if (out.close) return close()
+    become('ready')
+  }
+
+  const hear = async (how) => {
+    const mine = quieten()
+    setYou('')
+    setWords([])
+    setShown(null)
+    setProblem('')
+    setAskEars(null)
+    become('listening')
+    const ear = listen({ how, onText: (t) => mine === job.current && setYou(t), onSound: (yes) => mine === job.current && sphere.current?.hearing(yes) })
+    ears.current = ear
+    const { text, problem: why } = await ear.done
+    if (mine !== job.current) return
+    ears.current = null
+    if (text) return respond(text)
+    become('ready')
+    // The device can't do it after all: ask before what's said is sent anywhere.
+    if (how === 'device' && ['service-not-allowed', 'language-not-supported', 'network'].includes(why)) {
+      setPrefs({ ears: null })
+      return setAskEars('no')
+    }
+    if (why === 'not-allowed' || why === 'service-not-allowed') setPrefs({ ears: null }) // so it isn't tried by itself next time
+    setProblem(EAR_PROBLEMS[why] ?? 'That didn’t work. You can try again, or type instead.')
+  }
+
+  /** The sphere and the microphone button: stop, or listen. */
+  const tapped = async () => {
+    if (phase === 'closing' || phase === 'waking') return
+    if (phase === 'listening') return ears.current?.stop()
+    if (phase === 'speaking' || phase === 'thinking') {
+      quieten()
+      setLit(Infinity)
+      become('ready')
+      return
+    }
+    if (!canHear()) return input.current?.focus()
+    if (prefs.ears) return hear(prefs.ears)
+    const mine = quieten()
+    const can = await hearsHere()
+    if (mine === job.current) setAskEars(can)
+  }
+
+  const turnOnEars = async () => {
+    const mine = job.current
+    if (askEars === 'no') {
+      setPrefs({ ears: 'online' })
+      return hear('online')
+    }
+    if (askEars === 'after a download') {
+      setAskEars('downloading')
+      const got = await fetchEars()
+      if (mine !== job.current) return
+      if (!got) return setAskEars('no')
+    }
+    setPrefs({ ears: 'device' })
+    hear('device')
+  }
+
+  // Wake up, once.
+  const wake = useRef(null)
+  wake.current = async () => {
+    const mine = job.current
+    sound('wake')
+    await (sphere.current?.wake() ?? wait(still ? 0 : 300))
+    if (mine !== job.current) return
+    const { ears: on } = now.current.prefs
+    if (on && canHear()) hear(on)
+    else become('ready')
+  }
+  useEffect(() => {
+    // The canvas is made here, so a window drawn twice never shares one.
+    const canvas = document.createElement('canvas')
+    holder.current.append(canvas)
+    const { sphere: kind, colour } = now.current.prefs
+    sphere.current = createSphere(canvas, target.current, { sphere: kind, colour, still })
+    setDrawn(Boolean(sphere.current))
+    wake.current()
+    return () => {
+      quieten()
+      sphere.current?.stop()
+      sphere.current = null
+      canvas.remove()
+    }
+  }, [quieten, still])
+
+  useEffect(() => {
+    // With a mouse the box is ready to type in. On a touch screen that would bring up the keyboard.
+    const fine = globalThis.matchMedia?.('(pointer: fine)').matches
+    ;(fine ? input.current : box.current)?.focus({ preventScroll: true })
+    // It never talks or listens while the planner isn't on the screen.
+    const left = () => {
+      if (document.visibilityState !== 'hidden') return
+      quieten()
+      setLit(Infinity)
+      setPhase((p) => {
+        if (p === 'closing') return p
+        sphere.current?.set('ready')
+        return 'ready'
+      })
+    }
+    document.addEventListener('visibilitychange', left)
+    return () => document.removeEventListener('visibilitychange', left)
+  }, [quieten])
+
+  // On the whole page: a button that goes away when it's pressed takes the focus with it.
+  useEffect(() => {
+    const onKey = (e) => {
+      e.stopPropagation() // the page's own keys rest while this is open
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (!closing) close()
+      } else if (e.key === 'Tab') {
+        const all = [...box.current.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null)
+        const here = document.activeElement
+        const outside = !box.current.contains(here) || here === box.current
+        if (outside || here === (e.shiftKey ? all[0] : all.at(-1))) {
+          e.preventDefault()
+          ;(e.shiftKey ? all.at(-1) : all[0])?.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [close, closing])
+
+  const { panel, choices, lookUp } = shown ?? {}
+  const label = phase === 'listening' ? 'Stop listening' : phase === 'speaking' || phase === 'thinking' ? 'Stop' : canHear() ? 'Talk to JARVIS' : 'Type to JARVIS'
+  return (
+    <div ref={box} className={`jv is-${phase} is-${prefs.colour} ${panel ? 'has-panel' : ''} ${drawn ? '' : 'is-plain'}`} role="dialog" aria-modal="true" aria-label="JARVIS" tabIndex={-1} data-testid="jarvis" data-phase={phase}>
+      <div className="jv-canvas" ref={holder} aria-hidden="true" />
+      <header className="jv-top">
+        <span className="jv-phase" role="status">
+          {PHASES[phase]}
+        </span>
+        <button type="button" className="jv-icon" onClick={() => close(() => onGo('settings:jarvis'))} aria-label="JARVIS settings">
+          <GearIcon size={20} />
+        </button>
+        <button type="button" className="jv-icon" onClick={() => close()} aria-label="Close JARVIS">
+          <CloseIcon size={18} />
+        </button>
+      </header>
+
+      <div className="jv-stage">
+        {panel && (
+          <section className="jv-panel" aria-label={panel.title} data-testid="jarvis-panel">
+            <h2>{panel.title}</h2>
+            <ul>
+              {panel.rows.map(([name, detail], i) => (
+                <li key={i}>
+                  <span>{name}</span>
+                  {detail && <b>{detail}</b>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <button type="button" ref={target} className="jv-sphere" onClick={tapped} aria-label={label} />
+      </div>
+
+      <div className="jv-talk">
+        {you && <p className="jv-you">“{you}”</p>}
+        <p className="jv-say" role="status" data-testid="jarvis-says">
+          {words.map((w, i) => (
+            <span key={i} className={i <= lit ? 'is-lit' : ''}>
+              {w}{' '}
+            </span>
+          ))}
+        </p>
+        {problem && (
+          <p className="jv-problem" role="alert">
+            {problem}
+          </p>
+        )}
+        {askEars && (
+          <div className="jv-ask" role="group" aria-label="Turn on the microphone" data-testid="jarvis-ears">
+            <p>
+              {askEars === 'no'
+                ? 'To turn speech into text, this browser sends what you say to its maker (Google for Chrome, Apple for Safari). JARVIS never records or keeps it, and only listens while it says “Listening”.'
+                : askEars === 'downloading'
+                  ? 'Getting the language pack…'
+                  : `This browser can turn speech into text on this device, so what you say isn’t sent anywhere.${askEars === 'yes' ? '' : ' It downloads a language pack first.'} JARVIS only listens while it says “Listening”.`}
+            </p>
+            {askEars !== 'downloading' && (
+              <div>
+                <button type="button" className="jv-main" onClick={turnOnEars}>
+                  Turn on the microphone
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAskEars(null)
+                    input.current?.focus()
+                  }}
+                >
+                  I’ll type
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {(choices || lookUp) && phase !== 'thinking' && (
+          <div className="jv-choices">
+            {choices?.map((c) => (
+              <button key={c.view} type="button" onClick={() => close(() => onGo(c.view))}>
+                {c.label}
+              </button>
+            ))}
+            {lookUp && (
+              <button type="button" onClick={() => close(() => onSearch(lookUp))}>
+                Search for “{lookUp}”
+              </button>
+            )}
+          </div>
+        )}
+        {phase === 'ready' && !words.length && !askEars && !problem && (
+          <div className="jv-choices" data-testid="jarvis-try">
+            {TRY.map((t) => (
+              <button key={t} type="button" onClick={() => respond(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <form
+        className="jv-type"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const said = typed.trim()
+          if (!said || closing || phase === 'waking') return
+          setTyped('')
+          respond(said)
+        }}
+      >
+        <input ref={input} type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type to JARVIS" aria-label="Type to JARVIS" maxLength={200} autoComplete="off" enterKeyHint="send" />
+        {typed.trim() || !canHear() ? (
+          <button type="submit" className="jv-icon" aria-label="Send">
+            <ArrowIcon size={18} />
+          </button>
+        ) : (
+          <button type="button" className={`jv-icon jv-mic ${phase === 'listening' ? 'is-on' : ''}`} onClick={tapped} aria-label={label} aria-pressed={phase === 'listening'}>
+            <MicIcon size={20} />
+          </button>
+        )}
+      </form>
+    </div>
+  )
+}
