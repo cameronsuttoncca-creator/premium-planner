@@ -1,6 +1,6 @@
 // Letting Claude use the planner (Step 265). What passes between the planner and the connector (/connector):
 //
-//   The window   a small list the planner writes for Claude: tasks and calendar items, nothing else.
+//   The window   a small list the planner writes for Claude: tasks, calendar items and when trips are, nothing else.
 //   A note       one change Claude asked for. The connector only ever adds notes. The planner reads them,
 //                makes the change with its own rules, and remembers how to undo it.
 //
@@ -30,6 +30,16 @@ const eventForClaude = (e) => ({ id: e.id, title: e.title, date: e.date, endDate
 const AMOUNT = /[$€£¥]\s*\d|\d[\d,]*\.\d{2}\b(?!\.)|\d\s*(?:dollars?|bucks|usd)\b/i
 const aboutMoney = ({ title, category }) => category === BILLS_CATEGORY_ID || isMoneyEvent(title) || AMOUNT.test(title)
 
+/**
+ * Trips as all-day calendar items (Step 267), so Claude doesn't take those days for free: the name and the dates,
+ * nothing more. With an end date, even on a day trip, the connector won't offer to move them.
+ */
+const tripsForClaude = (trips, from, to) =>
+  trips
+    .map((t) => ({ ...t, endDate: t.endDate ?? t.startDate }))
+    .filter((t) => t.startDate && t.status !== 'cancelled' && t.startDate <= to && t.endDate >= from)
+    .map((t) => ({ id: `trip-${t.id}`, title: `${t.status === 'idea' ? 'Trip idea' : 'Trip'}${aboutMoney({ title: t.name }) ? '' : `: ${t.name}`}`, date: t.startDate, endDate: t.endDate }))
+
 /** The window, made from the whole planner. `zone` is the time zone of the device writing it. */
 export function makeWindow(planner, { today, zone, now = new Date() }) {
   const from = addDays(today, -DAYS_BACK)
@@ -45,7 +55,9 @@ export function makeWindow(planner, { today, zone, now = new Date() }) {
     madeAt: now.toISOString(),
     zone,
     tasks: planner.tasks.filter((t) => (isOpen(t) || (t.completed && t.closedOn >= from)) && !aboutMoney(t)).map(taskForClaude),
-    calendar: { events: (planner.calendar?.events ?? []).filter((e) => shown.has(e.id) && !aboutMoney({ title: e.title })).map(eventForClaude) },
+    calendar: {
+      events: [...(planner.calendar?.events ?? []).filter((e) => shown.has(e.id) && !aboutMoney({ title: e.title })).map(eventForClaude), ...tripsForClaude(planner.travel?.trips ?? [], from, to)],
+    },
     fromClaude: (planner.fromClaude ?? []).map(({ id, at, what, state, why }) => ({ id, at, what, state, ...(why ? { why } : {}) })),
   }
 }
