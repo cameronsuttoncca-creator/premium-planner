@@ -21,6 +21,7 @@ describe('an answer as it’s written', () => {
     ],
     stop_reason: 'tool_use',
     usage: { input_tokens: 9, output_tokens: 4 },
+    model: 'claude-haiku-5-5',
   }
   it('is put together to exactly what comes in one go', async () => {
     const texts = []

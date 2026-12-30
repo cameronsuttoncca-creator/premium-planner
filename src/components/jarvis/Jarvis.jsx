@@ -9,6 +9,7 @@ import { getReady, speakDraco } from '../../lib/jarvis/draco'
 import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/jarvis/ears'
 import { fillPause, readyFillers } from '../../lib/jarvis/filler'
 import { retell, route, think } from '../../lib/jarvis/mind'
+import { askedByName, modelName, modelOf } from '../../lib/jarvis/models'
 import { DRACO, allowedBy, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
@@ -166,11 +167,12 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
    * With "Talk freely" on: the planner's rules first, for what's quick or stays private, and else Claude. When Claude
    * can't be reached, the rules' own answer. Null when something else took over.
    */
-  const freely = async (said, ctx, by, mine, beat) => {
+  const freely = async (said, ctx, by, mine, beat, named) => {
     const p = now.current.prefs
     const allow = allowedBy(p)
     const ruled = route(said, ctx, allow)
-    if (ruled.here) {
+    // Asked for by name, it's Claude who answers, unless it's about something Claude isn't told.
+    if (named ? ruled.hidden : ruled.here) {
       const reply = retell(said, ctx, allow, ruled)
       if (reply) turns.current.push({ said, reply })
       await beat
@@ -182,15 +184,23 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     const filler = p.fill && !p.mute && by !== 'again' ? fillPause({ name: ctx.name, draco: p.voice === DRACO, rate: p.rate, device: deviceVoice(p) }) : null
     voice.current = filler
     const onEarly = p.voice === DRACO && !p.mute ? (part, all) => getReady(followAlong(part.show, p.amounts ? part.show : part.say).said, stopper.signal, all) : null
+    const model = named ?? ctx.once ?? p.model
+    let who = model
+    const ask = async (q, onText) => {
+      const got = await askClaude({ ...q, model }, stopper.signal, onText)
+      who = modelOf(got.model)
+      return got
+    }
     try {
-      const out = await think(said, { ctx, turns: turns.current, allow, overheard: by === 'again', ask: (q, onText) => askClaude(q, stopper.signal, onText), onEarly })
+      const out = await think(said, { ctx, turns: turns.current, allow, overheard: by === 'again', ask, onEarly })
       if (mine !== job.current) return null
       const claude = performance.now()
       if (!out.quiet) onEarly?.(out, true)
       await filler?.over()
       if (mine !== job.current) return null
+      if (who !== model && !out.quiet) setNote(`${modelName(who)} answered this one. For ${modelName(model)}, the service in Cloudflare needs its newest code first. The set-up steps say how.`)
       if (!out.quiet) turns.current.push({ said, reply: out.show.join(' '), did: out.did })
-      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what you asked JARVIS to remember.']], claude }
+      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what you asked JARVIS to remember.']], claude, who, once: model !== p.model && (out.choices || out.reply || /\?[”"]?$/.test(out.show.at(-1) ?? '')) ? model : null }
     } catch (e) {
       if (mine !== job.current) return null
       if (!(e instanceof CloudFault)) console.error(e)
@@ -224,8 +234,10 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (mine !== job.current) return
     let out
     try {
-      const ctx = { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, ...talk.current, pick }
-      out = now.current.prefs.free ? await freely(said, ctx, by, mine, beat) : answer(said, ctx)
+      const { free, model, parts } = now.current.prefs
+      const ctx = { ...now.current.read(), now: new Date(), parts, free, model, ...talk.current, pick }
+      const named = free && !pick ? askedByName(said, turns.current.at(-1)?.said) : null
+      out = !free ? answer(said, ctx) : named?.words ? await freely(named.words, { ...ctx, choices: null, reply: null }, by, mine, beat, named.model) : await freely(said, ctx, by, mine, beat)
       if (!out || mine !== job.current) return
     } catch (e) {
       console.error(e)
@@ -244,12 +256,13 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     last.current = out
     const { it, cook } = talk.current
     const silent = out.show.some((s, i) => s !== out.say[i]) ? out.show : null
-    talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook, hidden: Boolean(out.hidden) }
+    talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook, hidden: Boolean(out.hidden), once: out.once ?? null }
+    if (out.model) setPrefs({ model: out.model })
     if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
     const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
-    const onStart = out.claude ? () => setTook(`${seconds(performance.now() - from)} before it answered. Claude took ${seconds(out.claude - from)} of that${out.looks > 1 ? `, in ${out.looks} steps` : ''}.`) : null
+    const onStart = out.claude ? () => setTook(`${seconds(performance.now() - from)} before it answered. ${modelName(out.who)} took ${seconds(out.claude - from)} of that${out.looks > 1 ? `, in ${out.looks} steps` : ''}.`) : null
     if (!(await say(out, mine, onStart))) return
     if (out.go) return close(() => now.current.onGo(out.go))
     if (out.search) return close(() => now.current.onSearch(out.search))

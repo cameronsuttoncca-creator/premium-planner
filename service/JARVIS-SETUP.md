@@ -31,7 +31,7 @@ This is separate from a Claude subscription.
 2. Open **Bindings** (it may be under **Settings**), press **Add**, choose **Workers AI**, and name it `AI` (exactly, in capitals). Press **Deploy** if it asks.
 3. Open https://planner-sign-in.cameron-sutton-cca.workers.dev. It should show all of these:
 
-   `"version":7` `"ready":true` `"jarvis":"ready"` `"voice":"ready"` `"web":"ready"`
+   `"version":8` `"ready":true` `"jarvis":"ready"` `"voice":"ready"` `"web":"ready"` `"models":["haiku","sonnet"]`
 
    - `"jarvis":"no-key"`: the name in step 1 isn't exactly `ANTHROPIC_API_KEY`.
    - `"voice":"no-voice"`: the name in step 2 isn't exactly `AI`.
@@ -52,13 +52,21 @@ Notes and journal, money, health, the web, Google Calendar and deleting are all 
 
 ## Searching the web
 
-This was added later (Step 277). If you set up JARVIS before that, do Part 2 once more: the page in Part 3 then shows `"version":7` and `"web":"ready"`. Your key and the voice stay as they are.
+This was added later (Step 277). If you set up JARVIS before that, do Part 2 once more: the page in Part 3 then shows `"version":8` and `"web":"ready"`. Your key and the voice stay as they are.
 
 Each search costs about 1 cent, from the same credit, and there can be at most 60 a day. If JARVIS says that web search is switched off, switch it on at https://platform.claude.com/settings/capabilities.
 
 ## Answering sooner
 
 This was added in Step 279. If the page in Part 3 shows `"version":6`, JARVIS works, but it can only start talking once Claude has written the whole answer. Do Part 2 once more, and it can get the first sentence's voice ready while the rest is still being written. Your key and the voice stay as they are.
+
+## Haiku or Sonnet
+
+This was added in Step 281. If the page in Part 3 doesn't show `"models":["haiku","sonnet"]`, do Part 2 once more; until then, Haiku answers everything. Your key and the voice stay as they are.
+
+JARVIS starts with Haiku. Pick Sonnet under **Settings → JARVIS → Which Claude answers**, or say "switch to Sonnet" and "switch to Haiku". Each device has its own choice. For one question only, start with "Ask Sonnet", like "Ask Sonnet to plan my week".
+
+Sonnet thinks better, takes longer, and costs about 20 times as much: roughly 2 to 10 cents a question. Check that your monthly limit at https://platform.claude.com/spending/spend-limits leaves room for it. Once the limit is reached, JARVIS goes by its own rules until the next month.
 
 ## Stopping it
 

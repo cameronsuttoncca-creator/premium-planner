@@ -5,7 +5,7 @@
 export class CutShort extends Error {}
 
 /**
- * Puts the pieces together into the same { content, stop_reason, usage } as an answer that comes in one go.
+ * Puts the pieces together into the same { content, stop_reason, usage, model } as an answer that comes in one go.
  * onText(content) is called each time a sentence may have been finished.
  */
 export async function readStream(body, onText = () => {}) {
@@ -13,10 +13,14 @@ export async function readStream(body, onText = () => {}) {
   const typed = [] // what goes into each tool, still as text
   let usage = {}
   let stop_reason = null
+  let model = ''
   let whole = false
   const take = (e) => {
     const block = content[e.index]
-    if (e.type === 'message_start') usage = { ...e.message?.usage }
+    if (e.type === 'message_start') {
+      usage = { ...e.message?.usage }
+      model = e.message?.model ?? ''
+    }
     else if (e.type === 'content_block_start') {
       content[e.index] = structuredClone(e.content_block)
       typed[e.index] = ''
@@ -49,5 +53,5 @@ export async function readStream(body, onText = () => {}) {
     if (done) break
   }
   if (!whole) throw new CutShort('no end')
-  return { content, stop_reason, usage }
+  return { content, stop_reason, usage, model }
 }

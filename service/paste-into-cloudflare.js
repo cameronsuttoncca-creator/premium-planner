@@ -2,8 +2,7 @@
 // change worker.js here, or the files in /connector, instead of this one.
 
 const CLAUDE$1 = "https://api.anthropic.com/v1/messages";
-const MODEL = "claude-haiku-5-5";
-const LONGEST_ANSWER = 2e3;
+const MODELS = { haiku: { model: "claude-haiku-5-5", max_tokens: 2e3 }, sonnet: { model: "claude-sonnet-5-6", max_tokens: 4e3 } };
 const MOST_A_DAY = 300;
 const MOST_SEARCHES = 60;
 const WEB = { type: "web_search_20260318", name: "web_search", max_uses: 2, allowed_callers: ["direct"] };
@@ -12,12 +11,11 @@ const VOICE = "@cf/deepgram/aura-2-en";
 const SPEAKER = "draco";
 const LONGEST_SENTENCE = 1200;
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-function readQuestion({ system, tools, messages, web }) {
+function readQuestion({ system, tools, messages, web, model }) {
   const fine = typeof system === "string" && Array.isArray(tools) && tools.length <= 30 && tools.every((t) => isObj(t) && typeof t.name === "string" && typeof t.description === "string" && isObj(t.input_schema)) && Array.isArray(messages) && messages.length > 0 && messages.length <= 60 && messages.every((m) => isObj(m) && ["user", "assistant"].includes(m.role) && (typeof m.content === "string" || Array.isArray(m.content)));
   if (!fine) return null;
   return {
-    model: MODEL,
-    max_tokens: LONGEST_ANSWER,
+    ...model === "sonnet" ? MODELS.sonnet : MODELS.haiku,
     output_config: { effort: "low" },
     cache_control: { type: "ephemeral" },
     // the same rules and tools go along every time: that part is then cheaper
@@ -87,7 +85,7 @@ async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   if (!res.ok || !Array.isArray(answer2?.content)) throw new Refused2(502, whyNot(res.ok ? 500 : res.status, answer2?.error?.message));
   const searches = answer2.usage?.server_tool_use?.web_search_requests;
   if (searches > 0) await searched(searches);
-  return { content: answer2.content, stop_reason: answer2.stop_reason, usage: answer2.usage };
+  return { content: answer2.content, stop_reason: answer2.stop_reason, usage: answer2.usage, model: answer2.model };
 }
 async function speak({ pass, text: text2 }, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   await letIn2(pass);
@@ -102,11 +100,11 @@ async function speak({ pass, text: text2 }, env, fetcher, { Refused: Refused2, l
     throw new Refused2(502, /3036|daily free allocation/i.test(`${e?.code ?? ""} ${e?.message ?? e}`) ? "voice-used-up" : "voice-problem");
   }
 }
-const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? "ready" : "no-key", voice: env.AI ? "ready" : "no-voice", web: "ready" });
+const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? "ready" : "no-key", voice: env.AI ? "ready" : "no-voice", web: "ready", models: Object.keys(MODELS) });
 const CLIENT_ID = "285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com";
 const APP_URL = "https://cameronsuttoncca-creator.github.io/premium-planner/";
 const GOOGLE = "https://oauth2.googleapis.com/token";
-const VERSION$1 = 6;
+const VERSION$1 = 7;
 const MAX_BODY$1 = 8e3;
 const MAX_LIST_BODY = 4e5;
 const MAX_QUESTION = 1e6;
@@ -1439,7 +1437,7 @@ async function handle(request, env, { storeFor, fetcher = fetch, clock: clock2 =
     return json(500, { error: "problem" });
   }
 }
-const VERSION = 7;
+const VERSION = 8;
 const worker = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);

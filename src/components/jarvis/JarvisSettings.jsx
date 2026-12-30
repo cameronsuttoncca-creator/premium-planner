@@ -10,6 +10,7 @@ import { allowVoice, isBritish, isHere, isMan, pickVoice, rankVoices, readVoices
 import { canWake, clearWake, isApple, useWakeState } from '../../lib/jarvis/wake'
 import { SettingsGroup, SettingsRow } from '../SettingsCard'
 import { FreeRows, Switch } from './JarvisFree'
+import { Pills } from './Pills'
 
 let known = []
 /** The device's voices; the list can arrive a moment after the page. */
@@ -17,19 +18,6 @@ function currentVoices() {
   const list = readVoices()
   if (list.length !== known.length || list.some((v, i) => v.voiceURI !== known[i].voiceURI)) known = list
   return known
-}
-
-function Pills({ name, label, options, value, onPick }) {
-  return (
-    <div className="look-pills" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <label key={o.id} className={`look-pill ${value === o.id ? 'is-selected' : ''}`}>
-          <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onPick(o.id)} />
-          {o.label}
-        </label>
-      ))}
-    </div>
-  )
 }
 
 const about = (v) => `${isBritish(v) ? (isMan(v) ? 'British man' : 'British') : v.lang.replace('_', '-')} · ${isHere(v) ? 'no internet needed' : 'online'}`

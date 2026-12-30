@@ -11,7 +11,7 @@ import { GOOGLE_CLIENT_ID } from '../src/lib/googleApi'
 import { driveStore } from './driveStore'
 import { handle, isForConnector } from './server'
 
-const VERSION = 7 // shown on the status page, to see which code is in place
+const VERSION = 8 // shown on the status page, to see which code is in place
 
 export default {
   async fetch(request, env) {
