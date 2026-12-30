@@ -301,7 +301,7 @@ describe('Undo', () => {
     ['I finished the laundry'], ['I watered the plants'], ['I did my stretches'], ['I finished Dune'], ['I finished the tags'],
     ['I finished chapter 1'], ['I read chapter 4'], ['I got 40 of 45 on chapter 5'], ['my electronics score is 62'], ['I did my workout'],
     ['plan tacos for dinner Friday'], ['set dinner tomorrow to pizza', 'yes'], ['we need milk and eggs'], ['add the lasagna ingredients to my grocery list'],
-    ['I slept from 11 to 6:30'], ['I ran 2 miles in 19:40'], ['I’m on page 120 of 300'], ['I read today'],
+    ['I slept from 11 to 6:30'], ['I ran 2 miles in 19:40'], ['I ran 3 miles yesterday, effort 8, my knee was sore'], ['I finished my workout and ran 2 miles'], ['I’m on page 120 of 300'], ['I read today'],
   ]
   it.each(CHANGES)('"%s": says what changed, loses nothing, and goes back exactly', (...lines) => {
     const start = pretend()

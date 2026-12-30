@@ -63,7 +63,7 @@ describe('what Claude may know', () => {
     const words = (allow) => desk(pretend(), { allow }).tools.find((t) => t.name === 'planner_command').description
     expect(words(OFF)).not.toMatch(/budget|bill|spent|payday|slept|workout/i)
     expect(words(ON)).toMatch(/bill/i)
-    expect(words(ON)).toMatch(/slept/i)
+    expect(words(ON)).toMatch(/I did my workout/i)
     expect((await read(desk(), 'planner_command', { words: 'What bills are coming up?' })).wrong).toMatch(/Money is switched off/)
     expect((await read(desk(), 'planner_command', { words: 'I worked out' })).wrong).toBeTruthy()
     expect((await read(desk(pretend(), { allow: ON }), 'planner_command', { words: 'When is the rent due?' })).answer).toMatch(/Rent/)

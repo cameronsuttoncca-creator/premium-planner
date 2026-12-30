@@ -32,6 +32,7 @@ import { isValidTime } from '../time'
 import { SHOWN_DURATION, rescheduleTask, toClock, toMinutes } from '../timegrid'
 import { TRASH_KINDS, putInTrash, takeOut } from '../trash'
 import { nextTrip } from '../travel'
+import { logBody, runTime } from './body'
 import { changesBetween, makeChanges } from './changes'
 import { COMMANDS, answer, findPage } from './commands'
 import { filled, readHealth, readMoney, readNotes, readSpending, tripFor, wrongDays } from './details'
@@ -43,6 +44,7 @@ const MOST_DAYS = 14
 const MOST_FOUND = 15
 const MOST_LISTED = 150
 const MOST_DIRECT = 2
+const BODY_NUMBERS = [['energy', 'energy', 1, 10], ['effort', 'effort', 1, 10], ['pounds', 'weight', 50, 700], ['run_miles', 'runMiles', 0.01, 200], ['pushups', 'pushups', 0, 1000], ['situps', 'situps', 0, 1000], ['plank_seconds', 'plankSeconds', 0, 10800]]
 const FURTHEST = 400
 const MAX_TITLE = 200
 
@@ -89,7 +91,8 @@ const WORKOUT = /\b(work ?outs?|working out|worked out|training|exercis\w+)\b/i
 const isMoney = (id) => COMMANDS.find((c) => c.id === id)?.group === 'Money'
 /** Is this one about something that's switched off, so it stays on the device? */
 export const isPrivate = (id, said, allow) => (!allow.money && isMoney(id)) || (!allow.health && (HEALTH.includes(id) || (id === 'finish' && WORKOUT.test(said))))
-const usable = (allow) => COMMANDS.filter((c) => PLAIN.includes(c.id) || (allow.health && HEALTH.includes(c.id)) || (allow.money && c.group === 'Money' && !NOT_ALONE.includes(c.id)))
+const BY_TOOL = ['sleep', 'health-log'] // log_health takes any wording
+const usable = (allow) => COMMANDS.filter((c) => !BY_TOOL.includes(c.id)).filter((c) => PLAIN.includes(c.id) || (allow.health && HEALTH.includes(c.id)) || (allow.money && c.group === 'Money' && !NOT_ALONE.includes(c.id)))
 
 // ---------- Changing things ----------
 
@@ -513,6 +516,41 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
           const wrong = wrongDays({ from, to })
           if (wrong) throw new Problem(wrong)
           return readHealth(view().health, { from, to }, allow, goId)
+        },
+      },
+      log_health: {
+        label: () => 'Your health log',
+        description: 'Writes in the health log of one day, today or before: how they slept, energy, effort, weight, a run, push-ups, sit-ups, a plank, a workout, and a note. Give only what they said, all of one day in one call; never fill in or guess a number, and ask when one is missing. A night belongs to the day they woke up: last night is today. What isn’t given stays as it was, a number takes the place of the one that was there, and a note is added to the ones there. How something felt (“my knee was sore”) is a note. Water, steps, food and the like have no place here: a habit can count them. For today’s workout, use planner_command with “I did my workout” instead.',
+        input_schema: shape({ day: text('YYYY-MM-DD. Today if left out'), bedtime: text('24-hour HH:MM'), woke: text('24-hour HH:MM'), energy: { type: 'number', description: '1 to 10' }, effort: { type: 'number', description: 'How hard the training was, 1 to 10' }, pounds: { type: 'number' }, run_miles: { type: 'number' }, run_time: text('Like 27:30, minutes and seconds'), pushups: { type: 'number' }, situps: { type: 'number' }, plank_seconds: { type: 'number' }, workout_done: { type: 'boolean', description: 'Only for a day before today' }, note: text('In their own words') }),
+        run(input) {
+          const day = given(input.day) ?? today
+          if (!isValidDateKey(day) || day > today) throw new Problem(`day must be like ${today}, and not after it.`)
+          const fields = {}
+          for (const [name, key, from, to] of BODY_NUMBERS) {
+            if (given(input[name]) == null) continue
+            const n = Number(input[name])
+            if (!(n >= from && n <= to)) throw new Problem(`${name} must be from ${from} to ${to}. Nothing was saved.`)
+            fields[key] = n
+          }
+          for (const [name, key] of [['bedtime', 'bedtime'], ['woke', 'wake']]) {
+            if (!given(input[name])) continue
+            if (!isValidTime(input[name])) throw new Problem(`${name} must be like 23:30. Nothing was saved.`)
+            fields[key] = input[name]
+          }
+          if (given(input.run_time)) {
+            fields.runSeconds = runTime(String(input.run_time))
+            if (!fields.runSeconds) throw new Problem('run_time must be like 27:30. Nothing was saved.')
+          }
+          if (input.workout_done === true) {
+            if (day === today) throw new Problem('For today’s workout use planner_command with “I did my workout”. Leave workout_done out here. Nothing was saved.')
+            fields.workoutDone = true
+          }
+          const log = logBody(copy, { day, fields, note: asTitle(String(input.note ?? '').trim()) }, now)
+          if (log.problem) throw new Problem(log.problem)
+          if (!log.words.length) throw new Problem('There is nothing in it to save.')
+          oneMore()
+          make(log.make(copy), `In ${log.where}: ${log.words.join(', ')}`)
+          return { saved: log.words, in: log.where, day, ...(log.replaced.length ? { took_the_place_of: log.replaced } : {}) }
         },
       },
     }),
