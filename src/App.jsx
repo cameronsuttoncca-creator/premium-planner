@@ -69,7 +69,7 @@ import { SyncCard, SyncChoiceDialog, SyncPhoneButton, SyncStatus } from './compo
 import { InstallCard, UpdateNotice } from './components/Install'
 import { PageChips, TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
-import { NO_GOOGLE, warmUpCalendar } from './hooks/useGoogleCalendar'
+import { NO_GOOGLE, calendarReach, googleBetween, warmUpCalendar } from './hooks/useGoogleCalendar'
 
 // Step 123 (audit T1): bigger pages load the first time you open them, so the app starts faster.
 // Once a page's file has arrived it draws straight away (no "Loading…"); each page on screen keeps
@@ -570,6 +570,7 @@ export default function App() {
             <Jarvis
               read={() => ({
                 data: dataShown,
+                readGoogle: (from, to) => googleBetween(google, data.calendar, from, to),
                 last: lastDone(),
                 places: [...PAGES, ...data.projects.map((p) => ({ view: `project:${p.id}`, label: p.name, crumb: 'Projects', words: `${p.name} project` }))],
                 name: callName(jarvis.call, data.settings.name),
@@ -1261,7 +1262,7 @@ export default function App() {
               reminders={reminders}
               claudeRows={(onMessage) => <ClaudeRows data={data} claude={claude} now={now} onMessage={onMessage} />}
               claudeOn={claude.on}
-              jarvisRows={<JarvisRows name={data.settings.name} memory={data.jarvisMemory ?? []} onForget={(ids) => planner.changeForJarvis((d) => forget(d, ids))} />}
+              jarvisRows={<JarvisRows name={data.settings.name} memory={data.jarvisMemory ?? []} calendar={calendarReach(google, data.calendar)} onForget={(ids) => planner.changeForJarvis((d) => forget(d, ids))} />}
               jarvisOn={jarvis.on}
               workoutCard={
                 <WorkoutSettingsCard

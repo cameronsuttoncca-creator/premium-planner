@@ -5,12 +5,14 @@ const CLAUDE$1 = "https://api.anthropic.com/v1/messages";
 const MODEL = "claude-haiku-5-5";
 const LONGEST_ANSWER = 2e3;
 const MOST_A_DAY = 300;
+const MOST_SEARCHES = 60;
+const WEB = { type: "web_search_20260318", name: "web_search", max_uses: 2, allowed_callers: ["direct"] };
 const PATIENCE_MS = 6e4;
 const VOICE = "@cf/deepgram/aura-2-en";
 const SPEAKER = "draco";
 const LONGEST_SENTENCE = 1200;
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-function readQuestion({ system, tools, messages }) {
+function readQuestion({ system, tools, messages, web }) {
   const fine = typeof system === "string" && Array.isArray(tools) && tools.length <= 30 && tools.every((t) => isObj(t) && typeof t.name === "string" && typeof t.description === "string" && isObj(t.input_schema)) && Array.isArray(messages) && messages.length > 0 && messages.length <= 60 && messages.every((m) => isObj(m) && ["user", "assistant"].includes(m.role) && (typeof m.content === "string" || Array.isArray(m.content)));
   if (!fine) return null;
   return {
@@ -20,33 +22,36 @@ function readQuestion({ system, tools, messages }) {
     cache_control: { type: "ephemeral" },
     // the same rules and tools go along every time: that part is then cheaper
     system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-    tools: tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })),
+    tools: [...tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })), ...web === true ? [WEB] : []],
     messages: messages.map(({ role, content }) => ({ role, content }))
   };
 }
 function whyNot(status, message = "") {
   if (/usage limits/i.test(message)) return "spend-limit";
+  if (status === 400 && /web search/i.test(message)) return "no-web";
   if (status === 402 || /credit balance/i.test(message)) return "no-credit";
   if (status === 401 || status === 403) return "wrong-key";
   if (status === 429 || status >= 500) return "claude-busy";
   return "claude-problem";
 }
-async function countOne(kv, now) {
-  if (!kv) return true;
-  const today = now.toISOString().slice(0, 10);
-  const was = await kv.get("asked", "json");
-  const n = was?.day === today ? was.n : 0;
-  if (n >= MOST_A_DAY) return false;
-  await kv.put("asked", JSON.stringify({ day: today, n: n + 1 })).catch(() => {
-  });
-  return true;
+const NONE = { n: 0, web: 0 };
+async function askedToday(kv, day) {
+  const was = await kv?.get("asked", "json");
+  return was?.day === day ? { n: was.n, web: was.web ?? 0 } : NONE;
 }
+const keep = (kv, day, { n, web }) => kv?.put("asked", JSON.stringify({ day, n, web })).catch(() => {
+});
 async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   await letIn2(body.pass);
   if (!env.ANTHROPIC_API_KEY) throw new Refused2(503, "no-key");
   const question = readQuestion(body);
   if (!question) throw new Refused2(400, "bad-request");
-  if (!await countOne(env.REMINDERS, /* @__PURE__ */ new Date())) throw new Refused2(429, "enough-today");
+  const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const was = await askedToday(env.REMINDERS, day);
+  if (was.n >= MOST_A_DAY) throw new Refused2(429, "enough-today");
+  const now = { n: was.n + 1, web: was.web };
+  await keep(env.REMINDERS, day, now);
+  if (now.web >= MOST_SEARCHES && typeof question.messages.at(-1).content === "string") question.tools = question.tools.filter((t) => t !== WEB);
   let res;
   try {
     res = await fetcher(CLAUDE$1, {
@@ -60,6 +65,8 @@ async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
   }
   const answer2 = await res.json().catch(() => null);
   if (!res.ok || !Array.isArray(answer2?.content)) throw new Refused2(502, whyNot(res.ok ? 500 : res.status, answer2?.error?.message));
+  const searches = answer2.usage?.server_tool_use?.web_search_requests;
+  if (searches > 0) await keep(env.REMINDERS, day, { ...now, web: now.web + searches });
   return { content: answer2.content, stop_reason: answer2.stop_reason, usage: answer2.usage };
 }
 async function speak({ pass, text: text2 }, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
@@ -75,14 +82,14 @@ async function speak({ pass, text: text2 }, env, fetcher, { Refused: Refused2, l
     throw new Refused2(502, /3036|daily free allocation/i.test(`${e?.code ?? ""} ${e?.message ?? e}`) ? "voice-used-up" : "voice-problem");
   }
 }
-const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? "ready" : "no-key", voice: env.AI ? "ready" : "no-voice" });
+const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? "ready" : "no-key", voice: env.AI ? "ready" : "no-voice", web: "ready" });
 const CLIENT_ID = "285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com";
 const APP_URL = "https://cameronsuttoncca-creator.github.io/premium-planner/";
 const GOOGLE = "https://oauth2.googleapis.com/token";
-const VERSION$1 = 4;
+const VERSION$1 = 5;
 const MAX_BODY$1 = 8e3;
 const MAX_LIST_BODY = 4e5;
-const MAX_QUESTION = 3e5;
+const MAX_QUESTION = 1e6;
 const text$1 = new TextEncoder();
 const toBase64$1 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const fromBase64$1 = (s) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
@@ -1411,7 +1418,7 @@ async function handle(request, env, { storeFor, fetcher = fetch, clock: clock2 =
     return json(500, { error: "problem" });
   }
 }
-const VERSION = 5;
+const VERSION = 6;
 const worker = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);

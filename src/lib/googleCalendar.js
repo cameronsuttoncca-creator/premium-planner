@@ -84,7 +84,7 @@ export function timeLabel(date) {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`
 }
 
-/** A Google event as { id, calendarId, title, allDay, time, start, end (day keys, both included), startsAt }, or null. */
+/** A Google event as { id, calendarId, title, allDay, time, start, end (day keys, both included), startsAt, until ("15:30", when it ends the same day) }, or null. */
 export function normalizeEvent(e, calendarId) {
   if (!e || e.status === 'cancelled' || !e.start) return null
   const title = String(e.summary ?? '').trim() || '(No title)'
@@ -99,7 +99,8 @@ export function normalizeEvent(e, calendarId) {
   const en = e.end?.dateTime ? new Date(e.end.dateTime) : s
   // An event ending exactly at midnight doesn't reach into the next day.
   const endKey = en > s ? toDateKey(new Date(en.getTime() - 1)) : toDateKey(s)
-  return { id: e.id, calendarId, title, allDay: false, time: timeLabel(s), start: toDateKey(s), end: endKey, startsAt: `${toDateKey(s)}T${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}` }
+  const clock = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return { id: e.id, calendarId, title, allDay: false, time: timeLabel(s), start: toDateKey(s), end: endKey, startsAt: `${toDateKey(s)}T${clock(s)}`, until: en > s && toDateKey(en) === toDateKey(s) ? clock(en) : null }
 }
 
 /** Events by day between two days: { 'YYYY-MM-DD': [event…] }, all-day ones first, then by time. */

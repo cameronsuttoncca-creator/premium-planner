@@ -1,12 +1,13 @@
 // What Claude may look at and change when JARVIS talks freely (Step 274). Claude never gets the planner itself: it
 // asks for something, the planner answers here on the device, and only that answer is sent.
 //
-//   seen(data, allow)   the planner as Claude may know it. Notes and the journal are never in it; money and health
-//                       only when they're switched on. Every tool looks at this, and never at the rest
+//   seen(data, allow)   the planner as Claude may know it. Notes and journal, money and health are only in it when
+//                       they're switched on. Every tool looks at this, and never at the rest
 //   makeDesk(…)         one question's tools. Changes are made on a copy, so when something goes wrong halfway,
 //                       nothing has happened. When the answer is ready, all of them are made at once, with one Undo
 //
-// Nothing here deletes. More than two changes, or moving something that repeats, waits for a yes; so does money.
+// More than two changes, moving something that repeats, or deleting (Step 277, only when it's switched on, and into the
+// Trash) waits for a yes; so does money. So does any change after looking at the web, whose pages anyone can write.
 
 import { BILLS_CATEGORY_ID } from '../categories'
 import { createEvent, emptyCalendar, eventItems, repeatText, updateEvent } from '../calendarEvents'
@@ -20,16 +21,20 @@ import { datesByDay, datesNow } from '../importantDates'
 import { isMoneyCalendar } from '../moneyNames'
 import { isMoneyTask } from '../planExtras'
 import { getPlannerDays } from '../planner'
+import { noteTitle } from '../notes'
+import { projectProgress } from '../projects'
 import { DAYS, MEALS, addGroceryItem, cellLabel, isHeading, normalizeRecipes } from '../recipes'
 import { describeRepeat } from '../repeat'
-import { weekdayIndex } from '../routines'
+import { describeDays, weekdayIndex } from '../routines'
 import { simplify } from '../search'
 import { compareTasks, createTask, isOpen, toggleTaskCompletion } from '../tasks'
 import { isValidTime } from '../time'
 import { SHOWN_DURATION, rescheduleTask, toClock, toMinutes } from '../timegrid'
+import { TRASH_KINDS, putInTrash, takeOut } from '../trash'
 import { nextTrip } from '../travel'
 import { changesBetween, makeChanges } from './changes'
 import { COMMANDS, answer, findPage } from './commands'
+import { filled, readHealth, readMoney, readNotes, readSpending, tripFor, wrongDays } from './details'
 import { forget, memoryOf, remember } from './memory'
 import { sayDay, sayTime } from './next'
 import { asTitle, matching, yesOrNo } from './words'
@@ -48,8 +53,8 @@ class Problem extends Error {}
 
 const calendarOf = (d) => d.calendar ?? emptyCalendar()
 
-export function seen(data, { money = false, health = false } = {}) {
-  const d = { ...data, notes: [], moments: [], yearReviews: {}, trash: [], fromClaude: [], jarvisMemory: data.jarvisMemory }
+export function seen(data, { money = false, health = false, notes = false } = {}) {
+  const d = { ...data, trash: [], fromClaude: [], ...(notes ? {} : { notes: [], moments: [], yearReviews: {} }) }
   if (!health) Object.assign(d, { health: null })
   if (money) return d
   const label = new Map((data.categories ?? []).map((c) => [c.id, c.label ?? c.name]))
@@ -61,6 +66,11 @@ export function seen(data, { money = false, health = false } = {}) {
     dates: (data.dates ?? []).filter((x) => !aboutMoney({ title: x.title })),
     habits: (data.habits ?? []).filter((h) => !aboutMoney({ title: h.name })),
     travel: data.travel && { ...data.travel, trips: (data.travel.trips ?? []).filter((t) => !aboutMoney({ title: t.name })) },
+    notes: d.notes?.filter((n) => !aboutMoney({ title: `${n.title} ${n.body}`, category: n.category })),
+    moments: d.moments?.filter((m) => !aboutMoney({ title: `${m.title} ${m.note ?? ''}` })),
+    yearReviews: Object.fromEntries(Object.entries(d.yearReviews ?? {}).map(([year, r]) => [year, Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'frozen' && typeof v === 'string' && !aboutMoney({ title: v })))])),
+    projects: d.projects?.filter((p) => !aboutMoney({ title: `${p.name} ${p.description}` })),
+    routines: d.routines?.filter((r) => !aboutMoney({ title: r.name })),
     bills: [],
     budget: null,
     paychecks: null,
@@ -92,6 +102,10 @@ const REPEATS = {
   monthly: { unit: 'month', interval: 1 },
   yearly: { unit: 'year', interval: 1 },
 }
+/** What can go in the Trash, besides tasks and events. The rest is deleted on its own page. */
+const CAN_GO = (allow) => ['task', 'event', 'date', 'habit', 'routine', 'project', 'recipe', 'book', 'trip', ...(allow.notes ? ['note', 'moment'] : []), ...(allow.money ? ['bill', 'transaction'] : []), ...(allow.health ? ['health'] : [])]
+const listOf = (data, kind) => TRASH_KINDS[kind].get(data) ?? []
+const keyOf = (kind) => TRASH_KINDS[kind].key ?? 'id'
 const given = (v) => (v == null || v === '' ? null : String(v))
 const later = (time, minutes) => toClock(Math.min(toMinutes(time) + minutes, 1439))
 
@@ -129,6 +143,13 @@ function changeOne(data, c, { find, today, now }) {
 
   const item = find(c.id)
   const did = []
+  if (c.delete) {
+    const x = listOf(data, item.kind).find((i) => i[keyOf(item.kind)] === item.id)
+    if (!x) throw new Problem('That one is already gone.')
+    const what = item.kind === 'task' || item.kind === 'event' ? x.title : `The ${TRASH_KINDS[item.kind].label.toLowerCase()} ${TRASH_KINDS[item.kind].name(x)}`
+    return { data: putInTrash(data, takeOut(data, item.kind, item.id), item.kind, now.toISOString()), words: `${what} goes to the Trash${x.repeat ? ', with every later time it repeats' : ''}`, item }
+  }
+  if (item.kind !== 'task' && item.kind !== 'event') throw new Problem('Only tasks and events can be changed like this.')
   if (item.kind === 'task') {
     let { tasks } = data
     const was = tasks.find((t) => t.id === item.id)
@@ -185,21 +206,35 @@ const CHANGE = {
   repeat: { type: 'string', enum: Object.keys(REPEATS), description: 'Only for something new' },
   done: { type: 'boolean', description: 'true finishes a task, false opens it again' },
 }
+const DELETE = { delete: { type: 'boolean', description: 'true puts it in the Trash. Anything with an id can go. Give only the id with it.' } }
 const shape = (properties = {}, required = []) => ({ type: 'object', properties, required })
 
 /**
  * The tools for one question.
- * data, now, places, last: as in commands.js. allow: { money, health }. overheard: said while it kept listening.
- * Returns { tools: [{ name, description, input_schema }], run(name, input) → { text, wrong }, result() }.
+ * data, now, places, last: as in commands.js. allow: { money, health, notes, calendar, remove }, all off unless true.
+ * overheard: said while it kept listening. readGoogle(from, to): what's in Google Calendar, { events, why }.
+ * Returns { tools: [{ name, description, input_schema }], run(name, input) → { text, wrong }, fromWeb(), result() }.
  */
-export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false }) {
+export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false, readGoogle = null }) {
   const today = todayKey(now)
   let copy = data // the planner with this question's changes in it
   let direct = 0
   const did = [] // what was changed, in words
   const sent = [] // what Claude was given: [what it looked at, the text]
   const out = { offer: null, cook: undefined, go: null, undo: false, quiet: false }
-  const view = () => seen(copy, allow)
+  let web = false // it has read something on the web for this question
+  // Google's events are looked at like your own, but have no id, so nothing can be tried on them.
+  let theirs = []
+  let noGoogle = null
+  const withGoogle = async (from, to) => {
+    if (!allow.calendar || !readGoogle) return
+    const { events, why } = await readGoogle(from, to)
+    noGoogle = why ?? null
+    const have = new Set(theirs.map((e) => e.id))
+    theirs = [...theirs, ...events.filter((e) => !have.has(e.id) && (allow.money || !e.money))]
+  }
+  const view = () => seen(theirs.length ? { ...copy, calendar: { ...calendarOf(copy), events: [...calendarOf(copy).events, ...theirs] } } : copy, allow)
+  const about = () => (noGoogle ? { google_calendar: noGoogle } : {})
 
   // Claude gets short ids ("t3"), which are cheaper to send and harder to copy wrong than the real ones.
   const short = new Map()
@@ -215,13 +250,16 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
   }
   const find = (id) => {
     const item = real.get(String(id).trim())
-    const list = item?.kind === 'task' ? copy.tasks : calendarOf(copy).events
-    if (!item || !list.some((x) => x.id === item.id)) throw new Problem(`There is nothing with the id ${id}. Look it up first.`)
+    if (!item || !listOf(copy, item.kind).some((x) => x[keyOf(item.kind)] === item.id)) throw new Problem(`There is nothing with the id ${id}. Look it up first.`)
     return item
   }
 
-  const taskFor = (t) => ({ id: idOf('task', t.id), kind: 'task', title: t.title, ...(t.time ? { time: sayTime(t.time) } : {}), ...(t.duration ? { minutes: t.duration } : {}), ...(isOpen(t) ? {} : { done: true }), ...(t.repeat ? { repeats: describeRepeat(t.repeat).toLowerCase() } : {}) })
-  const eventFor = (e) => ({ id: idOf('event', e.id), kind: 'event', title: e.title, ...(e.time ? { time: sayTime(e.time) } : {}), ...(e.endTime ? { until: sayTime(e.endTime) } : {}), ...(e.endDate ? { lasts_until: e.endDate } : {}), ...(e.repeat ? { repeats: repeatText(e.repeat, e.date).toLowerCase() } : {}) })
+  /** An id for something that can only be deleted, when that's allowed. */
+  const goId = (kind, id) => (allow.remove && CAN_GO(allow).includes(kind) ? idOf(kind, id) : undefined)
+  const written = (s) => (allow.notes && (allow.money || !aboutMoney({ title: s ?? '' })) ? s : null)
+  const steps = (t) => (allow.notes ? filled({ notes: written(t.notes), steps: t.subtasks?.map((s) => `${s.title}${s.done ? ' (done)' : ''}`) }) : {})
+  const taskFor = (t) => ({ id: idOf('task', t.id), kind: 'task', title: t.title, ...(t.time ? { time: sayTime(t.time) } : {}), ...(t.duration ? { minutes: t.duration } : {}), ...(isOpen(t) ? {} : { done: true }), ...(t.repeat ? { repeats: describeRepeat(t.repeat).toLowerCase() } : {}), ...steps(t) })
+  const eventFor = (e) => ({ ...(e.google ? { only_in: 'Google Calendar' } : { id: idOf('event', e.id) }), kind: 'event', title: e.title, ...(e.time ? { time: sayTime(e.time) } : {}), ...(e.endTime ? { until: sayTime(e.endTime) } : {}), ...(e.endDate ? { lasts_until: e.endDate } : {}), ...(e.repeat ? { repeats: repeatText(e.repeat, e.date).toLowerCase() } : {}) })
   const kitchen = () => view().recipes ?? normalizeRecipes(null)
   const recipeFor = (r) => ({ recipe: r.name, ...(r.totalMin ? { minutes: r.totalMin } : {}), ingredients: r.ingredients.filter((l) => !isHeading(l)), steps: r.steps.filter((l) => !isHeading(l)) })
   const listNow = () => kitchen().grocery.filter((g) => !g.done).map((g) => g.text)
@@ -230,7 +268,8 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     copy = next
     did.push(words)
   }
-  const oneMore = () => {
+  const oneMore = ({ harmless = false } = {}) => {
+    if (web && !harmless) throw new Problem('After looking at the web, nothing is changed without their yes. For tasks and events use propose_changes; for anything else, ask them to say it to you by itself.')
     if (direct >= MOST_DIRECT) throw new Problem('That would be a third change at once. Use propose_changes for the rest, so they can say yes first.')
     direct++
   }
@@ -240,9 +279,10 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
       label: ({ from, to }) => `Your days, ${from === to || !to ? from : `${from} to ${to}`}`,
       description: `Everything planned from one day to another (at most ${MOST_DAYS} days): tasks, events, important dates, study, meals and trips. With today in it, also what is late and today's habits. Use it before saying anything about a day.`,
       input_schema: shape({ from: DAY, to: DAY }, ['from']),
-      run({ from, to = from }) {
+      async run({ from, to = from }) {
         if (!isValidDateKey(from) || !isValidDateKey(to) || to < from) throw new Problem('from and to must be days like 2027-03-05, in order.')
         const end = daysBetween(from, to) >= MOST_DAYS ? addDays(from, MOST_DAYS - 1) : to
+        await withGoogle(from, end)
         const d = view()
         const planned = getPlannerDays(d.tasks, from, end, today)
         const items = eventItems(d.calendar, from, end)
@@ -278,27 +318,33 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
           ...(late.length ? { late: late.map((t) => ({ ...taskFor(t), was_due: t.dueDate })) } : {}),
           ...(withToday && d.habits?.length ? { habits_today: d.habits.filter((h) => !h.archived).map((h) => { const p = habitProgress(h, today); return { habit: h.name, done: p.done, target: p.target, each: h.period } }) } : {}),
           ...(end < to ? { note: `Only the first ${MOST_DAYS} days are here.` } : {}),
+          ...about(),
         }
       },
     },
     find: {
       label: ({ words }) => `Anything about “${words}”`,
-      description: 'Searches by words: tasks, events, important dates, recipes (with ingredients and steps), groceries, books and trips. Use it to get the id of something when you don’t know its day. Say names, not questions. “recipes”, “books” or “trips” alone lists all of them.',
+      description: 'Searches by words: tasks, events, important dates, recipes (with ingredients and steps), groceries, books, trips, projects, habits and routines. Use it to get the id of something when you don’t know its day. Say names, not questions. “recipes”, “books”, “trips”, “projects”, “habits”, “routines” or “dates” alone lists all of them.',
       input_schema: shape({ words: text() }, ['words']),
-      run({ words }) {
+      async run({ words }) {
         const w = String(words ?? '').trim()
         if (!w) throw new Problem('Say at least one word.')
+        await withGoogle(today, addDays(today, 60))
         const d = view()
-        const all = { recipe: kitchen().items.map((r) => r.name), book: (d.books?.items ?? []).map((b) => `${b.title} (${b.status})`), trip: (d.travel?.trips ?? []).map((t) => t.name) }[w.toLowerCase().replace(/^(all )?(my )?/, '').replace(/s$/, '')]
+        const live = (d.habits ?? []).filter((h) => !h.archived)
+        const all = { recipe: kitchen().items.map((r) => r.name), book: (d.books?.items ?? []).map((b) => `${b.title} (${b.status})`), trip: (d.travel?.trips ?? []).map((t) => t.name), project: (d.projects ?? []).map((p) => `${p.name}${p.completed ? ' (finished)' : ''}`), habit: live.map((h) => h.name), routine: (d.routines ?? []).map((r) => r.name), date: datesNow(d.dates ?? [], today).filter((x) => !x.done).map((x) => `${x.title}, ${x.date}`) }[w.toLowerCase().replace(/^(all )?(my )?/, '').replace(/s$/, '')]
         if (all) return { all: all.slice(0, MOST_LISTED), ...(all.length > MOST_LISTED ? { more: all.length - MOST_LISTED } : {}) }
         const open = [
           ...d.tasks.filter((t) => isOpen(t) || t.closedOn >= addDays(today, -14)).map((t) => ({ name: t.title, get: () => ({ ...taskFor(t), day: t.dueDate ?? 'no date', ...(t.dueDate ? { weekday: weekday(t.dueDate) } : {}) }) })),
           ...calendarOf(d).events.filter((e) => e.repeat || (e.endDate ?? e.date) >= today).map((e) => ({ name: e.title, get: () => ({ ...eventFor(e), day: e.date, weekday: weekday(e.date) }) })),
-          ...datesNow(d.dates ?? [], today).filter((x) => !x.done).map((x) => ({ name: x.title, get: () => ({ kind: 'important date', title: x.title, day: x.date }) })),
-          ...(d.books?.items ?? []).map((b) => ({ name: `${b.title} ${b.author ?? ''}`, get: () => ({ kind: 'book', title: b.title, by: b.author || undefined, status: b.status, percent: b.progress ?? undefined }) })),
-          ...(d.travel?.trips ?? []).filter((t) => t.status !== 'cancelled').map((t) => ({ name: `${t.name} trip`, get: () => ({ kind: 'trip', name: t.name, from: t.startDate, to: t.endDate, status: t.status }) })),
+          ...datesNow(d.dates ?? [], today).filter((x) => !x.done).map((x) => ({ name: x.title, get: () => ({ id: goId('date', x.id), kind: 'important date', title: x.title, day: x.date }) })),
+          ...(d.books?.items ?? []).map((b) => ({ name: `${b.title} ${b.author ?? ''}`, get: () => ({ id: goId('book', b.id), kind: 'book', title: b.title, by: b.author || undefined, status: b.status, percent: b.progress ?? undefined }) })),
+          ...(d.travel?.trips ?? []).filter((t) => t.status !== 'cancelled').map((t) => ({ name: `${t.name} trip`, get: () => ({ id: goId('trip', t.id), kind: 'trip', ...tripFor(t, allow, written) }) })),
+          ...(d.projects ?? []).map((p) => ({ name: p.name, get: () => { const n = projectProgress(d.tasks, p.id); return filled({ id: goId('project', p.id), kind: 'project', name: p.name, about: allow.notes ? p.description : null, finished: p.completed, by: p.targetDate, tasks_done: n.done, tasks: n.total, open_tasks: d.tasks.filter((t) => t.projectId === p.id && isOpen(t)).sort(compareTasks).slice(0, 20).map((t) => ({ ...taskFor(t), day: t.dueDate ?? 'no date' })) }) } })),
+          ...live.map((h) => ({ name: h.name, get: () => { const p = habitProgress(h, today); return { id: goId('habit', h.id), kind: 'habit', habit: h.name, done: p.done, target: p.target, each: h.period } } })),
+          ...(d.routines ?? []).map((r) => ({ name: r.name, get: () => ({ id: goId('routine', r.id), kind: 'routine', name: r.name, when: describeDays(r.days), steps: r.steps.map((s) => s.title) }) })),
           ...kitchen().grocery.filter((g) => !g.done).map((g) => ({ name: g.text, get: () => ({ kind: 'on the grocery list', item: g.text }) })),
-          ...kitchen().items.map((r) => ({ name: r.name, recipe: true, get: () => recipeFor(r) })),
+          ...kitchen().items.map((r) => ({ name: r.name, recipe: true, get: () => ({ id: goId('recipe', r.id), ...recipeFor(r) }) })),
         ]
         // The best matches, or else anything that has one of the words.
         let found = matching(w, open)
@@ -309,7 +355,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         const recipes = found.filter((x) => x.recipe)
         // A few recipes in full, the rest only by name.
         const show = (x) => (x.recipe && recipes.length > 2 ? { recipe: x.name } : x.get())
-        return found.length ? { found: found.slice(0, MOST_FOUND).map(show), ...(found.length > MOST_FOUND ? { more: found.length - MOST_FOUND } : {}) } : { found: [], note: 'Nothing by that name.' }
+        return found.length ? { found: found.slice(0, MOST_FOUND).map(show), ...(found.length > MOST_FOUND ? { more: found.length - MOST_FOUND } : {}), ...about() } : { found: [], note: 'Nothing by that name.', ...about() }
       },
     },
     change: {
@@ -317,6 +363,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
       description: 'Adds one task or event, or moves, renames, finishes or reopens one. The planner says what it overlaps. For more than two changes, or to move something that repeats, use propose_changes.',
       input_schema: shape(CHANGE),
       run(c) {
+        if (c.delete) throw new Problem('Deleting always waits for their yes. Use propose_changes.')
         const id = given(c.id)
         const item = id ? find(id) : null
         const was = item?.kind === 'task' ? copy.tasks.find((t) => t.id === item.id) : null
@@ -329,10 +376,11 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     },
     propose_changes: {
       label: () => 'Changes to offer you',
-      description: 'Shows several changes with a Yes and a No button. Nothing changes until they say yes, and then the planner makes them by itself: you never need to repeat them. After this, ask the question in your own words and stop.',
-      input_schema: shape({ changes: { type: 'array', items: shape(CHANGE) } }, ['changes']),
+      description: `Shows several changes with a Yes and a No button. Nothing changes until they say yes, and then the planner makes them by itself: you never need to repeat them.${allow.remove ? ' It is also the only way to delete something.' : ''} After this, ask the question in your own words and stop.`,
+      input_schema: shape({ changes: { type: 'array', items: shape({ ...CHANGE, ...(allow.remove && DELETE) }) } }, ['changes']),
       run({ changes }) {
         if (!Array.isArray(changes) || !changes.length) throw new Problem('changes must be a list with at least one change in it.')
+        if (!allow.remove && changes.some((c) => c.delete)) throw new Problem('Deleting is switched off for you.')
         const all = (d) => changes.reduce(({ data: x, lines }, c) => { const one = changeOne(x, c, { find, today, now }); return { data: one.data, lines: [...lines, one.words] } }, { data: d, lines: [] })
         const { lines } = all(copy) // they have to be possible before they're offered
         out.offer = {
@@ -359,7 +407,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         const { grocery } = kitchen()
         const off = (Array.isArray(got) ? got : []).flatMap((x) => matching(String(x), grocery.filter((g) => !g.done), (g) => g.text).slice(0, 1))
         if (fresh.length || off.length) {
-          oneMore()
+          oneMore({ harmless: true })
           const ids = new Set(off.map((g) => g.id))
           const list = fresh.reduce((l, x) => addGroceryItem(l, x), grocery.map((g) => (ids.has(g.id) ? { ...g, done: true } : g)))
           make({ ...copy, recipes: { ...(copy.recipes ?? normalizeRecipes(null)), grocery: list } }, [fresh.length && `Added ${fresh.join(', ')} to groceries`, off.length && `Ticked off ${off.map((g) => g.text).join(', ')}`].filter(Boolean).join(', and '))
@@ -388,8 +436,9 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
       label: ({ words }) => `The planner’s own answer to “${words}”`,
       description: `Everything else the planner does, by its own fixed commands. Put what they want into one plain sentence like the examples, with real names. What it answers is always right: use its numbers as they are. If it asks something back, they get the buttons for it: pass the question on and stop.\nExamples:\n${usable(allow).flatMap((c) => c.examples.map((x) => `- ${x}`)).join('\n')}`,
       input_schema: shape({ words: text() }, ['words']),
-      run({ words }) {
+      async run({ words }) {
         const w = String(words ?? '')
+        if (/\bfree\b|\bopen\b/i.test(w)) await withGoogle(today, addDays(today, 14))
         if (!allow.health && WORKOUT.test(w)) throw new Problem('Health and workouts are switched off for you.')
         const said = answer(w, { data: view(), now, places, name: '', parts: [], last: null, choices: null, reply: null, it: null, cook: null })
         if (!allow.money && isMoney(said.id)) throw new Problem('Money is switched off for you.')
@@ -403,9 +452,70 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         const choices = said.choices?.filter((c) => c.run) ?? []
         if (choices.length || said.reply) out.offer = { choices: choices.length ? choices : null, reply: said.reply ?? null, ...(said.panel ? { panel: said.panel } : {}) }
         const groups = said.panel?.groups ?? (said.panel ? [said.panel] : [])
-        return { answer: said.show.join(' '), ...(groups.length ? { details: groups.flatMap((g) => g.rows.map((r) => r.filter(Boolean).join(': '))).slice(0, 40) } : {}), ...(said.change ? { changed: true } : {}), ...(choices.length ? { buttons_shown: choices.map((c) => c.label) } : {}) }
+        return { answer: said.show.join(' '), ...(groups.length ? { details: groups.flatMap((g) => g.rows.map((r) => r.filter(Boolean).join(': '))).slice(0, 40) } : {}), ...(said.change ? { changed: true } : {}), ...(said.id === 'free' ? about() : {}), ...(choices.length ? { buttons_shown: choices.map((c) => c.label) } : {}) }
       },
     },
+    ...(allow.notes && {
+      read_notes: {
+        label: ({ words, from, to }) => `Your notes and journal${words ? ` about “${words}”` : ''}${from || to ? `, ${from ?? 'the start'} to ${to ?? today}` : ''}`,
+        description: 'Their notes, life moments and year reviews. With words or days, the closest ones in full; with neither, only the names of the newest.',
+        input_schema: shape({ words: text('A few words to look for'), from: DAY, to: DAY }),
+        run({ words, from, to }) {
+          if ([from, to].some((x) => given(x) && !isValidDateKey(x))) throw new Problem('from and to must be days like 2027-03-05.')
+          const d = view()
+          const kept = copy.notes.length + (copy.moments?.length ?? 0) - d.notes.length - (d.moments?.length ?? 0)
+          return { ...readNotes(d, { words: String(words ?? '').trim(), from: given(from), to: given(to) }, (kind, id) => (kind === 'note' ? idOf(kind, id) : goId(kind, id))), ...(kept ? { left_out_about_money: kept } : {}) }
+        },
+      },
+      add_to_note: {
+        label: () => 'Adding to a note',
+        description: 'Adds words at the end of one of their notes. Read it first for its id. For a new note, use planner_command.',
+        input_schema: shape({ id: text(), words: text() }, ['id', 'words']),
+        run({ id, words }) {
+          const item = find(id)
+          const more = String(words).trim()
+          if (item.kind !== 'note' || !more) throw new Problem('That needs the id of a note, and words to add.')
+          oneMore()
+          const note = copy.notes.find((n) => n.id === item.id)
+          make({ ...copy, notes: copy.notes.map((n) => (n.id === item.id ? { ...n, body: `${n.body.trimEnd()}${n.body.trim() ? '\n' : ''}${more}`, updatedAt: now.toISOString() } : n)) }, `Added to the note ${noteTitle(note)}: ${more.slice(0, MAX_TITLE)}`)
+          return { added: more, to: noteTitle(note) }
+        },
+      },
+    }),
+    ...(allow.money && {
+      spending: {
+        label: ({ from, to, words }) => `Your spending, ${from} to ${to}${words ? `, “${words}”` : ''}`,
+        description: 'What was spent and came in between two days, by category, next to the same time before it, with the transactions (or the biggest, when there are many). With words, only those at a place, in a category or on an account. The sums are already done: use them as they are. For a question about a month, ask for the whole month.',
+        input_schema: shape({ from: DAY, to: DAY, words: text('A place, category or account') }, ['from', 'to']),
+        run({ from, to, words }) {
+          const wrong = wrongDays({ from, to })
+          if (wrong) throw new Problem(wrong)
+          return readSpending({ data: view(), now }, { from, to, words: String(words ?? '').trim() }, goId)
+        },
+      },
+      money_now: {
+        label: () => 'Your accounts, debts, goals, bills and budget',
+        description: 'Where their money stands: every account, net worth, debts, goals, bills, the next payday, and the budget of one month.',
+        input_schema: shape({ month: text('YYYY-MM, for the budget. This month if left out') }),
+        run({ month }) {
+          const m = given(month) ?? today.slice(0, 7)
+          if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) throw new Problem('month must be like 2027-03.')
+          return readMoney({ data: view(), now, today }, { month: m }, goId)
+        },
+      },
+    }),
+    ...(allow.health && {
+      health_log: {
+        label: ({ from, to }) => `Your health log, ${from} to ${to}`,
+        description: 'Sleep, energy, weight, runs and workouts between two days, with the averages already worked out, and the workout plan.',
+        input_schema: shape({ from: DAY, to: DAY }, ['from', 'to']),
+        run({ from, to }) {
+          const wrong = wrongDays({ from, to })
+          if (wrong) throw new Problem(wrong)
+          return readHealth(view().health, { from, to }, allow, goId)
+        },
+      },
+    }),
     open_page: {
       label: ({ page }) => `Opening ${page}`,
       description: 'Opens a page of the planner after your answer, and JARVIS closes. Only when they ask to see or go somewhere.',
@@ -425,7 +535,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         if (did.length) throw new Problem('You already changed something in this answer. Undo works on its own.')
         if (!last) throw new Problem('There is nothing of yours to undo.')
         out.undo = true
-        return { undone: last.hidden ? 'the last change, which you weren’t told about' : last.back }
+        return { undone: last.hidden ? 'the last change, which you weren’t told about' : last.back, note: 'It is put back as soon as you answer. Looking it up now still shows it as it was.' }
       },
     },
     remember: {
@@ -484,7 +594,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
   return {
     tools: Object.entries(TOOLS).map(([name, { description, input_schema }]) => ({ name, description, input_schema })),
     /** Runs one tool. What went wrong goes back to Claude, so it can try another way or tell you. */
-    run(name, input) {
+    async run(name, input) {
       const tool = Object.hasOwn(TOOLS, name) ? TOOLS[name] : null
       let words
       let wrong = false
@@ -492,7 +602,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
       try {
         if (!tool) throw new Problem('There is no such tool.')
         for (const need of tool.input_schema.required) if (asked[need] == null) throw new Problem(`"${need}" is missing.`)
-        words = JSON.stringify(tool.run(asked))
+        words = JSON.stringify(await tool.run(asked))
       } catch (e) {
         if (!(e instanceof Problem)) console.error(e)
         words = e instanceof Problem ? e.message : 'The planner could not do that. Nothing was changed by it.'
@@ -500,6 +610,11 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
       }
       sent.push([tool ? tool.label(asked) : name, words])
       return { text: words, wrong }
+    },
+    /** Claude has read web pages for this question. words: what it looked for. */
+    fromWeb(words) {
+      web = true
+      sent.push(['Looked up on the web', words])
     },
     /** What all of it comes to: { did, sent, change, offer, cook, go, undo, quiet }. */
     result() {

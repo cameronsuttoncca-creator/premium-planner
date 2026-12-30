@@ -28,6 +28,7 @@ export const WHY = {
   'no-voice': 'The Draco voice isn’t switched on in Cloudflare yet. The set-up steps say how.',
   'voice-used-up': 'Today’s free part of the Draco voice is used up.',
   'voice-problem': 'The Draco voice didn’t answer.',
+  'no-web': 'Web search is switched off in your Claude Console. You can switch it on there, or switch it off for JARVIS.',
   other: 'Something went wrong on the way to Claude.',
 }
 
@@ -51,7 +52,7 @@ async function post(path, body, { signal, patience = 70_000 } = {}) {
   throw new CloudFault((await res.json().catch(() => ({}))).error ?? 'other')
 }
 
-/** One question to Claude: { system, tools, messages } → { content, stop_reason, usage }. */
+/** One question to Claude: { system, tools, messages, web } → { content, stop_reason, usage }. */
 export async function askClaude(question, signal) {
   const answer = await (await post('/jarvis/ask', question, { signal })).json()
   count(answer.usage)
@@ -61,14 +62,14 @@ export async function askClaude(question, signal) {
 /** One sentence in the Draco voice, as a sound file. */
 export const fetchVoice = async (text, signal) => (await post('/jarvis/speak', { text }, { signal, patience: 12_000 })).blob()
 
-/** What's ready in Cloudflare: { talk, voice }, each null when it is, or why it isn't. */
+/** What's ready in Cloudflare: { talk, voice, web }, each null when it is, or why it isn't. */
 export async function readStatus() {
-  const both = (code) => ({ talk: code, voice: code })
+  const both = (code) => ({ talk: code, voice: code, web: code })
   if (!canReach()) return both('signed-out')
   try {
     const s = await (await fetch(`${serviceAddress()}/`, { signal: AbortSignal.timeout(8000) })).json()
     if (!s.jarvis) return both('not-found')
-    return { talk: s.jarvis === 'ready' ? null : s.jarvis, voice: s.voice === 'ready' ? null : s.voice }
+    return { talk: s.jarvis === 'ready' ? null : s.jarvis, voice: s.voice === 'ready' ? null : s.voice, web: s.web === 'ready' ? null : 'not-found' }
   } catch {
     return both('offline')
   }
@@ -81,7 +82,8 @@ export async function readStatus() {
 
 export const SPENT_KEY = 'premium-planner:jarvis-spent'
 const PRICE = { input_tokens: 0.1, cache_creation_input_tokens: 0.125, cache_read_input_tokens: 0.01, output_tokens: 0.5 }
-export const costOf = (usage) => Object.entries(PRICE).reduce((sum, [k, price]) => sum + ((Number(usage?.[k]) || 0) * price) / 1e6, 0)
+const PER_SEARCH = 0.01
+export const costOf = (usage) => Object.entries(PRICE).reduce((sum, [k, price]) => sum + ((Number(usage?.[k]) || 0) * price) / 1e6, (Number(usage?.server_tool_use?.web_search_requests) || 0) * PER_SEARCH)
 
 const monthNow = () => new Date().toISOString().slice(0, 7)
 const NONE = { month: '', asks: 0, cost: 0 }

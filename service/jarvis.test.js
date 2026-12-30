@@ -54,7 +54,7 @@ describe('asking Claude', () => {
     expect(body).toMatchObject({ system: [{ text: 'Be a butler.' }], tools: [TOOL], messages: QUESTION.messages })
     expect(JSON.stringify(body)).not.toContain(s.pass)
     // Only today's count is kept.
-    expect(s.env.REMINDERS.kept).toEqual(new Map([['asked', JSON.stringify({ day: new Date().toISOString().slice(0, 10), n: 1 })]]))
+    expect(s.env.REMINDERS.kept).toEqual(new Map([['asked', JSON.stringify({ day: new Date().toISOString().slice(0, 10), n: 1, web: 0 })]]))
   })
   it('fixes the model and the length, and takes no tools but the planner’s own', async () => {
     const s = await pretend()
@@ -68,6 +68,21 @@ describe('asking Claude', () => {
       expect(await why(await s.ask({ ...QUESTION, ...bad }))).toEqual([400, 'bad-request'])
     }
     expect(s.asked.claude).toHaveLength(1)
+  })
+  it('lets Claude search the web only when the planner asks, up to sixty times a day', async () => {
+    const searched = { ...REPLY, usage: { ...REPLY.usage, server_tool_use: { web_search_requests: 2 } } }
+    const s = await pretend({ claude: [searched, 200] })
+    const today = new Date().toISOString().slice(0, 10)
+    const tools = async (body) => (await s.ask({ ...QUESTION, ...body }), s.asked.claude.at(-1).body.tools.map((t) => t.name))
+    expect(await tools({ web: 'yes' })).toEqual(['find'])
+    expect(await tools({ web: true })).toEqual(['find', 'web_search'])
+    expect(s.asked.claude.at(-1).body.tools[1]).toEqual({ type: 'web_search_20260318', name: 'web_search', max_uses: 2, allowed_callers: ['direct'] })
+    expect(JSON.parse(s.env.REMINDERS.kept.get('asked'))).toEqual({ day: today, n: 2, web: 4 })
+    s.env.REMINDERS.kept.set('asked', JSON.stringify({ day: today, n: 40, web: 60 }))
+    expect(await tools({ web: true })).toEqual(['find'])
+    // In the middle of a question its tools stay as they were.
+    expect(await tools({ web: true, messages: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: [] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'u', content: '' }] }] })).toEqual(['find', 'web_search'])
+    expect(whyNot(400, 'Web search is not enabled for this organization')).toBe('no-web')
   })
   it('needs the pass and the planner’s page, and asks Google once in a while instead of every time', async () => {
     const s = await pretend()

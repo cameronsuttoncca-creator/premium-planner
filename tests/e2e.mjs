@@ -14531,7 +14531,21 @@ await step('JARVIS (Step 274): talking freely is off until it’s switched on; t
       await row('voice').getByText('Lifelike, and made online').waitFor() // the voice picked for it
       assert.equal(await row('voice').getByRole('combobox').inputValue(), 'cloud:draco')
       assert.equal(await row('free').getByRole('alert').count(), 0, 'all is ready')
-      assert.deepEqual([await row('free-money').getByRole('switch').isChecked(), await row('free-health').getByRole('switch').isChecked()], [false, false])
+      const doors = ['notes', 'money', 'health', 'web', 'calendar', 'delete']
+      const open = () => Promise.all(doors.map((d) => row(`free-${d}`).getByRole('switch').isChecked()))
+      assert.deepEqual(await open(), doors.map(() => false))
+      // Step 277: one switch for all of them, and each still by itself.
+      await row('everything').getByRole('switch').click()
+      assert.deepEqual(await open(), doors.map(() => true))
+      await row('free-calendar').getByText('Your events are kept in the planner').waitFor()
+      assert.equal(await row('free-web').getByRole('alert').count(), 0)
+      await p.screenshot({ path: `${OUT}/277-everything.png`, fullPage: true })
+      await row('free-money').getByRole('switch').click()
+      await row('everything').getByText('5 of 6 are on.').waitFor()
+      await row('everything').getByRole('switch').click()
+      await row('everything').getByText('All of the switches below are on.').waitFor()
+      await row('everything').getByRole('switch').click()
+      assert.deepEqual(await open(), doors.map(() => false))
       await p.screenshot({ path: `${OUT}/274-settings.png`, fullPage: true })
       const spoken = (await said()).length
 
@@ -14649,6 +14663,79 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
   await Promise.all([
     talkingFreely(claude, (t) => free(t, 'phone'), { jarvis: FREE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
     talkingFreely(claude, (t) => free(t, 'book'), { jarvis: FREE, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
+})
+
+const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freeWeb: true, freeCalendar: true, freeDelete: true }
+
+await step('JARVIS (Step 277): with full access it reads notes and spending, looks on the web, and deletes into the Trash after a yes', async () => {
+  const stamp = { createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }
+  const more = { notes: [{ id: 'n1', title: 'Car', body: 'New brakes by May.', ...stamp }], bills: [{ id: 'b1', name: 'Rent', amount: 1200, dueDate: '2027-03-05', type: 'bill', ...stamp }] }
+  const cited = {
+    content: [
+      { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'weather this Friday' } },
+      { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://weather.test/friday', title: 'Friday', encrypted_content: 'x' }] },
+      { type: 'text', text: 'Rain on Friday, Sir.', citations: [{ type: 'web_search_result_location', url: 'https://weather.test/friday', title: 'Friday’s weather', encrypted_index: 'y', cited_text: 'Rain' }] },
+    ],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 9000, output_tokens: 80, server_tool_use: { web_search_requests: 1 } },
+  }
+  const claude = (q, n) => {
+    if (n === 1) return useTool('read_notes', { words: 'car' })
+    if (n === 2) return claudeSays(`You wrote: ${lastTool(q).found[0].text}`)
+    if (n === 3) return useTool('money_now', {})
+    if (n === 4) return claudeSays(`The next bill is ${lastTool(q).bills_next_30_days[0].name}.`)
+    if (n === 5) return cited
+    if (n === 6) return useTool('find', { words: 'haircut' })
+    if (n === 7) return useTool('propose_changes', { changes: [{ id: lastTool(q).found[0].id, delete: true }] })
+    return claudeSays('Shall I put the haircut in the Trash?')
+  }
+  const all = async ({ p, jarvis, is, type, wake, cloud, gone }, name) => {
+    if (name === 'book') await openBook(p)
+    await wake()
+    await is('ready')
+    await type('What did I write about the car?')
+    await jarvis.getByText('New brakes by May.').first().waitFor()
+    await is('ready')
+    await type('Anything big I still owe soon?')
+    await jarvis.getByText('The next bill is Rent.').waitFor()
+    await is('ready')
+    await type('Will I need an umbrella on Friday?')
+    const link = jarvis.getByTestId('jarvis-sources').getByRole('link', { name: 'Friday’s weather' })
+    await link.waitFor()
+    await is('ready')
+    assert.deepEqual([await link.getAttribute('href'), await link.getAttribute('target')], ['https://weather.test/friday', '_blank'])
+    assert.equal(cloud.asked.at(-1).tools.at(-1).name, 'web_search')
+    await jarvis.getByText('What Claude was given').click()
+    await jarvis.getByTestId('jarvis-sent').getByText('weather this Friday').waitFor()
+    await p.screenshot({ path: `${OUT}/277-${name}-web.png` })
+    await type('Actually, get rid of the haircut')
+    await jarvis.getByTestId('jarvis-panel').getByText('goes to the Trash').waitFor()
+    await is('ready')
+    assert.equal(await jarvis.getByTestId('jarvis-sources').count(), 0)
+    assert.equal(JSON.parse(await planOf(p)).trash?.length ?? 0, 0, 'nothing goes before a yes')
+    await p.screenshot({ path: `${OUT}/277-${name}-delete.png` })
+    await jarvis.getByRole('button', { name: 'Yes', exact: true }).click()
+    await p.waitForFunction(async () => JSON.parse(await window.premiumPlannerStore.getItem('premium-planner:data')).trash?.length === 1)
+    await is('ready')
+    await jarvis.getByRole('button', { name: 'Undo' }).click()
+    await p.waitForFunction(async () => !JSON.parse(await window.premiumPlannerStore.getItem('premium-planner:data')).trash?.length)
+    assert.match(await planOf(p), /[Hh]aircut/)
+    await is('ready')
+    await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+    await gone()
+    if (name === 'book') await p.getByRole('button', { name: /more settings/ }).click()
+    const row = p.getByTestId('jarvis-everything').filter({ visible: true })
+    await row.scrollIntoViewIfNeeded()
+    assert.equal(await row.getByRole('switch').isChecked(), true)
+    await p.getByTestId('jarvis-cost').filter({ visible: true }).getByText(/1¢|\$0\.01/).first().waitFor()
+    await p.waitForTimeout(400)
+    await p.screenshot({ path: `${OUT}/277-${name}-settings.png` })
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  await Promise.all([
+    talkingFreely(claude, (t) => all(t, 'phone'), { jarvis: FULL, more, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    talkingFreely(claude, (t) => all(t, 'book'), { jarvis: FULL, more, journal: true, viewport: { width: 1180, height: 820 } }),
   ])
 })
 

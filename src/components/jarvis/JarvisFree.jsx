@@ -2,19 +2,60 @@
 // and what JARVIS was asked to remember.
 
 import { WHY, useSpent } from '../../lib/jarvis/cloud'
-import { setPrefs } from '../../lib/jarvis/prefs'
+import { REACH, setPrefs } from '../../lib/jarvis/prefs'
 import { timeAgo } from '../../lib/dates'
 import { SettingsRow } from '../SettingsCard'
 
 const SETUP = 'https://github.com/cameronsuttoncca-creator/premium-planner/blob/main/service/JARVIS-SETUP.md'
 
+/** What each switch opens, in the words of Settings (Step 277). The order is the one of REACH. */
+const DOORS = {
+  freeNotes: {
+    title: 'Claude may read notes and journal',
+    on: 'On. Notes, life moments, year reviews, and what you wrote on tasks and trips are sent when a question needs them.',
+    off: 'Off. Your notes and what you wrote on tasks and trips stay out.',
+  },
+  freeMoney: {
+    title: 'Claude may see money',
+    on: 'On. Transactions, balances, debts, bills and the budget are sent when a question needs them. It still asks before saving anything.',
+    off: 'Off. The planner’s own rules answer about money, on this device.',
+  },
+  freeHealth: {
+    title: 'Claude may see health',
+    on: 'On. Sleep, weight, your health log and workouts are sent when a question needs them.',
+    off: 'Off. The planner’s own rules answer about sleep, your health log and workouts, on this device.',
+  },
+  freeWeb: {
+    title: 'Claude may search the web',
+    on: 'On. For weather, opening hours, news and prices. About 1¢ a search. What it searches for goes out; its sources show under the answer.',
+    off: 'Off. Claude answers from what it knows.',
+  },
+  freeCalendar: {
+    title: 'Claude may see Google Calendar',
+    on: 'On. Events that are only in Google Calendar are looked at too. It can’t change them.',
+    off: 'Off. Only the events kept in the planner count.',
+  },
+  freeDelete: {
+    title: 'JARVIS may delete',
+    on: 'On. It says exactly what would go and waits for your yes. It goes to the Trash, where you can put it back for 30 days.',
+    off: 'Off. You delete things yourself, on their page.',
+  },
+}
+const CALENDAR_WHY = {
+  off: 'Your events are kept in the planner, with Google Calendar switched off, so there is nothing more to see there.',
+  no: 'Google Calendar isn’t connected on this device yet. You can connect it on the Calendar page.',
+}
+
 export const Switch = ({ on, label, onChange }) => <input type="checkbox" role="switch" className="switch" checked={on} aria-label={label} onChange={() => onChange(!on)} />
 
 const dollars = (n) => (n < 0.01 ? 'Less than 1¢' : n < 1 ? `About ${Math.round(n * 100)}¢` : `About $${n.toFixed(2)}`)
 
-/** status: what's ready in Cloudflare (readStatus), or null while that isn't known. onSwitch(on): the main switch. */
-export function FreeRows({ prefs, status, memory, onForget, onSwitch }) {
+/** calendar: see JarvisRows. status: what's ready in Cloudflare (readStatus), or null while that isn't known. onSwitch(on): the main switch. */
+export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }) {
   const spent = useSpent()
+  const open = REACH.filter((r) => prefs[r.id]).length
+  const everything = open === REACH.length
+  const warning = { freeWeb: status?.web === 'not-found' && !status.talk && 'Not ready: the service in Cloudflare needs its newest code. Part 2 of the set-up steps says how.', freeCalendar: CALENDAR_WHY[calendar] }
   return (
     <>
       <SettingsRow
@@ -38,7 +79,7 @@ export function FreeRows({ prefs, status, memory, onForget, onSwitch }) {
             <b>Sent to Claude:</b> what you say, the conversation so far, what you asked JARVIS to remember, and the parts of your planner a question needs. Every answer can show you what was given.
           </p>
           <p>
-            <b>Kept out:</b> sound, notes, your journal and your email, and the planner’s money and health unless you switch them on here. Your own words are sent as you say them.
+            <b>Always kept out:</b> the sound of your voice, and your email. Notes, money and health are kept out too, until you switch them on here. Your own words are sent as you say them.
           </p>
         </div>
         <a href={SETUP} target="_blank" rel="noreferrer">
@@ -48,17 +89,18 @@ export function FreeRows({ prefs, status, memory, onForget, onSwitch }) {
       {prefs.free && (
         <>
           <SettingsRow
-            title="Claude may see money"
-            testId="jarvis-free-money"
-            note={prefs.freeMoney ? 'On. Budget, bills, balances and spending are sent when a question needs them.' : 'Off. The planner’s own rules answer about money, on this device.'}
-            control={<Switch on={prefs.freeMoney} label="Claude may see money" onChange={(freeMoney) => setPrefs({ freeMoney })} />}
+            title="Everything"
+            testId="jarvis-everything"
+            note={everything ? 'On. All of the switches below are on.' : `${open ? `${open} of ${REACH.length} are on.` : 'Off.'} Switches on all of these at once: notes and journal, money, health, the web, Google Calendar, and deleting.`}
+            control={<Switch on={everything} label="Everything" onChange={(on) => setPrefs(Object.fromEntries(REACH.map((r) => [r.id, on])))} />}
           />
-          <SettingsRow
-            title="Claude may see health"
-            testId="jarvis-free-health"
-            note={prefs.freeHealth ? 'On. Sleep, your health log and workouts are sent when a question needs them.' : 'Off. The planner’s own rules answer about sleep, your health log and workouts, on this device.'}
-            control={<Switch on={prefs.freeHealth} label="Claude may see health" onChange={(freeHealth) => setPrefs({ freeHealth })} />}
-          />
+          {REACH.map(({ id }) => (
+            <SettingsRow key={id} title={DOORS[id].title} testId={`jarvis-free-${id.slice(4).toLowerCase()}`} note={prefs[id] ? DOORS[id].on : DOORS[id].off} control={<Switch on={prefs[id]} label={DOORS[id].title} onChange={(on) => setPrefs({ [id]: on })} />}>
+              {prefs[id] && warning[id] && (
+                <small {...(id === 'freeCalendar' && calendar === 'off' ? {} : { className: 'is-warn', role: 'alert' })}>{warning[id]}</small>
+              )}
+            </SettingsRow>
+          ))}
           <SettingsRow title="Cost this month" testId="jarvis-cost" note={spent.asks ? `${dollars(spent.cost)} on this device, worked out from what Claude read and wrote. The Claude Console has the exact bill.` : 'Nothing yet on this device.'} />
         </>
       )}

@@ -12,7 +12,7 @@
 //     go: a page to open; search: words to look up; about: see briefing.js; choices, reply: a question (see words.js)
 //     change: { make(data) → the new data, back: what to say once it's undone }. It's made in one go, and undone the
 //       same way for every command (changes.js). Money, and several things at once, are only changed after a yes,
-//       and nothing is ever deleted
+//       and nothing here deletes (Claude can, into the Trash and after a yes: tools.js)
 //     it: { kind, id }, what "it" means in the next thing said ("make it 7"); cook: the recipe being read out
 //
 // The first command that hears something answers, so the more particular ones come first.
@@ -118,7 +118,7 @@ export const COMMANDS = [
       const words = t.match(/^(?:delete|remove|erase|get rid of|throw away|clear|cancel) (?:the |my |all (?:of )?(?:the |my )?)?(.+)$/)?.[1]
       return words ? { words } : null
     },
-    run: ({ words }) => ({ say: ['I never delete anything.', 'I can find it, and you can delete it yourself.'], lookUp: isSearchable(words) ? words : null }),
+    run: ({ words }) => ({ say: ['I leave deleting to you.', 'I can find it, and you can delete it yourself.'], lookUp: isSearchable(words) ? words : null }),
   },
   ...MONEY,
   {

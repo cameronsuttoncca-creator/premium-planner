@@ -46,8 +46,8 @@ const WAKE_ON = 'On. Say “Hey Jarvis”, wait for the sphere, then ask. The mi
 const WAKE_OFF = 'Off. Wakes JARVIS when you say “Hey Jarvis”. It only works while the planner is open on your screen and unlocked, and the microphone stays on all that time, which uses more battery. This device listens for those two words by itself: nothing is recorded or sent.'
 const APPLE_NOTE = ' On an iPhone or iPad, other sound can be quieter while it listens.'
 
-/** memory: what JARVIS was asked to remember. onForget(ids) takes some of it away. */
-export function JarvisRows({ name = '', memory = [], onForget }) {
+/** calendar: whether Google Calendar can be read (calendarReach). memory: what JARVIS was asked to remember. onForget(ids) takes some of it away. */
+export function JarvisRows({ name = '', memory = [], calendar = 'no', onForget }) {
   const p = useJarvisPrefs()
   const draco = p.voice === DRACO
   // What's ready in Cloudflare. Only looked up when something here uses it.
@@ -180,7 +180,7 @@ export function JarvisRows({ name = '', memory = [], onForget }) {
           )}
         </SettingsRow>
       )}
-      <FreeRows prefs={p} status={status} memory={memory} onForget={onForget} onSwitch={switchFree} />
+      <FreeRows prefs={p} status={status} memory={memory} calendar={calendar} onForget={onForget} onSwitch={switchFree} />
       <SettingsRow title="Briefing and wrap-up" testId="jarvis-parts" note="What it tells you. Say “Good morning” or “Wrap up my day”.">
         <div className="look-pills jv-set-parts" role="group" aria-label="What it tells you">
           {PARTS.map(({ id, label }) => {

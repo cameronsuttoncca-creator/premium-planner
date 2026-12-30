@@ -8,7 +8,7 @@ import { COMMANDS, answer } from '../../lib/jarvis/commands'
 import { speakDraco } from '../../lib/jarvis/draco'
 import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/jarvis/ears'
 import { retell, route, think } from '../../lib/jarvis/mind'
-import { DRACO, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
+import { DRACO, allowedBy, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
 import { allowVoice, followAlong, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
@@ -29,7 +29,7 @@ const FOLLOW_MS = 8000 // how long it listens for a follow-up that doesn't come
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]'
 
 /**
- * read(): { data, places, name, last } as they are at that moment. onGo(view) opens a page, onSearch(words) looks
+ * read(): { data, places, name, last, readGoogle } as they are at that moment. onGo(view) opens a page, onSearch(words) looks
  * something up, onClose() when it has closed. onChange(change) makes a change (see commands.js), and onUndo() takes
  * the last one back.
  * start: something to answer as soon as it wakes ("Good morning", from the morning reminder), or null.
@@ -160,8 +160,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
    * can't be reached, the rules' own answer. Null when something else took over.
    */
   const freely = async (said, ctx, by, mine) => {
-    const { freeMoney: money, freeHealth: health } = now.current.prefs
-    const allow = { money, health }
+    const allow = allowedBy(now.current.prefs)
     const ruled = route(said, ctx, allow)
     if (ruled.here) {
       const reply = retell(said, ctx, allow, ruled)
@@ -427,7 +426,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     return () => document.removeEventListener('keydown', onKey)
   }, [close, closing])
 
-  const { panel, about, choices, lookUp, change, sent } = shown ?? {}
+  const { panel, about, choices, lookUp, change, sent, sources } = shown ?? {}
   const silent = shown && !prefs.mute && !prefs.amounts && shown.show.some((s, i) => s !== shown.say[i])
   // A briefing shows the sentence it's at, with its part of the list lit up beside it; the list has all of it.
   const ends = saying.reduce((all, s) => [...all, (all.at(-1) ?? 0) + s.split(/\s+/).length], [])
@@ -557,6 +556,16 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
           <button type="button" className="jv-aloud" onClick={() => repeat(shown, quieten())}>
             Say the amounts
           </button>
+        )}
+        {sources && phase !== 'thinking' && (
+          <p className="jv-sources" data-testid="jarvis-sources">
+            From the web:{' '}
+            {sources.map((s) => (
+              <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+                {s.title}
+              </a>
+            ))}
+          </p>
         )}
         {sent && phase === 'ready' && (
           <details className="jv-sent" data-testid="jarvis-sent">
