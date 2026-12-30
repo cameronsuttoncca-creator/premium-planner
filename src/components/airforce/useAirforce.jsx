@@ -32,11 +32,11 @@ function stepTimes(e) {
   return list.map((s, i) => ({ type: 'run', name: s.name, seconds: Math.max(5, i + 1 < list.length ? s.minutes : e.minutes - before) * 60 }))
 }
 
-export function useAirforce({ data, today, onChange, onToast }) {
+export function useAirforce({ data, today, onChange, onToast, startOpen = null }) {
   // Work done in the plans before Step 227 counts toward the chapters.
   const af = useMemo(() => carryOver(data ?? BLANK), [data])
   const change = (make) => onChange((x) => make(carryOver(x)))
-  const [open, setOpen] = useState(null) // { kind, id | date | … }
+  const [open, setOpen] = useState(startOpen ? { kind: 'entry', id: startOpen } : null) // { kind, id | date | … }
   const plan = useMemo(() => schedule(af, today), [af, today])
   const close = () => setOpen(null)
   // The start of an assignment can be gone after a tick; then it's the assignment itself.

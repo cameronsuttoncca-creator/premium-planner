@@ -13873,6 +13873,130 @@ await step('JARVIS (Step 269): “Wrap up my day” offers to move what’s left
   }, { more: DAY, at: '20:00' })
 })
 
+// Step 270: more of a made-up day, with a study plan, dinner and a grocery list.
+const DUTIES = {
+  ...DAY,
+  airforce: { start: '2027-03-02', test: '2027-07-01' },
+  recipes: {
+    items: [{ id: 'r1', name: 'Lasagna', section: 'dinner', ingredients: ['1 lb ground beef', '12 noodles'], steps: ['Boil the noodles.', 'Layer it and bake.'], totalMin: 75, createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }],
+    plan: { wed: { dinner: { recipeId: 'r1', text: '' } } },
+    grocery: [],
+  },
+}
+
+await step('JARVIS (Step 270): adds, moves and finishes by what you say, follows “make it 7”, and undoes each', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, gone, wake }) => {
+    const tasks = async () => JSON.parse(await planOf(p)).tasks
+    const find = async (title) => (await tasks()).find((t) => t.title === title)
+    const until = async (title, want) => {
+      for (let i = 0; i < 40; i++) {
+        const t = await find(title)
+        if (want === null ? !t : t && Object.entries(want).every(([k, v]) => t[k] === v)) return
+        await p.waitForTimeout(50)
+      }
+      assert.fail(`${title}: ${JSON.stringify(await find(title))}`)
+    }
+    const says = (text) => jarvis.getByTestId('jarvis-says').filter({ hasText: text }).waitFor()
+    await wake()
+    await is('ready')
+    // (What the planner fills in by itself the first time it saves doesn't count.)
+    const now = async () => (await tasks()).map(({ id, title, dueDate, time, completed }) => [id, title, dueDate, time ?? null, Boolean(completed)]).sort()
+    const start = await now()
+    await type('Add dentist Tuesday at 3')
+    await says('Dentist is on your list for Tuesday at 3 PM, Sir.')
+    await until('Dentist', { dueDate: '2027-03-09', time: '15:00' })
+    await type('make it 4')
+    await until('Dentist', { time: '16:00' })
+    await p.screenshot({ path: `${OUT}/270-add.png` })
+    await jarvis.getByRole('button', { name: 'Undo', exact: true }).click()
+    await says('Dentist is back on Tuesday at 3 PM.')
+    await until('Dentist', { time: '15:00' })
+    await type('undo that')
+    await until('Dentist', null)
+    // A question with buttons: a tap answers it.
+    await type('add oil change next Friday')
+    await jarvis.getByRole('button', { name: 'Friday, March 12' }).click()
+    await until('Oil change', { dueDate: '2027-03-12' })
+    await type('undo that')
+    await until('Oil change', null)
+    await type('I finished the laundry')
+    await until('Laundry', { completed: true })
+    // Undo still works after it was closed.
+    await is('ready')
+    await p.keyboard.press('Escape')
+    await gone()
+    await wake()
+    await is('ready')
+    await type('undo that')
+    await until('Laundry', { completed: false })
+    assert.deepEqual(await now(), start, 'everything is as it was')
+    await type('I spent 20 dollars on lunch')
+    await says('I have saved nothing')
+    assert.deepEqual(await now(), start)
+    assert.ok((await said()).every((s) => !/\$/.test(s)), 'no amount was said')
+    await type('what can you do?')
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    assert.deepEqual(await jarvis.getByTestId('jarvis-panel').locator('h2').allTextContents(), ['Any time', 'Planner', 'Air Force', 'Life'])
+    await p.screenshot({ path: `${OUT}/270-help.png` })
+  }, { more: DUTIES })
+})
+
+await step('JARVIS (Step 270): today’s study, a chapter’s score, and today’s workout opened on the Air Force page', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, gone, wake, h1 }) => {
+    const force = async () => JSON.parse(await planOf(p)).airforce
+    const says = (text) => jarvis.getByTestId('jarvis-says').filter({ hasText: text }).waitFor()
+    await wake()
+    await is('ready')
+    await jarvis.getByTestId('jarvis-try').getByRole('button', { name: 'What am I studying today?' }).click()
+    await jarvis.getByTestId('jarvis-panel').getByText('Today’s orders').waitFor()
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/270-study.png` })
+    await type('I finished chapter 5')
+    await says('How many of its 45 questions did you get right?')
+    await type('40')
+    await says('40 of 45, which is 89 percent')
+    for (let i = 0; i < 40 && !(await force()).items?.ch05?.done; i++) await p.waitForTimeout(50)
+    assert.deepEqual((({ done, right, total }) => ({ done, right, total }))((await force()).items.ch05), { done: '2027-03-03', right: 40, total: 45 })
+    await type('open today’s workout')
+    await gone()
+    await h1('Air Force')
+    await p.getByRole('dialog').getByRole('button', { name: /Start the timer|Start timer|Timer/ }).first().waitFor()
+    await p.screenshot({ path: `${OUT}/270-workout.png` })
+  }, { more: { ...DUTIES, airforce: { start: '2027-03-02', test: '2027-07-01', days: { '2027-03-03': { workout: true } } } } })
+})
+
+await step('JARVIS (Step 270): dinner, a recipe read step by step, and groceries, on a phone and in the book', async () => {
+  const kitchen = async ({ p, jarvis, is, type, wake }, name) => {
+    const says = (text) => jarvis.getByTestId('jarvis-says').filter({ hasText: text }).waitFor()
+    if (name === 'book') {
+      await openBook(p)
+      await p.locator('.hb-tools').getByRole('button', { name: 'Wake JARVIS' }).click()
+    } else await wake()
+    await is('ready')
+    await type('What’s for dinner?')
+    await says('Dinner tonight is Lasagna')
+    await jarvis.getByRole('button', { name: 'Read me the recipe' }).click()
+    await says('Lasagna: 2 ingredients and 2 steps')
+    await jarvis.getByRole('button', { name: 'First step' }).click()
+    await says('Boil the noodles.')
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/270-${name}.png` })
+    await type('next')
+    await says('Layer it and bake.')
+    await type('add milk and eggs to my groceries')
+    await says('Milk and Eggs are on your grocery list')
+    const list = async () => (JSON.parse(await planOf(p)).recipes.grocery ?? []).map((g) => g.text)
+    for (let i = 0; i < 40 && (await list()).length < 2; i++) await p.waitForTimeout(50)
+    assert.deepEqual(await list(), ['Milk', 'Eggs'])
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  await Promise.all([
+    withJarvis((t) => kitchen(t, 'phone'), { more: DUTIES, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    withJarvis((t) => kitchen(t, 'book'), { more: DUTIES, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })

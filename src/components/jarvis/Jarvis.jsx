@@ -13,15 +13,16 @@ import { ArrowIcon, CloseIcon, GearIcon } from '../Icons'
 import { MicIcon } from './JarvisButton'
 
 const PHASES = { waking: 'Waking', ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', closing: 'Closing' }
-/** What to offer while it waits: the briefing before noon, the wrap-up from 5 PM. */
-const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', 'open', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
+/** What to offer while it waits: the briefing before noon, the wrap-up from 5 PM. Never something that changes anything. */
+const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', hour < 16 ? 'study' : 'meal', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 const stillHere = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]'
 
 /**
  * read(): { data, places, name, last } as they are at that moment. onGo(view) opens a page, onSearch(words) looks
- * something up, onClose() when it has closed. onChange({ moves }) moves tasks, and onUndo(moves) puts them back.
+ * something up, onClose() when it has closed. onChange(change) makes a change (see commands.js), and onUndo() takes
+ * the last one back.
  * start: something to answer as soon as it wakes ("Good morning", from the morning reminder), or null.
  */
 export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start = null }) {
@@ -31,7 +32,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const [you, setYou] = useState('')
   const [saying, setSaying] = useState([]) // the answer, sentence by sentence
   const [lit, setLit] = useState(-1)
-  const [shown, setShown] = useState(null) // what the answer shows beside it: { panel, about, choices, lookUp, offer, change }
+  const [shown, setShown] = useState(null) // what the answer shows beside it: { panel, about, choices, lookUp, change }
   const [problem, setProblem] = useState('')
   const [askEars, setAskEars] = useState(null) // before the microphone is first used: 'yes' | 'after a download' | 'no'
   const [drawn, setDrawn] = useState(true)
@@ -41,7 +42,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
 
   const box = useRef(null)
   const list = useRef(null)
-  const offer = useRef(null) // what the last answer offered to do
+  const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook }
   const holder = useRef(null)
   const target = useRef(null)
   const input = useRef(null)
@@ -113,7 +114,8 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     return true
   }
 
-  const respond = async (said) => {
+  /** Answer something. pick: the choice that was tapped, when it was a button. */
+  const respond = async (said, pick = null) => {
     const mine = quieten()
     setYou(said)
     setSaying([])
@@ -124,10 +126,17 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     become('thinking')
     await wait(still ? 0 : 450)
     if (mine !== job.current) return
-    const out = answer(said, { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, offer: offer.current })
-    offer.current = out.offer ?? null
+    let out
+    try {
+      out = answer(said, { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, ...talk.current, pick })
+    } catch (e) {
+      console.error(e)
+      out = { say: ['I couldn’t work that one out, so I have changed nothing.'] }
+    }
+    const { it, cook } = talk.current
+    talk.current = { choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook }
     if (out.change) now.current.onChange(out.change)
-    if (out.undo) now.current.onUndo(out.undo)
+    if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
     if (!(await say(out.say, mine))) return
@@ -368,22 +377,12 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
             )}
           </div>
         )}
-        {(shown?.offer || change || waiting) && phase !== 'thinking' && phase !== 'waking' && (
+        {(change || waiting) && phase !== 'thinking' && phase !== 'waking' && (
           <div className="jv-choices">
             {waiting && (
               <button type="button" className="jv-main" onClick={begin}>
                 Hear your briefing
               </button>
-            )}
-            {shown?.offer && (
-              <>
-                <button type="button" className="jv-main" onClick={() => respond('Yes, move them')}>
-                  Move to tomorrow
-                </button>
-                <button type="button" onClick={() => respond('No, leave them')}>
-                  Leave them
-                </button>
-              </>
             )}
             {change && (
               <button type="button" onClick={() => respond('Undo that')}>
@@ -395,7 +394,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
         {(choices || lookUp) && phase !== 'thinking' && (
           <div className="jv-choices">
             {choices?.map((c) => (
-              <button key={c.view} type="button" onClick={() => close(() => onGo(c.view))}>
+              <button key={c.label} type="button" className={c.main ? 'jv-main' : ''} onClick={() => (c.run ? respond(c.label, c) : close(() => onGo(c.view)))}>
                 {c.label}
               </button>
             ))}

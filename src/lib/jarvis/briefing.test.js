@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { newAirforce } from '../airforce'
 import { createHabit } from '../habits'
-import { moveTasks, undoable } from '../planner'
-import { eveningWrapUp, morningBriefing, movedWords, studyWords } from './briefing'
+import { eveningWrapUp, morningBriefing, studyWords } from './briefing'
 import { answer } from './commands'
+import { conversation } from './pretend'
 import { DEFAULTS, cleanPrefs } from './prefs'
 
 const TODAY = '2027-03-03' // a Wednesday
@@ -114,10 +114,7 @@ describe('The evening wrap-up (Step 269)', () => {
       habits: [habit('Read'), habit('Stretch', { log: { [TODAY]: 1 } })],
     })
     expect(out.say).toEqual(['Good evening.', 'You finished Call the vet today.', 'Habits still open: Read.', 'Tomorrow starts with Haircut at 8:30 AM.', '2 tasks are left: Old form and Laundry.', 'Shall I move them to tomorrow?'])
-    expect(out.offer).toEqual([
-      { id: 'Old form', title: 'Old form', from: '2027-02-20', to: TOMORROW },
-      { id: 'Laundry', title: 'Laundry', from: TODAY, to: TOMORROW },
-    ])
+    expect(out.choices.map((c) => c.label)).toEqual(['Move to tomorrow', 'Leave them'])
     expect(group(out, 'done')).toEqual([['Call the vet', '✓']])
   })
 
@@ -125,9 +122,9 @@ describe('The evening wrap-up (Step 269)', () => {
     const repeat = { unit: 'week', interval: 1 }
     const out = evening({ tasks: [task('Water the plants', { repeat }), task('Laundry'), task('Parcel', { status: 'waiting' }), task('Film', { time: '21:00' })] })
     expect(out.say.slice(-3)).toEqual(['Still to come tonight: Film at 9 PM.', '2 tasks are left: Water the plants and Laundry.', 'Shall I move Laundry to tomorrow?'])
-    expect(out.offer.map((m) => m.id)).toEqual(['Laundry'])
+    expect(out.choices[0].run().say[1]).toBe('Laundry is on tomorrow’s list.')
     const only = evening({ tasks: [task('Water the plants', { repeat: { unit: 'day', interval: 1 } })] })
-    expect(only.offer).toBeUndefined()
+    expect(only.choices).toBeUndefined()
     expect(only.say.at(-1)).toBe('1 task is left: Water the plants.')
     expect(evening({ tasks: [task('Laundry')] }).say.at(-1)).toBe('Shall I move it to tomorrow?')
   })
@@ -140,7 +137,7 @@ describe('The evening wrap-up (Step 269)', () => {
 
 describe('Asking for them, and moving what is left', () => {
   const data = planner({ tasks: [task('Laundry'), task('Old form', { dueDate: '2027-02-20' })] })
-  const ask = (text, more = {}) => answer(text, { data, now: EVENING, places: [], name: 'Sir', parts: ALL, offer: null, last: null, ...more })
+  const ask = (text, more = {}) => answer(text, { data, now: EVENING, places: [], name: 'Sir', parts: ALL, last: null, ...more })
 
   it.each([
     ['Good morning, Jarvis', 'morning'],
@@ -165,31 +162,21 @@ describe('Asking for them, and moving what is left', () => {
   })
 
   it('only moves them on a yes right after the question', () => {
-    const { offer } = ask('wrap up my day')
-    for (const yes of ['yes', 'Yes please', 'sure', 'go ahead', 'do it', 'Yes, move them', 'move them to tomorrow', 'okay']) expect([yes, ask(yes, { offer }).change?.moves]).toEqual([yes, offer])
-    for (const no of ['no', 'No thanks', 'leave them', 'No, leave them', 'not now']) expect([no, ask(no, { offer }).id]).toEqual([no, 'decline'])
+    const { choices } = ask('wrap up my day')
+    for (const yes of ['yes', 'Yes please', 'sure', 'go ahead', 'do it', 'Yes, move them', 'move them to tomorrow', 'okay', 'Move to tomorrow']) expect([yes, ask(yes, { choices }).say[1]]).toEqual([yes, 'Old form and Laundry are on tomorrow’s list.'])
+    for (const no of ['no', 'No thanks', 'leave them', 'No, leave them', 'not now']) expect([no, ask(no, { choices })]).toMatchObject([no, { say: ['Very good, Sir.', 'They stay where they are.'] }])
+    for (const no of ['no', 'not now']) expect(ask(no, { choices }).change).toBeUndefined()
     for (const other of ['yes', 'move them']) expect(ask(other).change).toBeUndefined()
-    expect(ask('what’s next', { offer }).change).toBeUndefined()
+    expect(ask('what’s next', { choices }).change).toBeUndefined()
   })
 
   it('moves them, and "undo that" puts every one back where it was', () => {
-    const { offer } = ask('wrap up my day')
-    const { change, say } = ask('yes', { offer })
-    expect(say).toEqual(['Done, Sir.', 'Old form and Laundry are on tomorrow’s list.'])
-    const moved = moveTasks(data.tasks, change.moves)
-    expect(moved.map((t) => t.dueDate)).toEqual([TOMORROW, TOMORROW])
-    const back = ask('undo that', { last: undoable(moved, change.moves) })
-    expect(back.say).toEqual(['As you were, Sir.', 'Old form and Laundry are back where they were.'])
-    expect(moveTasks(moved, back.undo.map((m) => ({ id: m.id, from: m.to, to: m.from }))).map((t) => t.dueDate)).toEqual([TODAY, '2027-02-20'])
-    expect(ask('undo that')).toMatchObject({ say: ['There is nothing of mine to undo, Sir.'] })
-  })
-
-  it('undo leaves alone what you changed since', () => {
-    const moves = [{ id: 'Laundry', title: 'Laundry', from: TODAY, to: TOMORROW }, { id: 'Old form', title: 'Old form', from: '2027-02-20', to: TOMORROW }]
-    const since = moveTasks(data.tasks, moves).map((t) => (t.id === 'Laundry' ? { ...t, dueDate: '2027-03-09' } : t))
-    expect(undoable(since, moves).map((m) => m.id)).toEqual(['Old form'])
-    expect(movedWords(undoable(since, moves)).back[1]).toBe('Old form is back where it was.')
-    expect(moveTasks(since, [{ id: 'Laundry', from: TOMORROW, to: TODAY }])).toEqual(since)
-    expect(undoable([], moves)).toEqual([])
+    const talk = conversation(data, { now: EVENING, name: 'Sir', parts: ALL })
+    talk.say('wrap up my day')
+    expect(talk.say('yes').say).toEqual(['Done, Sir.', 'Old form and Laundry are on tomorrow’s list.'])
+    expect(talk.data.tasks.map((t) => t.dueDate)).toEqual([TOMORROW, TOMORROW])
+    expect(talk.say('undo that').say).toEqual(['As you were, Sir.', 'Old form and Laundry are back where they were.'])
+    expect(talk.data).toEqual(data)
+    expect(talk.say('undo that')).toMatchObject({ say: ['There is nothing of mine to undo, Sir.'] })
   })
 })

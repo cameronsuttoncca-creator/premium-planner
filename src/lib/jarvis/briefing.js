@@ -1,9 +1,9 @@
 // The morning briefing and the evening wrap-up (Step 269), from the same lists and rules as the planner's pages.
 //
-// Both return { say, about, panel, offer? }:
+// Both return { say, about, panel, choices? }:
 //   say, about   the sentences, and the part of the list beside it each one is about (null for none)
 //   panel        { title, groups: [{ id, title, rows: [[name, detail]] }] }: everything, also what isn't said
-//   offer        moves to make if you say yes: [{ id, title, from, to }]
+//   choices      the wrap-up's question: move what's left to tomorrow, or leave it (see words.js)
 
 import { billsBetween } from '../bills'
 import { eventItems } from '../calendarEvents'
@@ -14,12 +14,13 @@ import { isRestDay, plannedWorkout } from '../health'
 import { datesNow } from '../importantDates'
 import { formatMoney } from '../money'
 import { nextPayday } from '../paychecks'
-import { getPlannerDays } from '../planner'
+import { getPlannerDays, moveTasks } from '../planner'
 import { dayProgress, isScheduled } from '../routines'
 import { getTodayGroups, isOpen } from '../tasks'
 import { formatTime } from '../time'
 import { nextTrip } from '../travel'
 import { listed, plural, quiet, sayDay, sayTime, someOf, studyToday, timedToday } from './next'
+import { yesOrNo } from './words'
 
 const MOST_WORDS = 105 // about 45 seconds
 const LONG_TITLE = 60
@@ -233,12 +234,21 @@ export function eveningWrapUp(data, now, parts) {
       offer = once.map((t) => ({ id: t.id, title: t.title, from: t.dueDate, to: tomorrow }))
     }
   }
-  return { say: c.say, about: c.about, panel: c.groups.length ? { title: 'Your day', groups: c.groups } : null, ...(offer ? { offer } : {}) }
+  return { say: c.say, about: c.about, panel: c.groups.length ? { title: 'Your day', groups: c.groups } : null, ...(offer ? { choices: moveOrLeave(offer, now) } : {}) }
 }
 
-/** What to say once the moves are made, and once they're undone, in sentences. */
-export function movedWords(moves) {
+/** The two answers to "Shall I move them to tomorrow?". */
+function moveOrLeave(moves, now) {
   const names = some(moves.map((m) => m.title))
-  const n = moves.length
-  return { done: ['Done.', quiet(`${names} ${are(n)} on tomorrow’s list.`)], back: ['As you were.', quiet(`${names} ${are(n)} back where ${n === 1 ? 'it was' : 'they were'}.`)] }
+  const one = moves.length === 1
+  return yesOrNo({
+    yes: 'Move to tomorrow',
+    hearYes: /^(yes )?move (it|them|those|that)( all)?( to tomorrow)?$/,
+    no: one ? 'Leave it' : 'Leave them',
+    stay: one ? 'It stays where it is.' : 'They stay where they are.',
+    run: () => ({
+      say: ['Done.', `${names} ${are(moves.length)} on tomorrow’s list.`],
+      change: { make: (d) => ({ ...d, tasks: moveTasks(d.tasks, moves, now) }), back: `${names} ${are(moves.length)} back where ${one ? 'it was' : 'they were'}.` },
+    }),
+  })
 }
