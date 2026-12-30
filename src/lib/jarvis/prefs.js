@@ -2,6 +2,7 @@
 // device has its own voices and its own microphone. Nothing here is in your saved data, so it doesn't sync.
 
 import { useSyncExternalStore } from 'react'
+import { WITS } from './character'
 import { MODELS } from './models'
 
 export const JARVIS_KEY = 'premium-planner:jarvis'
@@ -21,6 +22,12 @@ export const PARTS = [
   { id: 'airforce', label: 'Study and workout' },
   { id: 'habits', label: 'Habits' },
   { id: 'dates', label: 'Dates and trips' },
+]
+/** Speaking first: not at all, only a card on the screen, or out loud too. */
+export const NUDGES = [
+  { id: 'off', label: 'Off' },
+  { id: 'show', label: 'On screen' },
+  { id: 'aloud', label: 'Out loud' },
 ]
 const ALL_PARTS = PARTS.map((p) => p.id)
 /** The voice that's made online (Step 274, draco.js). The others are the browser's own. */
@@ -42,10 +49,11 @@ export const PITCH = { min: 0.6, max: 1.2, step: 0.05 }
  * ears: null = not turned on yet, 'device' = speech becomes text on this device, 'online' = the browser's maker
  * does it. parts: what the briefing tells you. morning: a tapped morning reminder opens it. voice: a voice's own id, null = the best British one here. mute: answers are only shown.
  * free: Claude leads the conversation (Step 274); freeMoney, freeHealth and the rest of REACH: what it may know and do besides (Step 277).
+ * wit: how much character it has (character.js). nudge: whether it speaks first (Step 283).
  * model: which Claude answers (Step 281).
  * amounts: money amounts are said out loud too. wake: "Hey Jarvis" wakes it (Step 273). follow: after it answers something you said, it listens again.
  */
-export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, amounts: false, ears: null, parts: ALL_PARTS, morning: true, wake: false, follow: true, fill: true, free: false, model: 'haiku', freeMoney: false, freeHealth: false, freeNotes: false, freeWeb: false, freeCalendar: false, freeDelete: false }
+export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, amounts: false, ears: null, parts: ALL_PARTS, morning: true, wake: false, follow: true, fill: true, free: false, model: 'haiku', wit: 'dry', nudge: 'aloud', freeMoney: false, freeHealth: false, freeNotes: false, freeWeb: false, freeCalendar: false, freeDelete: false }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback)
 const within = (v, { min, max }, fallback) => (typeof v === 'number' && v >= min && v <= max ? v : fallback)
@@ -70,6 +78,8 @@ export function cleanPrefs(raw) {
     follow: p.follow !== false,
     fill: p.fill !== false,
     free: p.free === true,
+    wit: oneOf(WITS.map((w) => w.id), p.wit, DEFAULTS.wit),
+    nudge: oneOf(NUDGES.map((n) => n.id), p.nudge, DEFAULTS.nudge),
     model: oneOf(MODELS.map((m) => m.id), p.model, DEFAULTS.model),
     ...Object.fromEntries(REACH.map((r) => [r.id, p[r.id] === true])),
   }

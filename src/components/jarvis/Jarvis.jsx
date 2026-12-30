@@ -3,13 +3,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBack } from '../../hooks/useBack'
+import { todayKey } from '../../lib/dates'
 import { CloudFault, askClaude, warmUp } from '../../lib/jarvis/cloud'
+import { flavour, hello } from '../../lib/jarvis/character'
 import { COMMANDS, answer } from '../../lib/jarvis/commands'
 import { getReady, speakDraco } from '../../lib/jarvis/draco'
 import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/jarvis/ears'
 import { fillPause, readyFillers } from '../../lib/jarvis/filler'
 import { retell, route, think } from '../../lib/jarvis/mind'
 import { askedByName, modelName, modelOf } from '../../lib/jarvis/models'
+import { headsUp, markTold } from '../../lib/jarvis/nudges'
 import { DRACO, allowedBy, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
@@ -49,6 +52,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const [problem, setProblem] = useState('')
   const [askEars, setAskEars] = useState(null) // before the microphone is first used: 'yes' | 'after a download' | 'no'
   const [drawn, setDrawn] = useState(true)
+  const [greeting] = useState(() => hello(prefs.wit, new Date(), read().name))
   const [typed, setTyped] = useState('')
   const [waiting, setWaiting] = useState(null) // `start`, when the browser wants a tap before it may speak
   const [suggestions] = useState(() => { const all = tryNow(new Date().getHours()); return prefs.free ? [...all.slice(0, 2), ...TRY_FREELY] : all })
@@ -234,11 +238,14 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (mine !== job.current) return
     let out
     try {
-      const { free, model, parts } = now.current.prefs
-      const ctx = { ...now.current.read(), now: new Date(), parts, free, model, ...talk.current, pick }
+      const { free, model, parts, wit } = now.current.prefs
+      const ctx = { ...now.current.read(), now: new Date(), parts, free, model, wit, ...talk.current, pick }
       const named = free && !pick ? askedByName(said, turns.current.at(-1)?.said) : null
       out = !free ? answer(said, ctx) : named?.words ? await freely(named.words, { ...ctx, choices: null, reply: null }, by, mine, beat, named.model) : await freely(said, ctx, by, mine, beat)
       if (!out || mine !== job.current) return
+      // What it has just told you, it doesn't bring up again by itself.
+      if (['heads-up', 'morning'].includes(out.id)) markTold(headsUp(ctx.data, ctx.now, parts), todayKey(ctx.now))
+      out = flavour(out, wit)
     } catch (e) {
       console.error(e)
       const sorry = ['I couldn’t work that one out, so I have changed nothing.']
@@ -258,6 +265,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     const silent = out.show.some((s, i) => s !== out.say[i]) ? out.show : null
     talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook, hidden: Boolean(out.hidden), once: out.once ?? null }
     if (out.model) setPrefs({ model: out.model })
+    if (out.set) setPrefs(out.set)
     if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
@@ -568,7 +576,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
           <div className="jv-choices">
             {waiting && (
               <button type="button" className="jv-main" onClick={begin}>
-                Hear your briefing
+                {waiting === 'Good morning' ? 'Hear your briefing' : 'Hear it'}
               </button>
             )}
             {change && (
@@ -620,6 +628,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
             </dl>
           </details>
         )}
+        {phase === 'ready' && !words.length && !askEars && !problem && !waiting && greeting && <p className="jv-hello">{greeting}</p>}
         {phase === 'ready' && !words.length && !askEars && !problem && !waiting && (
           <div className="jv-choices" data-testid="jarvis-try">
             {suggestions.map((t) => (

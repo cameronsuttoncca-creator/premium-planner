@@ -5,7 +5,8 @@ import { WHY, canReach, readStatus } from '../../lib/jarvis/cloud'
 import { speakDraco } from '../../lib/jarvis/draco'
 import { canHear } from '../../lib/jarvis/ears'
 import { withName } from '../../lib/jarvis/commands'
-import { CALLS, COLOURS, DRACO, PARTS, PITCH, RATE, SPHERES, callName, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
+import { WITS } from '../../lib/jarvis/character'
+import { CALLS, COLOURS, DRACO, PARTS, PITCH, RATE, SPHERES, callName, setPrefs, useJarvisPrefs, NUDGES } from '../../lib/jarvis/prefs'
 import { allowVoice, isBritish, isHere, isMan, pickVoice, rankVoices, readVoices, speak, voiceName, watchVoices } from '../../lib/jarvis/voice'
 import { canWake, clearWake, isApple, useWakeState } from '../../lib/jarvis/wake'
 import { SettingsGroup, SettingsRow } from '../SettingsCard'
@@ -33,6 +34,18 @@ const WAKE_NOTES = {
 const WAKE_ON = 'On. Say “Hey Jarvis”, wait for the sphere, then ask. The microphone stays on while the planner is open on your screen and unlocked, and a small microphone on the JARVIS button shows it. Nothing it hears is recorded or sent.'
 const WAKE_OFF = 'Off. Wakes JARVIS when you say “Hey Jarvis”. It only works while the planner is open on your screen and unlocked, and the microphone stays on all that time, which uses more battery. This device listens for those two words by itself: nothing is recorded or sent.'
 const APPLE_NOTE = ' On an iPhone or iPad, other sound can be quieter while it listens.'
+
+const WIT_NOTES = {
+  proper: 'Polite and to the point, with no jokes.',
+  dry: 'A dry remark now and then, and an opinion when you ask for one. You can also say “be more cheeky” or “be serious”.',
+  cheeky: 'He teases you. He turns serious when something is. You can also say “tone it down”.',
+}
+const BRINGS_UP = 'bills due, two things at once, an event about to start, late tasks, dates, trips, short nights and habits about to lapse. The parts are the same as for the briefing.'
+const NUDGE_NOTES = {
+  off: 'Off. He waits until he’s asked. “What should I know?” still works.',
+  show: `A small card, while the planner is open: ${BRINGS_UP} Each thing comes up once on each device.`,
+  aloud: `A small card, said out loud from 7 AM to 10 PM, while the planner is open: ${BRINGS_UP} Bills and sleep are said without the details. Each thing comes up once on each device.`,
+}
 
 /** calendar: whether Google Calendar can be read (calendarReach). memory: what JARVIS was asked to remember. onForget(ids) takes some of it away. */
 export function JarvisRows({ name = '', memory = [], calendar = 'no', onForget }) {
@@ -107,6 +120,16 @@ export function JarvisRows({ name = '', memory = [], calendar = 'no', onForget }
           </select>
         }
       />
+      <SettingsRow title="Personality" testId="jarvis-wit" note={WIT_NOTES[p.wit]}>
+        <div className="jv-set-looks">
+          <Pills name="jarvis-wit" label="Personality" options={WITS} value={p.wit} onPick={(wit) => setPrefs({ wit })} />
+        </div>
+      </SettingsRow>
+      <SettingsRow title="Speaks first" testId="jarvis-nudge-row" note={NUDGE_NOTES[p.nudge === 'aloud' && p.mute ? 'show' : p.nudge]}>
+        <div className="jv-set-looks">
+          <Pills name="jarvis-nudge" label="Speaks first" options={NUDGES} value={p.nudge} onPick={(nudge) => setPrefs({ nudge })} />
+        </div>
+      </SettingsRow>
       <SettingsRow
         title="Speak out loud"
         testId="jarvis-speak"

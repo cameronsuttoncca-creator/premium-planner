@@ -9,12 +9,14 @@ import { addDays, daysBetween, fromDateKey, todayKey } from './dates'
 import { CHECK_IN_DAYS, balancesAge, needsCheckIn } from './accountsApp'
 import { billsBetween } from './bills'
 import { datesNow } from './importantDates'
+import { linesFor } from './jarvis/nudges'
 import { getPlannerDays } from './planner'
 import { isOpen } from './tasks'
 import { formatDuration, formatTime, isValidTime } from './time'
 
 export const DAYS_AHEAD = 21
 export const MINUTES_BEFORE = 10
+export const EVENING_AT = '19:00'
 const MOST = 250
 export const JUST_NOW_MS = 5 * 60_000 // due moments ago: still in the list, so replacing it can't lose one
 const DATE_DAYS = [7, 3, 1, 0] // a date is mentioned when its reminder starts, then on these days before it
@@ -26,12 +28,12 @@ const toBytes = (s) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_
 const newKey = () => toText(crypto.getRandomValues(new Uint8Array(32)))
 
 /** What reminders start out as when they're first turned on. */
-export const newReminders = (hide = false) => ({ key: newKey(), morning: true, morningAt: '07:30', tasks: true, balances: true, hide })
+export const newReminders = (hide = false) => ({ key: newKey(), morning: true, morningAt: '07:30', tasks: true, balances: true, evening: true, hide })
 
 /** Saved choices, cleaned; null when reminders were never turned on. */
 export function normalizeReminders(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.key !== 'string' || !/^[\w-]{43}$/.test(raw.key)) return null
-  return { key: raw.key, morning: raw.morning !== false, morningAt: isValidTime(raw.morningAt) ? raw.morningAt : '07:30', tasks: raw.tasks !== false, balances: raw.balances !== false, hide: raw.hide === true }
+  return { key: raw.key, morning: raw.morning !== false, morningAt: isValidTime(raw.morningAt) ? raw.morningAt : '07:30', tasks: raw.tasks !== false, balances: raw.balances !== false, evening: raw.evening !== false, hide: raw.hide === true }
 }
 
 // ---------- What to say, and when ----------
@@ -102,6 +104,12 @@ export function planReminders(data, prefs, now = new Date()) {
         const note = prefs.hide ? { title: 'Good morning', body: 'Your day is ready to look at.' } : { title: first, body: rest.join(' · ') }
         list.push({ at: moment(day, prefs.morningAt), keep: 6 * 3600, note: { ...note, tag: `day-${day}`, ...(alone ? { open: 'balances' } : {}) } })
       }
+    }
+    // Step 283: the evening before, only when tomorrow has something to know about.
+    const ahead = prefs.evening ? linesFor(data, addDays(day, 1), today) : []
+    if (ahead.length) {
+      const note = prefs.hide ? { title: 'JARVIS', body: 'A word about tomorrow, when you have a moment.' } : { title: `JARVIS: ${ahead[0]}`, body: ahead.slice(1).join(' · ') }
+      list.push({ at: moment(day, EVENING_AT), keep: 4 * 3600, note: { ...note, tag: `ahead-${day}`, open: 'jarvis' } })
     }
     if (!prefs.tasks) continue
     for (const t of [...days[day].tasks, ...days[day].previews.map((p) => p.task)]) {

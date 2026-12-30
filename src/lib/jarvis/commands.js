@@ -22,11 +22,13 @@ import { fromDateKey, todayKey } from '../dates'
 import { formatTime } from '../time'
 import { clockKey } from '../dashboard'
 import { eveningWrapUp, morningBriefing } from './briefing'
+import { CHARACTER } from './character'
 import { FORCE } from './force'
 import { LIFE } from './life'
 import { MODEL } from './models'
 import { MONEY } from './money'
 import { quiet, sayDay, whatsNext } from './next'
+import { HEADS_UP } from './nudges'
 import { PLAN } from './plan'
 import { unsureDay } from './when'
 import { chosen, plainWords, tidy } from './words'
@@ -103,6 +105,8 @@ export const COMMANDS = [
     hear: (t) => (/^(undo( (that|it|this|the last (one|change)))?|take (that|it) back|put (that|it|them) back|change (it|that|them) back)$/.test(t) ? {} : null),
     run: (_, { last }) => (last ? { say: ['As you were.', last.back, ...(last.part ? ['Some of it was changed since, so I left that alone.'] : [])], undo: true, it: null } : { say: ['There is nothing of mine to undo.'] }),
   },
+  HEADS_UP,
+  CHARACTER,
   MODEL,
   {
     id: 'aloud',

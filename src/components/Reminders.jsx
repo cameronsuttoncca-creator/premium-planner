@@ -95,6 +95,13 @@ export function ReminderSetting({ reminders, onMessage }) {
           </li>
           <li>
             <span>
+              <b>A word from JARVIS</b>
+              <small>At 7 PM, only when tomorrow has a bill due, two things at once or an early start.</small>
+            </span>
+            <Switch on={prefs.evening} label="A word from JARVIS" onChange={(evening) => change({ evening })} />
+          </li>
+          <li>
+            <span>
               <b>Hide the details</b>
               <small>Only says you have a reminder, since notifications can show on a locked phone.</small>
             </span>

@@ -114,7 +114,7 @@ describe('hiding, locking and saving', () => {
     expect(takeOpen(win)).toBe('balances')
     win.location.href = 'https://a.test/?open=morning'
     expect(takeOpen(win)).toBe('morning')
-    expect(REMINDER_PAGES).toEqual({ today: 'today', balances: 'networth', morning: 'today' })
+    expect(REMINDER_PAGES).toEqual({ today: 'today', balances: 'networth', morning: 'today', jarvis: 'today' })
     win.location.href = 'https://a.test/?open=constructor'
     expect(takeOpen(win)).toBe(null)
   })
