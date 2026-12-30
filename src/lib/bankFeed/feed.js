@@ -1,5 +1,5 @@
 // The bank feed: turns what a bank reports each day into the planner's transactions, once each.
-// A trial (see README.md): the app doesn't use it, and it has only ever run with a made-up bank.
+// It has only ever run with a made-up bank (Step 276): the online part isn't there yet, see bankfeed/README.md.
 //
 // A bank says the same thing more than once and in different words: a purchase is first "pending", then
 // "posted", often under a new number and sometimes for another amount (a tip, a petrol hold). You may have
@@ -11,18 +11,18 @@
 //   4. you typed it yourself                      → yours is kept, and tied to the bank's
 //   5. you typed it after it came in              → the same
 //   6. anything else is new. Bills, moves between your accounts and categories go by the same rules as a
-//      bank file (src/lib/bankImport.js).
+//      bank file (bankImport.js).
 //
 // What you changed on a transaction (its name, category, notes or amount) is never overwritten.
 //
 // Kept with the budget: transactions get `bankId` and, until final, `pending`; and
 //   budget.bankFeed = { links: { [the bank's account]: { account, from } }, seen: [every row of the last months] }
 
-import { followTransactions } from '../src/lib/accountBalances'
-import { addBankTransactions, isCardAccount, planBankImport, sameText, sharesWord } from '../src/lib/bankImport'
-import { addDays, daysBetween } from '../src/lib/dates'
-import { placeKey } from '../src/lib/transactions'
-import { tidyPlace } from '../src/lib/usualPlaces'
+import { followTransactions } from '../accountBalances'
+import { addBankTransactions, isCardAccount, planBankImport, sameText, sharesWord } from '../bankImport'
+import { addDays, daysBetween } from '../dates'
+import { placeKey } from '../transactions'
+import { tidyPlace } from '../usualPlaces'
 
 const TYPED_DAYS = 5 // you typed it on the day, and the bank may date it some days later
 const SETTLE_DAYS = 12 // a pending charge is final within this
@@ -52,7 +52,7 @@ function lastTime(transactions, text) {
 export const emptyFeed = () => ({ links: {}, seen: [] })
 
 /**
- * Takes in one day's report ({ rows, reached, unsure, since } from simplefin.js). `reached` holds the bank
+ * Takes in one day's report ({ rows, reached, unsure, since } from report.js). `reached` holds the bank
  * accounts that answered: the ones that didn't are left as they are. `since` is the first day it covers, and
  * `unsure` means a bank failed without saying which, so nothing is given up on. Returns { budget, news }, where news lists what
  * happened: [{ kind, id, ...}], kind being one of
@@ -117,7 +117,9 @@ export function takeIn(budget, report, today) {
 
     // Pending charges the bank stopped listing.
     for (const t of report.unsure ? [] : goneHere().filter((x) => x.pending)) {
-      if (!t.lostOn) change(t.id, { lostOn: today })
+      // Too old for this report (the account wasn't read for a while): it may well have been charged, so it stays.
+      if (!t.lostOn && report.since && (t.bankDate || t.date) < report.since) change(t.id, { pending: undefined, guess: undefined })
+      else if (!t.lostOn) change(t.id, { lostOn: today })
       else if (daysBetween(t.lostOn, today) >= LOST_DAYS) {
         news.push({ kind: 'never', id: t.id, name: t.description, amount: t.amount, kept: t.origin !== 'bank' })
         seen.delete(t.bankId) // should it be charged after all, it's new again
@@ -129,7 +131,7 @@ export function takeIn(budget, report, today) {
   }
 
   const oldest = addDays(today, -REMEMBERED)
-  return { budget: { ...budget, transactions: list, bankFeed: { links, seen: [...seen.values()].filter((s) => s.date >= oldest) } }, news }
+  return { budget: { ...budget, transactions: list, bankFeed: { ...budget.bankFeed, links, seen: [...seen.values()].filter((s) => s.date >= oldest) } }, news }
 
   // ---------- The steps ----------
 
@@ -162,7 +164,7 @@ export function takeIn(budget, report, today) {
     if (follow) news.push({ kind: 'amount', id, name: t.description, from: t.amount, amount: r.amount })
     if (wasPending && !r.pending) news.push({ kind: 'final', id, name: t.description, amount: follow ? r.amount : t.amount })
     // The day follows the bank's too, unless you changed it.
-    change(id, { ...link, ...(follow ? { amount: r.amount } : {}), ...(t.origin === 'bank' && t.date === t.bankDate ? { date: r.date } : {}) })
+    change(id, { ...link, ...(follow ? { amount: r.amount } : {}), ...(t.origin === 'bank' && t.date === (t.bankDate || t.date) ? { date: r.date } : {}) })
   }
 
   function findYours(r, days = TYPED_DAYS, tip = false) {
@@ -262,7 +264,7 @@ export function relink(budget, oldId, newId) {
   return {
     ...budget,
     transactions: budget.transactions.map((t) => (t.bankId ? { ...t, bankId: renamed(t.bankId) } : t)),
-    bankFeed: { links: { ...others, [newId]: link }, seen: seen.map((s) => (s.account === oldId ? { ...s, id: renamed(s.id), account: newId } : s)) },
+    bankFeed: { ...budget.bankFeed, links: { ...others, [newId]: link }, seen: seen.map((s) => (s.account === oldId ? { ...s, id: renamed(s.id), account: newId } : s)) },
   }
 }
 

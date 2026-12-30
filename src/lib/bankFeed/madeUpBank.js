@@ -4,9 +4,9 @@
 // pending first and come back under a new number, tips, a hold that's never charged, two fares alike on
 // one day, moves seen from both sides, and a bank that needs you to sign in again.
 
-import { emptyBudget, normalizeBudget } from '../src/lib/budget'
-import { addBillPayment } from '../src/lib/bankImport'
-import { addTransaction, deleteTransaction, editTransaction } from '../src/lib/transactions'
+import { emptyBudget, normalizeBudget } from '../budget'
+import { addBillPayment } from '../bankImport'
+import { addTransaction, deleteTransaction, editTransaction } from '../transactions'
 
 export const ZONE = 'America/Chicago'
 export const FIRST_DAY = '2027-03-01'
@@ -98,9 +98,7 @@ export const YOU = {
   0: ['You typed the groceries yourself', (b) => addTransaction(b, { type: 'expense', amount: 64.12, description: 'Fresh Fields', category: 'Groceries', account: 'Harbor Card', date: dayNo(1) })],
   2: ['You renamed Luna Cantina and gave it a category', (b) => {
     const t = find(b, (x) => /luna/i.test(x.bankText ?? ''))
-    const next = editTransaction(b, t.id, { description: 'Dinner with Sam', category: 'Eating out' })
-    // The planner's own editing knows nothing of the feed's fields yet: they are put back here.
-    return { ...next, transactions: next.transactions.map((x) => (x.id === t.id ? { ...x, bankId: t.bankId, pending: t.pending } : x)) }
+    return editTransaction(b, t.id, { description: 'Dinner with Sam', category: 'Eating out' })
   }],
   4: ['You marked the electric bill paid', (b) => addBillPayment(b, { name: 'City Electric' }, { id: 'march', paidOn: dayNo(4), amount: 88.2, account: 'Checking' }, 'Utilities')],
   7: ['You deleted the second coffee', (b) => deleteTransaction(b, find(b, (x) => /gull/i.test(x.bankText ?? '') && x.date === dayNo(7)).id)],

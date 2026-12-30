@@ -110,6 +110,7 @@ const BudgetView = lazyPage(() => import('./components/Budget'), 'BudgetView')
 const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView')
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 const VaultView = lazyPage(() => import('./components/Vault'), 'VaultView')
+const BankFeedView = lazyPage(() => import('./components/BankFeed'), 'BankFeedView')
 // Step 268: only read in when it's first opened.
 const Jarvis = lazy(() => import('./components/jarvis/Jarvis').then((m) => ({ default: m.Jarvis })))
 // A second after the app opens, the other pages are fetched quietly so opening one later is instant.
@@ -1191,6 +1192,7 @@ export default function App() {
           {shownView === 'vault' && (
             <VaultView vault={data.moneyVault} transactions={data.budget.transactions} today={today} onImport={() => selectView('settings:import')} onSetCategory={planner.setVaultCategory} />
           )}
+          {shownView === 'bankfeed' && <BankFeedView budget={data.budget} today={today} onChange={planner.changeBankFeed} onEdit={planner.editTransaction} onRemove={planner.deleteTransaction} />}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}

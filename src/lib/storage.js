@@ -77,7 +77,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 54 = the Job matcher's choices on the Air Force page (airforce.jobs, Step 263).
 // 55 = letting Claude use the planner: the switch and what it changed (settings.claude, fromClaude, Step 265).
 // 56 = what you asked JARVIS to remember (jarvisMemory, Step 274).
-export const SCHEMA_VERSION = 56
+// 57 = the bank feed: what ties a transaction to the bank, and the linked accounts (budget.bankFeed, Step 276).
+export const SCHEMA_VERSION = 57
 
 export function emptyData() {
   return {

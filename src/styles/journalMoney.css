@@ -1046,23 +1046,23 @@
       background: #fffaf0;
     }
 
-    /* ---------- 313: the Vault, on ledger paper; its right page starts beside the title ---------- */
-    & > .view:has(.jm-vault) {
+    /* ---------- 313 and 315: the Vault and the Bank feed, on ledger paper; their right page starts beside the title ---------- */
+    & > .view:has(:is(.jm-vault, .jm-feed)) {
       --left: repeating-linear-gradient(transparent 0 27px, rgba(60, 100, 70, 0.16) 27px 28px), var(--paper) #e6ecd6;
       --right: var(--left);
     }
-    & > .view:has(.jm-vault) > .page-head {
+    & > .view:has(:is(.jm-vault, .jm-feed)) > .page-head {
       grid-template-columns: minmax(0, 1fr);
       grid-column: 1;
       grid-row: 1;
     }
-    & > .view:has(.jm-vault) > .jm-spread {
+    & > .view:has(:is(.jm-vault, .jm-feed)) > .jm-spread {
       display: contents;
     }
-    & .jm-vault > .jm-page:first-child {
+    & :is(.jm-vault, .jm-feed) > .jm-page:first-child {
       grid-column: 1;
     }
-    & .jm-vault > .jm-page:last-child {
+    & :is(.jm-vault, .jm-feed) > .jm-page:last-child {
       grid-row: 1 / span 9;
       grid-column: 2;
     }
@@ -1076,6 +1076,24 @@
     }
     & .jm-vault .mv-big {
       font-size: 34px;
+    }
+
+    & .jm-feed .bf-story {
+      padding: 12px 16px;
+      border: 1px solid rgba(60, 100, 70, 0.35);
+      border-radius: 2px;
+      background: #fffaf0;
+      color: var(--text);
+    }
+    & .jm-feed .bf-story > p:first-child {
+      color: var(--text-muted);
+    }
+    & .jm-feed .bf-story .button {
+      border-color: var(--border-strong);
+    }
+    & .jm-feed .bf-story .bf-next {
+      background: #2f5140;
+      color: #fffaf0;
     }
 
     /* ---------- 311: the newspaper, and the year on squared paper ---------- */

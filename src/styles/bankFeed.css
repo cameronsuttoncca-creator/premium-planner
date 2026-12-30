@@ -1,0 +1,221 @@
+/* The Bank feed page (Step 276). */
+.bf,
+.bf-desk > div {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.bf {
+  --d-serif: var(--font-serif, var(--font));
+}
+.bf.is-wide {
+  max-width: 1180px;
+}
+.bf p,
+.bf h2,
+.bf h3,
+.bf ul,
+.bf ol {
+  margin: 0;
+}
+.bf ul {
+  padding: 0;
+  list-style: none;
+}
+.bf-off,
+.bf-desk {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.bf .bl-card {
+  gap: 10px;
+}
+.bf-about .button {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.bf-steps ol {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+}
+.bf-hint,
+.bf-none {
+  color: var(--text-muted);
+}
+
+/* The practice: which day it is and what to look at */
+.bf-story {
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 6px;
+  background: var(--sidebar);
+  color: #f3ecdc;
+}
+.bf-story h2 {
+  font-family: var(--font-serif, inherit);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.bf-story > p {
+  max-width: 72ch;
+}
+.bf-story > p:first-child {
+  color: #c3cadb;
+}
+.bf-story > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.bf-story .button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(243, 236, 220, 0.5);
+  background: transparent;
+  color: inherit;
+}
+.bf-story .bf-next {
+  background: #f3ecdc;
+  color: #14213d;
+}
+
+/* Rows: a name and an amount, what happened under them, and what you can do about it */
+.bf li {
+  overflow-wrap: anywhere;
+}
+.bf-needs li,
+.bf-news li,
+.bf-accounts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.bf-needs li > b,
+.bf-news li > b,
+.bf-accounts li > b {
+  font-weight: 600;
+}
+.bf li > span:not(.bf-two) {
+  color: var(--text-muted);
+}
+.bf-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.bf-amount.is-ok {
+  color: var(--success);
+}
+.bf-amount.is-off,
+.bf .is-warn > b,
+.bf p.is-warn {
+  color: var(--danger);
+}
+.bf-needs li.is-warn {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bf-needs li:has(.bf-act) > span:not(.bf-act) {
+  grid-column: 1;
+}
+.bf-act {
+  justify-self: end;
+}
+.bf-two {
+  display: flex;
+  gap: 8px;
+}
+.bf-two .button {
+  min-height: 44px;
+  padding: 0 14px;
+}
+.bf select,
+.bf input[type='date'] {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.bf-news h3,
+.bf-link h3 {
+  padding-top: 6px;
+  font-size: 1em;
+  font-weight: 600;
+}
+.bf-news h3 {
+  padding-bottom: 6px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.bf-news li.is-gone > b {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--text-muted);
+}
+.bf .text-button {
+  min-height: 44px;
+}
+
+/* Linking */
+.bf-link {
+  display: grid;
+  gap: 10px;
+}
+.bf-pair {
+  display: grid;
+  gap: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.bf-pair label {
+  display: grid;
+  gap: 6px;
+}
+.bf-pair small {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+.bf-pair .text-button {
+  justify-self: start;
+}
+.bf-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bf-link .button-primary {
+  min-height: 44px;
+}
+
+@media (min-width: 900px) {
+  .bf-off {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bf-desk {
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .bf-needs li .bf-act {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    margin-top: 6px;
+  }
+  .bf-two .button {
+    flex: 1;
+  }
+}

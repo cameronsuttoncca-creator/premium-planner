@@ -1,13 +1,16 @@
-# The bank feed (a trial)
+# The bank feed
 
-Turns what a bank reports each day into the planner's transactions, once each. **The app doesn't use it, nothing
-is online, and no real bank or account has been connected.** Everything it has run on is made up.
+Turns what a bank reports each day into the planner's transactions, once each. The planner has a page for it
+(Wealth, Transactions, Bank feed). **It is switched off: nothing is online, and no real bank or account has been
+connected.** Everything it has run on is made up.
 
-- `feed.js` decides what each of the bank's rows is: one we know, one you typed, a paid bill, half of a move, or new.
-- `simplefin.js` asks [SimpleFIN](https://www.simplefin.org/protocol.html) for a report and reads the answer. SimpleFIN
-  is a paid service that can read your accounts and can't move money.
-- `madeUpBank.js` is an invented bank and planner, twelve days long. `story.js` runs the days one after the other.
-- `npm run bankfeed:look` makes a page to step through those days. `npm test` runs the tests, with 1,000 random months.
+- `simplefin.js`, here, asks [SimpleFIN](https://www.simplefin.org/protocol.html) for a report. SimpleFIN is a paid
+  service that can read your accounts and can't move money. The app doesn't use this file: asking belongs in a service.
+- `../src/lib/bankFeed/` is the planner's side: `report.js` reads the answer, `feed.js` decides what each row is (one we
+  know, one you typed, a paid bill, half of a move, or new), `desk.js` is what the page shows and does, and `saved.js`
+  is what is kept with your data.
+- `madeUpBank.js` and `practice.js` there are the invented bank you can try on the page, twelve days long.
+- `npm test` runs the tests, with 1,000 random months.
 
 ## What it does with a bank's habits
 
@@ -37,9 +40,7 @@ What you change on a transaction is never overwritten.
 
 ## Before it could be real
 
-1. The planner must keep the new fields: `bankId`, `pending`, `lostOn` and `guess` on a transaction, and
-   `budget.bankFeed`. Today `normalizeBudget`, `keepLinks` and older copies of the app would drop them.
-2. A page to link each bank account to one in the planner, see what came in, and check what's in doubt.
-3. The service: keeps the access address as a secret, asks once a day at an odd minute, and hands the report to the
-   planner only after your Google sign-in.
-4. One real account for about two weeks, compared with your own records, before the others.
+1. The service: keeps the access address as a secret, asks once a day at an odd minute, and hands the report to the
+   planner only after your Google sign-in. The planner then gives it to `takeReport` in `desk.js`.
+2. A switch on the page. There is none yet, as there is nothing to switch on.
+3. One real account for about two weeks, compared with your own records, before the others.
