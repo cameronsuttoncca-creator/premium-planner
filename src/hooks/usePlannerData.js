@@ -139,6 +139,8 @@ export function usePlannerData() {
   const changeForClaude = useCallback((fn) => setData(fn), [])
   /** Step 270: what JARVIS was asked to change, and undoing it. */
   const changeForJarvis = changeForClaude
+  /** Step 284: the Month close page's own changes (closeActions in lib/monthClose.js, loaded with the page). */
+  const changeForClose = changeForClaude
   const restoreTrash = useCallback((id) => setData((d) => restoreFromTrash(d, id, normalizeData)), [])
   const emptyTrash = useCallback((id = null) => setData((d) => emptyTrashOf(d, id)), [])
   // What has been in the trash for 30 days goes when the app opens, and at midnight if it stays open.
@@ -827,6 +829,7 @@ export function usePlannerData() {
     restoreTrash,
     changeForClaude,
     changeForJarvis,
+    changeForClose,
     emptyTrash,
     deleteMoment,
     payBill,

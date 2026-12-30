@@ -79,7 +79,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 56 = what you asked JARVIS to remember (jarvisMemory, Step 274).
 // 57 = nothing of its own. A page since removed (Step 278) used it, and saved data must never go back a number.
 // 58 = a book's genre and length, and the ones you don't want suggested (books.items[].genre, pages, skip, Step 282).
-export const SCHEMA_VERSION = 58
+// 59 = closing a month: your answers, your bank's balances and the month as it was (budget.closes, Step 284).
+export const SCHEMA_VERSION = 59
 
 export function emptyData() {
   return {

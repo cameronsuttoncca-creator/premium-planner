@@ -15,6 +15,7 @@ import { normalizeAmount, parseSignedAmount } from './money'
 export { parseSignedAmount }
 import { daysBetween, isValidDateKey } from './dates'
 import { sheetIds } from './doubles'
+import { normalizeCloses } from './closes'
 import { makeId } from './tasks'
 import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
 import { normalizeAccounts, normalizeAnnual, normalizeExpenses, normalizeIncome, normalizeInsights, normalizeOverview } from './moneyTabs'
@@ -154,6 +155,7 @@ export function normalizeBudget(raw) {
     }
   }
   const chargesOk = normalizeChargesOk(raw.chargesOk)
+  const closes = normalizeCloses(raw.closes)
   const sheetDeleted = [...new Set((Array.isArray(raw.sheetDeleted) ? raw.sheetDeleted : []).filter((x) => typeof x === 'string' && x))].slice(-2000)
   return {
     categories: Array.isArray(raw.categories) ? categories : defaultBudgetCategories(),
@@ -163,6 +165,7 @@ export function normalizeBudget(raw) {
     ...(sheetDeleted.length ? { sheetDeleted } : {}),
     // Step 212: charge alerts you've dealt with (lib/chargeAlerts.js).
     ...(chargesOk.length ? { chargesOk } : {}),
+    ...(closes ? { closes } : {}),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
     // Step 127: store rules ("Kroger → Groceries, Card A"), see lib/storeRules.js.

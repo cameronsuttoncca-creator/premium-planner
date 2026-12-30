@@ -53,6 +53,7 @@ const PAGE_WORDS = {
   whichcard: 'cards|credit cards|card guide|which card',
   report: 'report|reports|monthly report',
   vault: 'vault|money vault',
+  close: 'month close|month end|month end close|monthly close|close (?:the|my) month',
   today: 'today|to do|to do list|to dos|tasks|task list',
   completed: 'done|completed|finished|finished tasks',
   projects: 'projects|project list',

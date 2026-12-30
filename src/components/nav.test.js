@@ -15,6 +15,7 @@ const VIEWS = {
   whichcard: ['whichcard', 'wealth', false],
   report: ['report', 'wealth', true],
   vault: ['report', 'wealth', true],
+  close: ['report', 'wealth', true],
   today: ['today', 'planner', true],
   completed: ['today', 'planner', true],
   planner: ['planner', 'calendar', true],

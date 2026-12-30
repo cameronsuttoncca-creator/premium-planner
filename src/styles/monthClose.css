@@ -1,0 +1,341 @@
+/* Month close (Step 284): the questions, two thirds wide, beside what changed and what is already checked. */
+.mc {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.mc.is-wide {
+  max-width: 1180px;
+}
+.mc p,
+.mc h2,
+.mc-window p,
+.mc ul,
+.mc-window ul {
+  margin: 0;
+}
+.mc ul,
+.mc-window ul {
+  padding: 0;
+  list-style: none;
+}
+.mc-lead {
+  max-width: 72ch;
+  margin-top: 6px !important;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.mc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.mc-months {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.mc-months span {
+  min-width: 8.6em;
+  text-align: center;
+}
+.mc-step {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mc-step:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.mc-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.mc-top {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.mc-col {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .mc-top {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .mc-top.is-even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mc-top.is-even .mc-col {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* The questions */
+.mc-card {
+  padding: 0;
+}
+.mc-q {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  padding: 17px 22px;
+  border-top: 1px solid var(--border);
+}
+.mc-q:first-child {
+  border-top: 0;
+}
+.mc-q > i {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  margin-top: 3px;
+  border: 2px solid var(--gold-text);
+  border-radius: 50%;
+}
+.mc-q.is-done > i {
+  border-color: var(--success);
+  background: var(--success);
+}
+.mc-q.is-done > i::after {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--surface);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  content: '';
+}
+.mc-q > h2 {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-variant-numeric: lining-nums;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.mc-side > h2,
+.mc-since > h2 {
+  margin-bottom: 6px !important;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+}
+.mc-q.is-done {
+  align-items: baseline;
+  padding-block: 11px;
+}
+.mc-q.is-done > i {
+  align-self: center;
+  margin: 0;
+}
+.mc-q.is-done > h2 {
+  color: var(--text-muted);
+  font-size: 19px;
+}
+.mc-amount {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.mc-state {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.mc-more {
+  grid-column: 2 / -1;
+}
+.mc-more > p,
+.mc-window > p,
+.mc-side > p {
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.mc-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 11px;
+}
+.mc-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mc-rows {
+  margin-top: 10px !important;
+}
+.mc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.mc-bal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 206px;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 52px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.mc-bal-ours {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mc-bal form {
+  display: flex;
+  gap: 8px;
+}
+.mc-bal input {
+  width: 122px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.mc-bal form .button {
+  flex: 1;
+  padding-inline: 8px;
+}
+.mc-match,
+.mc-ticks li {
+  position: relative;
+  padding-left: 24px;
+}
+.mc-match {
+  color: var(--success);
+  font-weight: 600;
+}
+.mc-match::before,
+.mc-ticks li::before {
+  position: absolute;
+  top: 0.22em;
+  left: 5px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--success);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  content: '';
+}
+.mc-gap {
+  grid-column: 1 / -1;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--gold-text);
+  background: var(--accent-soft);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.mc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px;
+}
+.mc .text-button,
+.mc-window .text-button {
+  min-height: 32px;
+}
+
+/* Beside them */
+.mc-ticks li {
+  padding-block: 9px;
+  border-top: 1px solid var(--border);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.mc-ticks li::before {
+  top: calc(9px + 0.12em);
+}
+.mc-movers {
+  margin-top: 12px !important;
+}
+.mc-movers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.mc-movers .text-button {
+  justify-self: start;
+  text-align: left;
+}
+.mc-movers small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: max(13.5px, var(--min-text));
+  line-height: 1.4;
+}
+.mc-since li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  line-height: 1.45;
+}
+
+/* On a phone */
+.mc.is-narrow {
+  gap: 14px;
+}
+.mc.is-narrow .mc-tools {
+  justify-content: space-between;
+}
+.mc.is-narrow .mc-months {
+  margin-left: -10px;
+}
+.mc.is-narrow .mc-q {
+  padding: 15px 16px;
+}
+.mc.is-narrow .mc-q > h2 {
+  font-size: 21px;
+}
+.mc.is-narrow .mc-q.is-done > h2 {
+  font-size: 18px;
+}
+.mc.is-narrow .mc-more {
+  grid-column: 1 / -1;
+}
+.mc.is-narrow .mc-buttons .button {
+  flex: 1 1 40%;
+  min-height: 46px;
+}
+.mc.is-narrow .mc-q.is-done .mc-state {
+  grid-column: 2 / -1;
+}
+@media (max-width: 560px) {
+  .mc-bal {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 0;
+  }
+  .mc-bal form {
+    grid-column: 1 / -1;
+  }
+  .mc-bal input {
+    flex: 1;
+  }
+  .mc-bal form .button {
+    flex: 0 0 96px;
+  }
+}
