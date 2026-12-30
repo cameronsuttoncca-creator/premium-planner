@@ -2,11 +2,13 @@
    It has its own colours, the same over every look and in light and dark. */
 
 .jv,
+.jv-sign,
 .jv-open {
   --jv: 255, 176, 72;
   --jv-text: #ffe9c4;
 }
 .jv.is-ice,
+.jv-sign.is-ice,
 .jv-open.is-ice {
   --jv: 92, 186, 255;
   --jv-text: #dff3ff;
@@ -86,6 +88,59 @@
 .jv button:focus-visible {
   outline: 2px solid rgb(var(--jv));
   outline-offset: 2px;
+}
+
+/* The microphone is on, listening for "Hey Jarvis" (Step 273). */
+.jv-hears {
+  display: grid;
+  place-items: center;
+  color: rgb(var(--jv));
+}
+.jv-hears.is-waiting {
+  opacity: 0.45;
+}
+.jv-open.is-side .jv-hears {
+  margin-left: auto;
+}
+.jv-open.is-side .jv-hears + .search-key {
+  margin-left: 0;
+}
+.jv-open.is-float .jv-hears {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 21px;
+  height: 21px;
+  border: 1px solid rgba(var(--jv), 0.7);
+  border-radius: 50%;
+  background: #0b1530;
+}
+.jv-sign {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--tab-space, 0px) + 10px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 11px 6px 8px;
+  border: 1px solid rgba(var(--jv), 0.6);
+  border-radius: 99px;
+  background: #0b1530;
+  color: var(--jv-text);
+  font: 500 12.5px/1.2 var(--font);
+  pointer-events: none;
+}
+.jv-sign.is-closed {
+  bottom: 14px;
+}
+.app:not([data-closed]) > .jv-sign.is-closed {
+  display: none; /* the open book has the button */
+}
+.jv-phase small {
+  font-size: inherit;
+  opacity: 0.75;
 }
 
 /* ---- Over the page ---- */

@@ -3,6 +3,7 @@
 
 import { useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { allowVoice } from '../../lib/jarvis/voice'
+import { useWakeState } from '../../lib/jarvis/wake'
 
 export function MicIcon({ size = 20 }) {
   return (
@@ -13,10 +14,25 @@ export function MicIcon({ size = 20 }) {
   )
 }
 
+/** "Hey Jarvis" is listening, where the button isn't: the closed book, and the phone's search (Step 273). */
+export function WakeSign({ closed = false }) {
+  const wake = useWakeState()
+  const { colour } = useJarvisPrefs()
+  if (wake !== 'on') return null
+  return (
+    <p className={`jv-sign is-${colour} ${closed ? 'is-closed' : ''}`}>
+      <MicIcon size={14} /> Listening for “Hey Jarvis”
+    </p>
+  )
+}
+
 /** kind: 'side' (sidebar), 'book' or 'float' (phone). */
 export function JarvisButton({ kind, onOpen, open = false }) {
   const { on, colour, mute } = useJarvisPrefs()
+  const wake = useWakeState()
   if (!on) return null
+  // Step 273: the microphone is on, so it says so.
+  const sign = wake === 'on' ? 'listening for “Hey Jarvis”' : wake === 'tap' ? 'tap the page once to turn on “Hey Jarvis”' : ''
   return (
     <button
       type="button"
@@ -27,11 +43,17 @@ export function JarvisButton({ kind, onOpen, open = false }) {
       }}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-label="Wake JARVIS"
-      title={kind === 'float' ? undefined : 'Wake JARVIS (or press J)'}
+      aria-label={`Wake JARVIS${sign ? ` (${sign})` : ''}`}
+      title={kind === 'float' ? undefined : `Wake JARVIS (or press J)${sign ? `: ${sign}` : ''}`}
+      data-wake={wake}
     >
       <i aria-hidden="true" />
       {kind !== 'float' && <span>JARVIS</span>}
+      {sign && (
+        <span className={`jv-hears ${wake === 'on' ? '' : 'is-waiting'}`} aria-hidden="true">
+          <MicIcon size={13} />
+        </span>
+      )}
       {kind === 'side' && (
         <kbd className="search-key" aria-hidden="true">
           J

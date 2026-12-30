@@ -9,6 +9,7 @@ import { setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
 import { allowVoice, followAlong, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
+import { isApple, onHeyJarvis, restWake, useWakeState } from '../../lib/jarvis/wake'
 import { ArrowIcon, CloseIcon, GearIcon } from '../Icons'
 import { MicIcon } from './JarvisButton'
 
@@ -17,6 +18,7 @@ const PHASES = { waking: 'Waking', ready: 'Ready', listening: 'Listening', think
 const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', 'left', hour < 16 ? 'study' : 'meal', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 const stillHere = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const FOLLOW_MS = 8000 // how long it listens for a follow-up that doesn't come
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]'
 
 /**
@@ -24,9 +26,11 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]
  * something up, onClose() when it has closed. onChange(change) makes a change (see commands.js), and onUndo() takes
  * the last one back.
  * start: something to answer as soon as it wakes ("Good morning", from the morning reminder), or null.
+ * byVoice: woken by "Hey Jarvis" (Step 273), so it listens at once.
  */
-export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start = null }) {
+export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start = null, byVoice = false }) {
   const prefs = useJarvisPrefs()
+  const wakeState = useWakeState()
   const [still] = useState(stillHere)
   const [phase, setPhase] = useState('waking')
   const [you, setYou] = useState('')
@@ -43,6 +47,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const box = useRef(null)
   const list = useRef(null)
   const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook, silent }
+  const last = useRef(null) // the last answer, for saying it again
   const holder = useRef(null)
   const target = useRef(null)
   const input = useRef(null)
@@ -51,9 +56,9 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const ears = useRef(null) // what's being heard
   const job = useRef(0) // goes up when something new starts, so what was going on knows to stop
   const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
-  const now = useRef({ prefs, read, onGo, onSearch, onClose, onChange, onUndo, start })
+  const now = useRef({ prefs, read, onGo, onSearch, onClose, onChange, onUndo, start, byVoice })
   useEffect(() => {
-    now.current = { prefs, read, onGo, onSearch, onClose, onChange, onUndo, start }
+    now.current = { prefs, read, onGo, onSearch, onClose, onChange, onUndo, start, byVoice }
   })
 
   const become = useCallback((next) => {
@@ -116,15 +121,26 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   }
 
   /** The answer that's on the screen again, with its amounts said. Its question, if it asked one, is still open. */
-  const repeat = async (answered, mine) => {
+  const repeat = async (answered, mine, by = null) => {
     setShown(answered)
-    if (await say({ ...answered, aloud: true }, mine)) become('ready')
+    if (await say({ ...answered, aloud: true }, mine)) rest(mine, by)
   }
 
-  /** Answer something. pick: the choice that was tapped, when it was a button. */
-  const respond = async (said, pick = null) => {
+  /**
+   * Done talking. by: how what it answered was asked: 'voice', 'again' (while it kept listening), or null when it was
+   * typed or tapped. What was said out loud can be followed by more, without a tap (Step 273).
+   */
+  const rest = async (mine, by, lost = false) => {
+    const { ears: on, follow } = now.current.prefs
+    // Something it can't make sense of while it kept listening was probably meant for someone else.
+    if (!by || !follow || !on || !canHear() || (by === 'again' && lost)) return become('ready')
+    await wait(250) // so it doesn't hear the end of its own voice
+    if (mine === job.current) hear(on, 'again')
+  }
+
+  /** Answer something. pick: the choice that was tapped, when it was a button. by: see rest(). */
+  const respond = async (said, pick = null, by = null) => {
     const mine = quieten()
-    const before = shown
     setYou(said)
     setSaying([])
     setShown(null)
@@ -142,7 +158,8 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
       const sorry = ['I couldn’t work that one out, so I have changed nothing.']
       out = { say: sorry, show: sorry }
     }
-    if (out.aloud) return repeat(before, mine)
+    if (out.aloud) return repeat(last.current, mine, by)
+    last.current = out
     const { it, cook } = talk.current
     const silent = out.show.some((s, i) => s !== out.say[i]) ? out.show : null
     talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook }
@@ -154,25 +171,48 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (out.go) return close(() => now.current.onGo(out.go))
     if (out.search) return close(() => now.current.onSearch(out.search))
     if (out.close) return close()
-    become('ready')
+    rest(mine, by, Boolean(out.lookUp) && !out.choices)
   }
 
-  const hear = async (how) => {
+  /** Listen for one thing. by: 'voice', or 'again' when it goes on listening after an answer, which stays up. */
+  const hear = async (how, by = 'voice') => {
     const mine = quieten()
-    setYou('')
-    setSaying([])
-    setShown(null)
+    const clear = () => {
+      setYou('')
+      setSaying([])
+      setShown(null)
+    }
+    if (by === 'voice') clear()
     setWaiting(null)
     setProblem('')
     setAskEars(null)
     become('listening')
-    const ear = listen({ how, onText: (t) => mine === job.current && setYou(t), onSound: (yes) => mine === job.current && sphere.current?.hearing(yes) })
+    // Many devices give the microphone to one listener at a time, so "Hey Jarvis" lets go of it first.
+    const free = restWake(true)
+    if (free) await free
+    if (mine !== job.current) return
+    let sounds = false
+    const ear = listen({
+      how,
+      onText: (t) => {
+        if (mine !== job.current || !t) return
+        if (!sounds) clear()
+        sounds = true
+        setYou(t)
+      },
+      onSound: (yes) => mine === job.current && sphere.current?.hearing(yes),
+    })
     ears.current = ear
+    const enough = by === 'again' ? setTimeout(() => !sounds && mine === job.current && ear.stop(), FOLLOW_MS) : null
     const { text, problem: why } = await ear.done
+    clearTimeout(enough)
     if (mine !== job.current) return
     ears.current = null
-    if (text) return respond(text)
+    if (text) return respond(text, null, by)
     become('ready')
+    if (by === 'again' && ['no-speech', 'aborted', 'not-allowed'].includes(why)) return // nothing more was wanted
+    // Some browsers only listen after a tap. Nothing is wrong, so the microphone stays on in Settings.
+    if (why === 'not-allowed' && byVoice && !navigator.userActivation?.hasBeenActive) return setProblem('Your browser wants a tap first. Tap the sphere, then ask.')
     // The device can't do it after all: ask before what's said is sent anywhere.
     if (how === 'device' && ['service-not-allowed', 'language-not-supported', 'network'].includes(why)) {
       setPrefs({ ears: null })
@@ -201,10 +241,34 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (waiting) return begin()
     if (!canHear()) return input.current?.focus()
     if (prefs.ears) return hear(prefs.ears)
+    askFirst()
+  }
+  /** Before the microphone is first used: what the browser does with what you say. */
+  const askFirst = async () => {
     const mine = quieten()
     const can = await hearsHere()
     if (mine === job.current) setAskEars(can)
   }
+
+  // "Hey Jarvis" while it's open: it stops talking and listens (Step 273).
+  const called = useRef(null)
+  useEffect(() => {
+    called.current = () => {
+      if (!['ready', 'thinking', 'speaking'].includes(phase) || !canHear()) return
+      if (prefs.ears) return hear(prefs.ears)
+      setLit(Infinity)
+      become('ready')
+      askFirst()
+    }
+  })
+  useEffect(() => onHeyJarvis(() => called.current()), [])
+  // It lets go of the microphone while it hears you. An open one turns the sound down on an iPhone or iPad, so there
+  // it also lets go while it talks.
+  const resting = phase === 'listening' || (isApple() && (phase === 'thinking' || phase === 'speaking'))
+  useEffect(() => {
+    restWake(resting)
+  }, [resting])
+  useEffect(() => () => void restWake(false), [])
 
   const turnOnEars = async () => {
     const mine = job.current
@@ -226,6 +290,11 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const wake = useRef(null)
   wake.current = async () => {
     const mine = job.current
+    if (now.current.byVoice && now.current.prefs.ears && canHear()) {
+      sound('ok') // a short one, and it's already listening while it forms, so your first words aren't missed
+      sphere.current?.wake()
+      return hear(now.current.prefs.ears)
+    }
     sound('wake')
     await (sphere.current?.wake() ?? wait(still ? 0 : 300))
     if (mine !== job.current) return
@@ -238,8 +307,9 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
       setWaiting(ask)
       return become('ready')
     }
-    if (on && canHear()) hear(on)
-    else become('ready')
+    if (on && canHear()) return hear(on)
+    become('ready')
+    if (now.current.byVoice && canHear()) askFirst()
   }
   useEffect(() => {
     // The canvas is made here, so a window drawn twice never shares one.
@@ -318,6 +388,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
       <header className="jv-top">
         <span className="jv-phase" role="status">
           {PHASES[phase]}
+          {wakeState === 'on' && phase !== 'listening' && phase !== 'closing' && <small> · hears “Hey Jarvis”</small>}
         </span>
         <button type="button" className="jv-icon" onClick={() => close(() => onGo('settings:jarvis'))} aria-label="JARVIS settings">
           <GearIcon size={20} />

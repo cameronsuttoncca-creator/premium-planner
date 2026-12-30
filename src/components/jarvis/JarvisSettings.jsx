@@ -5,6 +5,7 @@ import { canHear } from '../../lib/jarvis/ears'
 import { withName } from '../../lib/jarvis/commands'
 import { CALLS, COLOURS, PARTS, PITCH, RATE, SPHERES, callName, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { isBritish, isHere, isMan, pickVoice, rankVoices, readVoices, speak, voiceName, watchVoices } from '../../lib/jarvis/voice'
+import { canWake, clearWake, isApple, useWakeState } from '../../lib/jarvis/wake'
 import { SettingsGroup, SettingsRow } from '../SettingsCard'
 
 let known = []
@@ -32,8 +33,21 @@ function Pills({ name, label, options, value, onPick }) {
 
 const about = (v) => `${isBritish(v) ? (isMan(v) ? 'British man' : 'British') : v.lang.replace('_', '-')} · ${isHere(v) ? 'no internet needed' : 'online'}`
 
+// What "Hey Jarvis" is doing (Step 273), and before that, what turning it on means.
+const WAKE_NOTES = {
+  starting: 'Getting ready. The first time, it downloads about 7 MB.',
+  tap: 'On. Tap anywhere once, so your browser lets it listen.',
+  blocked: 'The microphone is blocked for this page. Allow it in your browser’s site settings, then open the planner again.',
+  'no-mic': 'No microphone was found, or something else is using it. It tries again the next time you come back to the planner.',
+  failed: 'That didn’t work. Check your internet; it tries again the next time you come back to the planner.',
+}
+const WAKE_ON = 'On. Say “Hey Jarvis”, wait for the sphere, then ask. The microphone stays on while the planner is open on your screen and unlocked, and a small microphone on the JARVIS button shows it. Nothing it hears is recorded or sent.'
+const WAKE_OFF = 'Off. Wakes JARVIS when you say “Hey Jarvis”. It only works while the planner is open on your screen and unlocked, and the microphone stays on all that time, which uses more battery. This device listens for those two words by itself: nothing is recorded or sent.'
+const APPLE_NOTE = ' On an iPhone or iPad, other sound can be quieter while it listens.'
+
 export function JarvisRows({ name = '' }) {
   const p = useJarvisPrefs()
+  const wake = useWakeState()
   const voices = rankVoices(useSyncExternalStore(watchVoices, currentVoices))
   const chosen = pickVoice(voices, p.voice)
   const british = voices.filter(isBritish)
@@ -155,9 +169,9 @@ export function JarvisRows({ name = '' }) {
           !canHear()
             ? 'This browser can’t turn speech into text. You can type to JARVIS.'
             : p.ears === 'device'
-              ? 'On. Speech becomes text on this device. It listens as soon as you wake it, for one thing at a time.'
+              ? 'On. Speech becomes text on this device. It listens as soon as you wake it.'
               : p.ears === 'online'
-                ? 'On. Your browser sends what you say to its maker to turn it into text. It listens as soon as you wake it, for one thing at a time.'
+                ? 'On. Your browser sends what you say to its maker to turn it into text. It listens as soon as you wake it.'
                 : 'Not on yet. Tap the sphere or the microphone in JARVIS to turn it on.'
         }
         control={
@@ -165,6 +179,32 @@ export function JarvisRows({ name = '' }) {
             <button type="button" className="button button-ghost button-small" onClick={() => setPrefs({ ears: null })}>
               Turn off
             </button>
+          )
+        }
+      />
+      {p.ears && canHear() && (
+        <SettingsRow
+          title="Keep listening after an answer"
+          testId="jarvis-follow"
+          note={p.follow ? 'On. When you’ve said something, it listens again after it answers, for a few seconds. “That’s all” closes it.' : 'Off. Tap the sphere each time you want to say something.'}
+          control={<Switch on={p.follow} label="Keep listening after an answer" onChange={(follow) => setPrefs({ follow })} />}
+        />
+      )}
+      <SettingsRow
+        title="“Hey Jarvis”"
+        testId="jarvis-wake"
+        note={!canWake() || !canHear() ? 'This browser can’t listen for it. Wake JARVIS with its button.' : p.wake && p.on ? (WAKE_NOTES[wake] ?? WAKE_ON) : `${WAKE_OFF}${isApple() ? APPLE_NOTE : ''}`}
+        control={
+          canWake() &&
+          canHear() && (
+            <Switch
+              on={p.wake}
+              label="Hey Jarvis"
+              onChange={(on) => {
+                setPrefs({ wake: on })
+                if (!on) clearWake()
+              }}
+            />
           )
         }
       />

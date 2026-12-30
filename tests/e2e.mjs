@@ -13518,6 +13518,30 @@ const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = fa
           this.onend()
         }
       }
+      // Step 273: a microphone that hears what window.play is given. window.mics has each time it was opened.
+      window.mics = []
+      navigator.mediaDevices.getUserMedia = async () => {
+        const audio = new AudioContext()
+        const out = audio.createMediaStreamDestination()
+        const mic = { on: true, audio, out }
+        const [track] = out.stream.getTracks()
+        const stop = track.stop.bind(track)
+        track.stop = () => {
+          mic.on = false
+          stop()
+        }
+        window.mics.push(mic)
+        return out.stream
+      }
+      window.play = async (wav) => {
+        const mic = window.mics.findLast((m) => m.on)
+        if (!mic) return false
+        const from = mic.audio.createBufferSource()
+        from.buffer = await mic.audio.decodeAudioData(Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)).buffer)
+        from.connect(mic.out)
+        from.start()
+        return new Promise((done) => (from.onended = () => done(true)))
+      }
       if (sessionStorage.getItem('seeded')) return
       sessionStorage.setItem('seeded', '1')
       if (jarvis) localStorage.setItem('premium-planner:jarvis', JSON.stringify(jarvis))
@@ -14117,6 +14141,172 @@ await step('JARVIS (Step 271): which card, bills and balances, on a phone and in
   await Promise.all([
     withJarvis((t) => money(t, 'phone'), { more: MONEY, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
     withJarvis((t) => money(t, 'book'), { more: MONEY, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
+})
+
+// Step 273: the real listening, played a made-up voice.
+const HEY = readFileSync(join(import.meta.dirname, 'sounds', 'hey-jarvis.wav')).toString('base64')
+const NOT_HEY = readFileSync(join(import.meta.dirname, 'sounds', 'not-jarvis.wav')).toString('base64')
+const micOn = (p) => p.evaluate(() => window.mics.filter((m) => m.on).length)
+const until = (p, on) => p.waitForFunction((n) => window.mics.filter((m) => m.on).length === n, on)
+const wakes = (p) => p.locator('.jv-open[data-wake="on"]:visible').first().waitFor({ timeout: 25000 })
+const play = (p, wav) => p.evaluate((w) => window.play(w), wav)
+
+await step('JARVIS (Step 273): “Hey Jarvis” is off until it’s turned on, then wakes it on any page; it lets go of the microphone when it’s turned off, hidden or locked', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, gone, wake }) => {
+    assert.equal(await p.evaluate(() => window.mics.length), 0, 'the microphone is off')
+    await openSettings('JARVIS', p)
+    const row = p.getByTestId('jarvis-wake')
+    await row.getByText('the microphone stays on all that time').waitFor()
+    await row.getByRole('switch').click()
+    await wakes(p)
+    await row.getByText('On. Say “Hey Jarvis”').waitFor()
+    assert.equal(await micOn(p), 1)
+    await p.screenshot({ path: `${OUT}/273-settings.png` })
+    // Other talk doesn't wake it; "Hey Jarvis" does, and it listens at once. That gives the microphone over.
+    await play(p, NOT_HEY)
+    assert.equal(await jarvis.count(), 0)
+    await play(p, HEY)
+    await is('listening')
+    assert.equal(await micOn(p), 0)
+    assert.deepEqual(await p.evaluate(() => window.ears), [{ here: true }])
+    await p.evaluate(() => window.hear("what's next"))
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    // Not said again? It rests, and "Hey Jarvis" works from there too, even while it talks.
+    await is('listening')
+    await p.evaluate(() => window.earsFail('no-speech'))
+    await is('ready')
+    await until(p, 1)
+    await jarvis.getByText('hears “Hey Jarvis”').waitFor()
+    await p.evaluate(() => (window.slow = true))
+    await type('what’s left today')
+    await is('speaking')
+    await play(p, HEY)
+    await is('listening')
+    await p.evaluate(() => {
+      window.slow = false
+      window.hear('that’s all')
+    })
+    await gone()
+    await until(p, 1)
+    // A form that's open isn't covered.
+    await p.evaluate(() => document.activeElement.blur())
+    await p.keyboard.press('n')
+    await p.getByRole('menu', { name: 'Add new' }).waitFor()
+    await p.keyboard.press('t')
+    await p.getByRole('dialog').waitFor()
+    await play(p, HEY)
+    await p.waitForTimeout(600)
+    assert.equal(await jarvis.count(), 0)
+    await p.keyboard.press('Escape')
+    await p.getByRole('dialog').waitFor({ state: 'detached' })
+    // Hidden or locked: off. Back: on.
+    const hide = (hidden) =>
+      p.evaluate((h) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, hidden)
+    await hide(true)
+    await until(p, 0)
+    await hide(false)
+    await until(p, 1)
+    await p.locator('.lock-app').evaluate((el) => el.setAttribute('inert', ''))
+    await until(p, 0)
+    await p.locator('.lock-app').evaluate((el) => el.removeAttribute('inert'))
+    await until(p, 1)
+    await openSettings('JARVIS', p)
+    await row.getByRole('switch').click()
+    await until(p, 0)
+    await p.waitForFunction(async () => !(await caches.keys()).includes('jarvis-wake-word'))
+    assert.equal(await p.locator('.jv-hears').count(), 0)
+    await wake()
+    await is('listening') // the button still works
+  }, { jarvis: { ears: 'device' } })
+})
+
+await step('JARVIS (Step 273): after it answers what you said it listens again, without a tap; quiet or stray talk ends that', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, gone, wake }) => {
+    const times = () => p.evaluate(() => window.ears.length)
+    const hear = (text) => p.evaluate((t) => window.hear(t), text)
+    const again = async (n) => {
+      await p.waitForFunction((k) => window.ears.length === k, n)
+      await is('listening')
+    }
+    await wake()
+    await again(1)
+    await hear('add dentist tomorrow at 3')
+    await again(2)
+    assert.match(await jarvis.getByTestId('jarvis-says').innerText(), /Dentist/i, 'the answer stays up while it listens')
+    await jarvis.getByRole('button', { name: 'Undo' }).waitFor()
+    await hear('make it 4')
+    await again(3)
+    assert.match((await said()).join(' '), /at 4 PM/)
+    await hear('undo that')
+    await again(4)
+    // Talk that wasn't meant for it is answered once, then it rests.
+    await hear('the fence is purple')
+    await is('ready')
+    await p.waitForTimeout(500)
+    assert.equal(await times(), 4)
+    // Typing is answered without the microphone.
+    await type('what’s next')
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    await p.waitForTimeout(500)
+    assert.equal(await times(), 4)
+    // Amounts that were asked for out loud, then nothing: no complaint.
+    await jarvis.locator('.jv-sphere').click()
+    await again(5)
+    await hear('how much is left to eat out')
+    await again(6)
+    assert.doesNotMatch((await said()).join(' '), /\$40/)
+    await hear('say the amounts')
+    await again(7)
+    assert.match((await said()).join(' '), /\$40/)
+    await p.evaluate(() => window.earsFail('no-speech'))
+    await is('ready')
+    assert.equal(await jarvis.getByRole('alert').count(), 0)
+    await jarvis.locator('.jv-sphere').click()
+    await again(8)
+    await hear('thank you')
+    await gone()
+    // Turned off, it waits for a tap.
+    await openSettings('JARVIS', p)
+    await p.getByTestId('jarvis-follow').getByRole('switch').click()
+    await wake()
+    await again(9)
+    await hear('what’s next')
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    await p.waitForTimeout(500)
+    assert.equal(await times(), 9)
+  }, { jarvis: { ears: 'online' }, more: MONEY })
+})
+
+await step('JARVIS (Step 273): “Hey Jarvis” on a phone and in the book, asking first when the microphone was never turned on', async () => {
+  const hey = async ({ p, jarvis, is }, name) => {
+    if (name === 'book') {
+      await p.locator('.jv-sign').waitFor({ timeout: 25000 }) // the closed book says so too
+      await p.screenshot({ path: `${OUT}/273-cover.png` })
+      await openBook(p)
+      await p.locator('.jv-sign').waitFor({ state: 'hidden' })
+    }
+    await wakes(p)
+    await p.screenshot({ path: `${OUT}/273-${name}-sign.png` })
+    assert.equal(await p.getByRole('button', { name: 'Wake JARVIS (listening for “Hey Jarvis”)' }).count(), 1)
+    await play(p, HEY)
+    await jarvis.getByTestId('jarvis-ears').getByText('this browser sends what you say to its maker').waitFor()
+    assert.deepEqual(await p.evaluate(() => window.ears), [], 'nothing is sent before a yes')
+    await jarvis.getByRole('button', { name: 'Turn on the microphone' }).click()
+    await is('listening')
+    await p.evaluate(() => window.hear("what's next"))
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('listening')
+    await p.screenshot({ path: `${OUT}/273-${name}.png` })
+  }
+  await Promise.all([
+    withJarvis((t) => hey(t, 'phone'), { jarvis: { wake: true }, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    withJarvis((t) => hey(t, 'book'), { jarvis: { wake: true }, journal: true, viewport: { width: 1180, height: 820 } }),
   ])
 })
 
