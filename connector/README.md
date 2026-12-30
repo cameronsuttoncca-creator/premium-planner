@@ -2,13 +2,13 @@
 
 Lets any Claude chat look at and change the planner: "add the dentist on Tuesday at 3 and move my reading to Wednesday".
 
-**It's finished but not in use yet.** It runs inside the planner's sign-in service on Cloudflare (`worker.js` here joins the two). Setting it up is in [service/CLAUDE-SETUP.md](../service/CLAUDE-SETUP.md). After changing anything in this folder or in `service/worker.js`, run `npm run service:build`; a test fails if you forget.
+**In use since December 29, 2026.** It runs inside the planner's sign-in service on Cloudflare (`worker.js` here joins the two). Setting it up is in [service/CLAUDE-SETUP.md](../service/CLAUDE-SETUP.md). After changing anything in this folder or in `service/worker.js`, run `npm run service:build`; a test fails if you forget.
 
 Try it on a computer with `npm run connector:try`. That starts it at `http://localhost:4320/mcp` with a made-up planner and a pretend Google, and forgets everything when stopped. The checks run with `npm test`.
 
 ## How it works
 
-1. The planner writes a **window**: a small list of tasks and calendar items for Claude. Titles, days, times and repeats only. No notes, steps, amounts, money items, health, journal or anything else.
+1. The planner writes a **window**: a small list of tasks and calendar items for Claude. Titles, days, times and repeats only. Trips are in it as all-day items, with just their name and dates. No notes, steps, amounts, money items, health, journal or anything else.
 2. Claude reads the window through the connector. When you ask for a change, the connector leaves a **note** beside it. It never writes to the planner's own data.
 3. The next time the planner is opened, it makes the noted changes with its own rules, and remembers how to undo each one. The order is always: make the change, sync it, show it in the window, then throw the note away.
 
@@ -33,4 +33,4 @@ You add the connector in Claude's settings once. It shows a page saying what Cla
 - **Google's permission covers that whole hidden folder**, including the planner's sync copy. The connector's code doesn't open that file, but Google can't be told to forbid it.
 - **Speed:** Cloudflare's free plan allows 10 ms of work per request. In Cloudflare's own engine, a very crowded month (400 tasks, 80 of them daily) took about 10 ms from start to finish, of which about 3 is the test itself.
 - **Limits:** at most 40 changes wait at once. Reading them all takes 44 requests to Google, and the free plan allows 50.
-- **Tried:** the very file that gets pasted, in Cloudflare's engine (workerd), with a pretend Google and the real planner in a browser. **Not tried:** the Claude app, a phone, real Google, and Cloudflare itself.
+- **Tried:** the very file that gets pasted, in Cloudflare's engine (workerd), with a pretend Google and the real planner in a browser. Since then for real too: Cloudflare, Google and Claude, looking, adding a task and undoing it.

@@ -95,7 +95,7 @@ Don't use **Delete hidden app data** in Google Drive's own settings. That would 
 
 ## What is kept where
 
-- **The list Claude reads** is in the planner's hidden Google Drive folder: titles, days, times and repeats of tasks and calendar items. Tasks under Finance, titles with an amount in them and names the planner recognizes as money are left out.
+- **The list Claude reads** is in the planner's hidden Google Drive folder: titles, days, times and repeats of tasks and calendar items, and the names and dates of your trips. Tasks under Finance, titles with an amount in them and names the planner recognizes as money are left out.
 - **The service** keeps nothing about this. Cloudflare may keep its own record of visits for up to 7 days, in your Cloudflare account. It shows addresses visited, including Google's one-time sign-in code, which has already been used, but not what Claude asked or was told.
 - **Anything Claude looks up** becomes part of that chat.
 - **Google's permission** covers the planner's whole hidden folder, including its full synced copy. The connector's code never opens that copy, but Google can't enforce that.

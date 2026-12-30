@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { driveStore } from '../../connector/driveStore'
 import { madeUpPlanner } from '../../connector/madeUp'
+import { runTool } from '../../connector/tools'
 import { deleteFiles, listClaudeFiles, readNotes, readWindow, writeWindow } from './claudeDrive'
 import { applyNotes, claudeChanges, makeWindow, normalizeFromClaude, readNote, undoFromClaude } from './claudeNotes'
 import { emptyData, normalizeData } from './storage'
@@ -45,6 +46,45 @@ describe('what is saved', () => {
     const d = applyNotes(planner(), many)
     expect(d.fromClaude).toHaveLength(50)
     expect(applyNotes(d, many)).toBe(d)
+  })
+})
+
+describe('trips', () => {
+  const trip = (id, more) => ({ id, name: `Trip ${id}`, status: 'booked', budget: 999, destination: 'SECRET', stay: 'SECRET', notes: 'SECRET', createdAt: AT, updatedAt: AT, ...more })
+  const withTrips = () => {
+    const d = planner()
+    return saved({ ...d, travel: { ...d.travel, trips: [
+      trip('cruise', { name: 'Lighthouse cruise', startDate: '2027-04-10', endDate: '2027-04-14' }),
+      trip('day', { name: 'Day at the lake', startDate: '2027-04-20' }),
+      trip('maybe', { name: 'Mountains', status: 'idea', startDate: '2027-05-01', endDate: '2027-05-03' }),
+      trip('money', { name: 'Under $500 weekend', startDate: '2027-06-01', endDate: '2027-06-02' }),
+      trip('off', { status: 'cancelled', startDate: '2027-04-10' }),
+      trip('undated', {}),
+      trip('old', { status: 'completed', startDate: '2026-04-10', endDate: '2026-04-12' }),
+    ] } })
+  }
+  it('are shown by name and dates only, on every day of the trip', async () => {
+    const d = withTrips()
+    const w = makeWindow(d, { today: TODAY, zone: 'America/Chicago' })
+    const { events } = w.calendar
+    expect(events.filter((e) => e.id.startsWith('trip-'))).toEqual([
+      { id: 'trip-cruise', title: 'Trip: Lighthouse cruise', date: '2027-04-10', endDate: '2027-04-14' },
+      { id: 'trip-day', title: 'Trip: Day at the lake', date: '2027-04-20', endDate: '2027-04-20' },
+      { id: 'trip-maybe', title: 'Trip idea: Mountains', date: '2027-05-01', endDate: '2027-05-03' },
+      { id: 'trip-money', title: 'Trip', date: '2027-06-01', endDate: '2027-06-02' },
+    ])
+    expect(JSON.stringify(w)).not.toMatch(/SECRET|999|500/)
+    const store = { readWindow: async () => w, readNotes: async () => [], addNote: async () => { throw new Error('nothing should be asked') } }
+    const call = (name, given) => runTool(name, given, store, { now: new Date(AT) })
+    expect((await call('look_at_days', { from: '2027-04-09', to: '2027-04-15' })).match(/Trip: Lighthouse cruise/g)).toHaveLength(5)
+    expect(await call('find', { words: 'cruise' })).toContain('Trip: Lighthouse cruise')
+    for (const id of ['trip-cruise', 'trip-day']) await expect(call('move', { id, date: '2027-04-30', weekday: 'Friday' })).rejects.toThrow('only be moved in the planner itself')
+  })
+  it('can’t be changed by a note, whatever it says', () => {
+    const d = withTrips()
+    const next = applyNotes(d, [note('t1', { do: 'move', item: 'trip-cruise', date: '2027-04-30' })])
+    expect(next.travel).toBe(d.travel)
+    expect(next.fromClaude[0].state).toBe('refused')
   })
 })
 

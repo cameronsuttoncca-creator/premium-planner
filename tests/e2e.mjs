@@ -13292,6 +13292,7 @@ const withClaude = async (work, { claude, look = 'schedule', tasks, ...options }
     tasks: tasks ?? [task('t-read', 'Read two chapters', day(0), { time: '19:00' }), task('t-plants', 'Water the plants', day(0), { repeat: { unit: 'week', interval: 1 } })],
     calendar: { categories: [], events: [event('e-sam', 'Lunch with Sam', day(2), { time: '12:30' }), event('e-pay', 'Payday SECRET', day(1))], googleOff: true },
     notes: [{ id: 'n1', title: 'SECRET', body: 'SECRET', createdAt: stamp, updatedAt: stamp }],
+    travel: { trips: [{ id: 'trip1', name: 'Lighthouse cruise', destination: 'SECRET', status: 'booked', startDate: day(20), endDate: day(24), budget: 999, createdAt: stamp, updatedAt: stamp }] },
   }
   const windows = []
   const device = async (more = {}) => {
@@ -13354,7 +13355,7 @@ await step('Claude (Step 265): shares nothing until it’s switched on; then mak
     await pane.getByRole('switch', { name: 'Let Claude use the planner' }).click()
     await until(p, () => shown()?.tasks.length === 2, 'the window')
     assert.doesNotMatch(JSON.stringify(shown()), /SECRET|amount|"notes"/)
-    assert.deepEqual([shown().zone, shown().calendar.events.map((e) => e.title)], ['America/Chicago', ['Lunch with Sam']])
+    assert.deepEqual([shown().zone, shown().calendar.events.map((e) => e.title)], ['America/Chicago', ['Lunch with Sam', 'Trip: Lighthouse cruise']])
 
     note('a1', { do: 'add-event', what: 'Added "Dentist" to the calendar for Tuesday, March 9, 2027 at 3:00 PM', title: 'Dentist', date: day(6), time: '15:00' })
     note('a2', { do: 'finish', what: 'Finished "Water the plants"', item: 't-plants' })
@@ -13362,7 +13363,7 @@ await step('Claude (Step 265): shares nothing until it’s switched on; then mak
     await comeBack(p)
     await p.getByTestId('app-toast').getByText('Changes by Claude: 2 done, 1 not done').waitFor()
     await until(p, () => names().join() === 'claude-window.json' && shown().fromClaude.length === 3, 'the notes to be tidied away')
-    assert.deepEqual(shown().calendar.events.map((e) => e.title), ['Lunch with Sam', 'Dentist'])
+    assert.deepEqual(shown().calendar.events.map((e) => e.title), ['Lunch with Sam', 'Dentist', 'Trip: Lighthouse cruise'])
     assert.deepEqual(inDrive().tasks.filter((t) => t.title === 'Water the plants').map((t) => [t.dueDate, t.completed]), [[day(0), true], [day(7), false]])
     const rows = pane.getByTestId('claude-change')
     assert.equal(await rows.count(), 3)

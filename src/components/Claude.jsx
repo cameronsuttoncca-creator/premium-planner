@@ -16,7 +16,7 @@ export function ClaudeRows({ data, claude, now, onMessage }) {
       onMessage({ tone: 'success', text: 'Switched off. The list for Claude and any changes still waiting are deleted from your Google Drive.' })
     } else {
       claude.turnOn()
-      onMessage({ tone: 'success', text: 'Switched on. A list of your tasks and calendar items now goes to the planner’s hidden folder in your Google Drive.' })
+      onMessage({ tone: 'success', text: 'Switched on. A list of your tasks, calendar items and trip dates now goes to the planner’s hidden folder in your Google Drive.' })
     }
   }
   const undo = (c) => {
@@ -38,13 +38,13 @@ export function ClaudeRows({ data, claude, now, onMessage }) {
       >
         <ul className="claude-can">
           <li>
-            <b>It can see</b> the titles, days, times and repeats of your tasks and calendar items.
+            <b>It can see</b> the titles, days, times and repeats of your tasks and calendar items, and the names and dates of your trips.
           </li>
           <li>
             <b>It can ask to</b> add one, move one, or tick off a task. The planner makes the change when it’s open.
           </li>
           <li>
-            <b>It isn’t given</b> notes, health, your journal, or money: tasks under Finance and titles with an amount are left out. It can’t delete what you made.
+            <b>It isn’t given</b> notes, health, your journal, or money: tasks under Finance and titles with an amount are left out. It can’t change trips or delete what you made.
           </li>
         </ul>
         {claude.on && claude.problem && (
