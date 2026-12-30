@@ -2,9 +2,11 @@
 // and what JARVIS was asked to remember.
 
 import { WHY, useSpent } from '../../lib/jarvis/cloud'
+import { MODELS } from '../../lib/jarvis/models'
 import { REACH, setPrefs } from '../../lib/jarvis/prefs'
 import { timeAgo } from '../../lib/dates'
 import { SettingsRow } from '../SettingsCard'
+import { Pills } from './Pills'
 
 const SETUP = 'https://github.com/cameronsuttoncca-creator/premium-planner/blob/main/service/JARVIS-SETUP.md'
 
@@ -48,7 +50,8 @@ const CALENDAR_WHY = {
 
 export const Switch = ({ on, label, onChange }) => <input type="checkbox" role="switch" className="switch" checked={on} aria-label={label} onChange={() => onChange(!on)} />
 
-const dollars = (n) => (n < 0.01 ? 'Less than 1¢' : n < 1 ? `About ${Math.round(n * 100)}¢` : `About $${n.toFixed(2)}`)
+const cents = (n) => (n < 0.005 ? 'under 1¢' : n < 0.995 ? `${Math.round(n * 100)}¢` : `$${n.toFixed(2)}`)
+const dollars = (n) => (n < 0.01 ? 'Less than 1¢' : `About ${cents(n)}`)
 
 /** calendar: see JarvisRows. status: what's ready in Cloudflare (readStatus), or null while that isn't known. onSwitch(on): the main switch. */
 export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }) {
@@ -89,6 +92,24 @@ export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }
       {prefs.free && (
         <>
           <SettingsRow
+            title="Which Claude answers"
+            testId="jarvis-model"
+            note={
+              prefs.model === 'sonnet'
+                ? 'Sonnet, on this device. It thinks better and costs about 20 times as much as Haiku, roughly 2 to 10¢ a question. Say “switch to Haiku” to go back.'
+                : 'Haiku, on this device: quick, and well under 1¢ a question. For something harder, start with “Ask Sonnet …”, or say “switch to Sonnet”.'
+            }
+          >
+            <div className="jv-set-looks">
+              <Pills name="jarvis-model" label="Which Claude answers" options={MODELS} value={prefs.model} onPick={(model) => setPrefs({ model })} />
+            </div>
+            {prefs.model === 'sonnet' && status?.sonnet === 'not-found' && !status.talk && (
+              <small className="is-warn" role="alert">
+                Haiku still answers: the service in Cloudflare needs its newest code for Sonnet. Part 2 of the set-up steps says how.
+              </small>
+            )}
+          </SettingsRow>
+          <SettingsRow
             title="Everything"
             testId="jarvis-everything"
             note={everything ? 'On. All of the switches below are on.' : `${open ? `${open} of ${REACH.length} are on.` : 'Off.'} Switches on all of these at once: notes and journal, money, health, the web, Google Calendar, and deleting.`}
@@ -102,7 +123,7 @@ export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }
             </SettingsRow>
           ))}
           <SettingsRow title="Say “One moment”" testId="jarvis-fill" note="When an answer takes longer than a moment, it says so instead of staying silent." control={<Switch on={prefs.fill} label="Say “One moment”" onChange={(fill) => setPrefs({ fill })} />} />
-          <SettingsRow title="Cost this month" testId="jarvis-cost" note={spent.asks ? `${dollars(spent.cost)} on this device, worked out from what Claude read and wrote. The Claude Console has the exact bill.` : 'Nothing yet on this device.'} />
+          <SettingsRow title="Cost this month" testId="jarvis-cost" note={spent.asks ? `${dollars(spent.cost)} on this device${spent.sonnet ? ` (Haiku ${cents(spent.cost - spent.sonnet)}, Sonnet ${cents(spent.sonnet)})` : ''}, worked out from what Claude read and wrote. The Claude Console has the exact bill.` : 'Nothing yet on this device.'} />
         </>
       )}
       {(prefs.free || memory.length > 0) && (

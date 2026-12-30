@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { loadAuth } from '../googleApi'
 import { serviceAddress } from '../signInService'
+import { modelOf } from './models'
 import { readStream } from './stream'
 
 /** Why it didn't work: `code` is the service's own word for it. */
@@ -54,7 +55,7 @@ async function post(path, body, { signal, patience = 70_000 } = {}) {
 }
 
 /**
- * One question to Claude: { system, tools, messages, web } → { content, stop_reason, usage }.
+ * One question to Claude: { system, tools, messages, web, model } → { content, stop_reason, usage, model }.
  * onText(content): what it has written so far. (With older code in Cloudflare, the answer comes in one go.)
  */
 export async function askClaude(question, signal, onText) {
@@ -69,7 +70,7 @@ export async function askClaude(question, signal, onText) {
       throw new CloudFault(navigator.onLine === false ? 'offline' : 'claude-busy')
     }
   }
-  count(answer.usage)
+  count(answer.usage, modelOf(answer.model))
   return answer
 }
 
@@ -85,14 +86,14 @@ export function warmUp() {
   post('/jarvis/ask', { warm: true }, { patience: 10_000 }).catch(() => {})
 }
 
-/** What's ready in Cloudflare: { talk, voice, web }, each null when it is, or why it isn't. */
+/** What's ready in Cloudflare: { talk, voice, web, sonnet }, each null when it is, or why it isn't. */
 export async function readStatus() {
-  const both = (code) => ({ talk: code, voice: code, web: code })
+  const both = (code) => ({ talk: code, voice: code, web: code, sonnet: code })
   if (!canReach()) return both('signed-out')
   try {
     const s = await (await fetch(`${serviceAddress()}/`, { signal: AbortSignal.timeout(8000) })).json()
     if (!s.jarvis) return both('not-found')
-    return { talk: s.jarvis === 'ready' ? null : s.jarvis, voice: s.voice === 'ready' ? null : s.voice, web: s.web === 'ready' ? null : 'not-found' }
+    return { talk: s.jarvis === 'ready' ? null : s.jarvis, voice: s.voice === 'ready' ? null : s.voice, web: s.web === 'ready' ? null : 'not-found', sonnet: s.models?.includes('sonnet') ? null : 'not-found' }
   } catch {
     return both('offline')
   }
@@ -104,30 +105,39 @@ export async function readStatus() {
 // The Console has the real bill; this is the part from this device.
 
 export const SPENT_KEY = 'premium-planner:jarvis-spent'
-const PRICE = { input_tokens: 0.1, cache_creation_input_tokens: 0.125, cache_read_input_tokens: 0.01, output_tokens: 0.5 }
-const HOUR_MORE = 0.075 // what's kept for an hour costs this much more than the price above
+// hour_more: what's kept for an hour costs this much more than cache_creation_input_tokens
+const PRICES = {
+  haiku: { input_tokens: 0.1, cache_creation_input_tokens: 0.125, cache_read_input_tokens: 0.01, output_tokens: 0.5, hour_more: 0.075 },
+  sonnet: { input_tokens: 2, cache_creation_input_tokens: 2.5, cache_read_input_tokens: 0.1, output_tokens: 10, hour_more: 1.5 },
+}
 const PER_SEARCH = 0.01
-export const costOf = (usage) => Object.entries(PRICE).reduce((sum, [k, price]) => sum + ((Number(usage?.[k]) || 0) * price) / 1e6, ((Number(usage?.cache_creation?.ephemeral_1h_input_tokens) || 0) * HOUR_MORE) / 1e6 + (Number(usage?.server_tool_use?.web_search_requests) || 0) * PER_SEARCH)
+export function costOf(usage, model = 'haiku') {
+  const { hour_more, ...prices } = PRICES[model]
+  const tokens = Object.entries(prices).reduce((sum, [k, price]) => sum + (Number(usage?.[k]) || 0) * price, (Number(usage?.cache_creation?.ephemeral_1h_input_tokens) || 0) * hour_more)
+  return tokens / 1e6 + (Number(usage?.server_tool_use?.web_search_requests) || 0) * PER_SEARCH
+}
 
 const monthNow = () => new Date().toISOString().slice(0, 7)
-const NONE = { month: '', asks: 0, cost: 0 }
+const NONE = { month: '', asks: 0, cost: 0, sonnet: 0 }
 let spent = null
 const watchers = new Set()
 function readSpent() {
   if (!spent) {
     try {
       const s = JSON.parse(localStorage.getItem(SPENT_KEY))
-      spent = s && typeof s.month === 'string' && s.asks >= 0 && s.cost >= 0 ? s : NONE
+      spent = s && typeof s.month === 'string' && s.asks >= 0 && s.cost >= 0 ? { ...s, sonnet: s.sonnet >= 0 ? s.sonnet : 0 } : NONE
     } catch {
       spent = NONE
     }
   }
   return spent
 }
-function count(usage) {
+function count(usage, model) {
   const was = readSpent()
   const month = monthNow()
-  spent = { month, asks: (was.month === month ? was.asks : 0) + 1, cost: (was.month === month ? was.cost : 0) + costOf(usage) }
+  const so = was.month === month ? was : NONE
+  const cost = costOf(usage, model)
+  spent = { month, asks: so.asks + 1, cost: so.cost + cost, sonnet: so.sonnet + (model === 'sonnet' ? cost : 0) }
   try {
     localStorage.setItem(SPENT_KEY, JSON.stringify(spent))
   } catch {
@@ -135,7 +145,7 @@ function count(usage) {
   }
   watchers.forEach((w) => w())
 }
-/** This month on this device: { month, asks, cost }. */
+/** This month on this device: { month, asks, cost, sonnet }. sonnet: its part of the cost; the rest is Haiku's. */
 export function useSpent() {
   const s = useSyncExternalStore((w) => (watchers.add(w), () => watchers.delete(w)), readSpent)
   return s.month === monthNow() ? s : NONE

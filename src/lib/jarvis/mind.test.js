@@ -395,6 +395,8 @@ describe('the small parts', () => {
   })
   it('works out the cost and where the words are', () => {
     expect(costOf({ input_tokens: 1e6, cache_read_input_tokens: 1e6, output_tokens: 1e6 })).toBeCloseTo(0.61)
+    expect(costOf({ input_tokens: 1e6, cache_read_input_tokens: 1e6, output_tokens: 1e6 }, 'sonnet')).toBeCloseTo(12.1)
+    expect(costOf({ cache_creation_input_tokens: 1e6, cache_creation: { ephemeral_1h_input_tokens: 1e6 } }, 'sonnet')).toBeCloseTo(4)
     expect(costOf(undefined)).toBe(0)
     expect(costOf({ server_tool_use: { web_search_requests: 3 } })).toBeCloseTo(0.03)
     const starts = wordStarts('Good day, Sir.')

@@ -14324,7 +14324,7 @@ const QUIET_WAV = (() => {
   return b
 })()
 const talkingFreely = async (claude, work, options = {}) => {
-  const cloud = { asked: [], voiced: [], voiceUp: false }
+  const cloud = { asked: [], voiced: [], voiceUp: false, oldCode: false } // oldCode: from before Sonnet could be asked
   const who = Buffer.from(JSON.stringify({ aud: '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com', email: 'test@example.com', email_verified: true })).toString('base64url')
   const env = { GOOGLE_CLIENT_SECRET: 'fake-secret', ALLOWED_EMAIL: 'test@example.com', APP_URL: URL, ANTHROPIC_API_KEY: 'fake-key', AI: { run: async (_, { text }) => {
     if (cloud.voiceUp) throw new Error('3036: You have used up your daily free allocation of 10,000 neurons')
@@ -14336,7 +14336,7 @@ const talkingFreely = async (claude, work, options = {}) => {
     const q = JSON.parse(init.body)
     cloud.asked.push(q)
     const answer = await claude(q, cloud.asked.length)
-    return q.stream && !answer.error ? claudeStream(answer) : new Response(JSON.stringify(answer), { status: answer.error ? 400 : 200 })
+    return q.stream && !answer.error ? claudeStream({ ...answer, model: q.model }) : new Response(JSON.stringify(answer), { status: answer.error ? 400 : 200 })
   }
   const { handle } = await import('../service/worker.js')
   const serve = (request) => handle(request, env, outside)
@@ -14346,7 +14346,9 @@ const talkingFreely = async (claude, work, options = {}) => {
     before: async (own) => {
       await own.route('https://sign-in.test/**', async (route) => {
         const q = route.request()
-        const res = await serve(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() ?? undefined }))
+        const sent = q.postData() ?? undefined
+        let res = await serve(new Request(q.url(), { method: q.method(), headers: q.headers(), body: cloud.oldCode ? sent?.replace(/,"model":"\w+"/, '') : sent }))
+        if (cloud.oldCode && q.method() === 'GET') res = new Response(JSON.stringify({ ...(await res.json()), models: undefined }), res)
         await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) })
       })
       await own.addInitScript((pass) => {
@@ -14392,7 +14394,7 @@ await step('JARVIS (Step 279): Claude gets the days a question is about at once,
       await jarvis.getByText('Quite a restful day.').waitFor()
       await is('ready')
       await jarvis.getByText('What Claude was given').click()
-      await jarvis.getByTestId('jarvis-sent').getByText(/^\d+\.\d s before it answered\. Claude took \d+\.\d s of that\.$/).waitFor()
+      await jarvis.getByTestId('jarvis-sent').getByText(/^\d+\.\d s before it answered\. Haiku took \d+\.\d s of that\.$/).waitFor()
       await p.screenshot({ path: `${OUT}/278-took.png` })
     },
     { jarvis: FREE },
@@ -14558,6 +14560,53 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
 })
 
 const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freeWeb: true, freeCalendar: true, freeDelete: true }
+
+await step('JARVIS (Step 281): Haiku answers, or Sonnet: for one question, by saying so, or picked in Settings', async () => {
+  const work = async ({ p, jarvis, is, type, wake, cloud, gone }, name) => {
+    if (name === 'book') await openBook(p)
+    const tell = async (words) => {
+      const before = cloud.asked.length
+      await type(words)
+      await p.waitForTimeout(50)
+      await is('ready')
+      return cloud.asked.slice(before).map((q) => q.model.split('-')[1])
+    }
+    await wake()
+    await is('ready')
+    assert.deepEqual(await tell('Tell me something cheerful'), ['haiku'])
+    assert.deepEqual(await tell('Ask Sonnet to plan my evening'), ['sonnet'])
+    assert.match(cloud.asked.at(-1).messages.at(-1).content, /^Plan my evening\n/)
+    await jarvis.getByText('What Claude was given').click()
+    await jarvis.getByTestId('jarvis-sent').getByText(/Sonnet took \d/).waitFor()
+    assert.deepEqual(await tell('yes please'), ['sonnet'], 'an answer to its own question goes to the same one')
+    assert.deepEqual(await tell('Tell me something else'), ['haiku'])
+    assert.deepEqual(await tell('Switch to Sonnet'), [])
+    await jarvis.getByText('Sonnet it is').waitFor()
+    await p.screenshot({ path: `${OUT}/281-${name}-switched.png` })
+    assert.deepEqual(await tell('And one more thing'), ['sonnet'])
+    // With the older code still in Cloudflare it's Haiku that answers, and it says so.
+    cloud.oldCode = true
+    assert.deepEqual(await tell('And one thing after that'), ['haiku'])
+    await jarvis.getByText('Haiku answered this one').waitFor()
+    await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+    await gone()
+    if (name === 'book') await p.getByRole('button', { name: /more settings/ }).click()
+    const row = p.getByTestId('jarvis-model').filter({ visible: true })
+    await row.scrollIntoViewIfNeeded()
+    await row.getByText('Haiku still answers').waitFor()
+    assert.equal(await row.getByRole('radio', { name: 'Sonnet' }).isChecked(), true)
+    await p.getByTestId('jarvis-cost').filter({ visible: true }).getByText(/\(Haiku .*, Sonnet \d+¢\)/).waitFor()
+    await p.screenshot({ path: `${OUT}/281-${name}-settings.png` })
+    await row.getByText('Haiku', { exact: true }).click()
+    await row.getByText('Haiku still answers').waitFor({ state: 'detached' })
+    assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem('premium-planner:jarvis'))).model, 'haiku')
+  }
+  const claude = (q, n) => claudeSays(n === 2 ? 'A walk, then an early night. Shall I put the walk in?' : 'Very well.')
+  await Promise.all([
+    talkingFreely(claude, (t) => work(t, 'phone'), { jarvis: FREE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    talkingFreely(claude, (t) => work(t, 'book'), { jarvis: FREE, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
+})
 
 await step('JARVIS (Step 280): the health log for any day, with effort and a note: on the device while health is off, and in your own words once it’s on', async () => {
   const entries = async (p) => JSON.parse(await planOf(p)).health?.entries ?? []

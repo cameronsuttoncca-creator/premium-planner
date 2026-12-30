@@ -61,7 +61,9 @@ describe('asking Claude', () => {
     const s = await pretend()
     await s.ask({ ...QUESTION, model: 'something-dearer', max_tokens: 100000, stream: 'yes', tools: [{ ...TOOL, type: 'web_search_20260318', cache_control: {} }] })
     const { body } = s.asked.claude[0]
-    expect(body.model).not.toBe('something-dearer')
+    expect(body.model).toMatch(/haiku/)
+    await s.ask({ ...QUESTION, model: 'sonnet' })
+    expect(s.asked.claude.pop().body).toMatchObject({ model: expect.stringMatching(/^claude-sonnet-/), output_config: { effort: 'low' } })
     expect(body.max_tokens).toBeLessThan(5000)
     expect(body.stream).toBeUndefined()
     expect(body.tools).toEqual([TOOL])

@@ -1,8 +1,8 @@
 // A made-up answer from Claude in the pieces it's sent in, for the automatic checks: letters come a few at a time.
 const cut = (text, n = 7) => text.match(new RegExp(`[^]{1,${n}}`, 'g')) ?? []
 
-export function claudeEvents({ content, stop_reason, usage = {} }) {
-  const events = [{ type: 'message_start', message: { content: [], usage: { ...usage, output_tokens: 1, server_tool_use: undefined } } }]
+export function claudeEvents({ content, stop_reason, usage = {}, model = 'claude-haiku-5-5' }) {
+  const events = [{ type: 'message_start', message: { model, content: [], usage: { ...usage, output_tokens: 1, server_tool_use: undefined } } }]
   content.forEach((b, index) => {
     const add = (delta) => events.push({ type: 'content_block_delta', index, delta })
     const start = b.type === 'text' ? { type: 'text', text: '' } : b.type === 'thinking' ? { ...b, thinking: '', signature: '' } : /tool_use$/.test(b.type) ? { ...b, input: {} } : b

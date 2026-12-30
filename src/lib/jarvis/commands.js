@@ -24,6 +24,7 @@ import { clockKey } from '../dashboard'
 import { eveningWrapUp, morningBriefing } from './briefing'
 import { FORCE } from './force'
 import { LIFE } from './life'
+import { MODEL } from './models'
 import { MONEY } from './money'
 import { quiet, sayDay, whatsNext } from './next'
 import { PLAN } from './plan'
@@ -102,6 +103,7 @@ export const COMMANDS = [
     hear: (t) => (/^(undo( (that|it|this|the last (one|change)))?|take (that|it) back|put (that|it|them) back|change (it|that|them) back)$/.test(t) ? {} : null),
     run: (_, { last }) => (last ? { say: ['As you were.', last.back, ...(last.part ? ['Some of it was changed since, so I left that alone.'] : [])], undo: true, it: null } : { say: ['There is nothing of mine to undo.'] }),
   },
+  MODEL,
   {
     id: 'aloud',
     examples: ['Say the amounts'],

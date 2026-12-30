@@ -12,13 +12,13 @@
 //   AI                 a Workers AI binding, for the voice
 //
 // Claude is asked with plain requests instead of its own library, which would make the file that's pasted into
-// Cloudflare several times as long. What may be asked is fixed here: the model, how long an answer can be, and only
+// Cloudflare several times as long. What may be asked is fixed here: the two models, how long an answer can be, and only
 // tools the planner runs itself, so nobody could use the key for anything bigger. The one tool that Claude's side runs
 // is searching the web (Step 277), when the planner asks for it: each search costs a cent, so those are counted too.
 
 const CLAUDE = 'https://api.anthropic.com/v1/messages'
-const MODEL = 'claude-haiku-5-5'
-const LONGEST_ANSWER = 2000 // tokens, thinking included
+/** Who can be asked (Step 281), and how long the answer can be, in tokens and thinking included. Haiku, unless the planner says otherwise. */
+const MODELS = { haiku: { model: 'claude-haiku-5-5', max_tokens: 2000 }, sonnet: { model: 'claude-sonnet-5-6', max_tokens: 4000 } }
 const MOST_A_DAY = 300
 const MOST_SEARCHES = 60 // a day
 const WEB = { type: 'web_search_20260318', name: 'web_search', max_uses: 2, allowed_callers: ['direct'] } // straight away, with no code run on the results
@@ -30,7 +30,7 @@ const LONGEST_SENTENCE = 1200 // letters
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** Only what Claude needs of the question, or null when it isn't one. */
-export function readQuestion({ system, tools, messages, web }) {
+export function readQuestion({ system, tools, messages, web, model }) {
   const fine =
     typeof system === 'string' &&
     Array.isArray(tools) &&
@@ -42,8 +42,7 @@ export function readQuestion({ system, tools, messages, web }) {
     messages.every((m) => isObj(m) && ['user', 'assistant'].includes(m.role) && (typeof m.content === 'string' || Array.isArray(m.content)))
   if (!fine) return null
   return {
-    model: MODEL,
-    max_tokens: LONGEST_ANSWER,
+    ...(model === 'sonnet' ? MODELS.sonnet : MODELS.haiku),
     output_config: { effort: 'low' },
     cache_control: { type: 'ephemeral' }, // the same rules and tools go along every time: that part is then cheaper
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }], // (for an hour: talking comes in bursts)
@@ -122,7 +121,7 @@ export async function ask(body, env, fetcher, { Refused, letIn }) {
   if (!res.ok || !Array.isArray(answer?.content)) throw new Refused(502, whyNot(res.ok ? 500 : res.status, answer?.error?.message))
   const searches = answer.usage?.server_tool_use?.web_search_requests
   if (searches > 0) await searched(searches)
-  return { content: answer.content, stop_reason: answer.stop_reason, usage: answer.usage }
+  return { content: answer.content, stop_reason: answer.stop_reason, usage: answer.usage, model: answer.model }
 }
 
 /** The sentence as sound (MP3). */
@@ -142,4 +141,4 @@ export async function speak({ pass, text }, env, fetcher, { Refused, letIn }) {
 }
 
 /** For the status page. */
-export const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? 'ready' : 'no-key', voice: env.AI ? 'ready' : 'no-voice', web: 'ready' })
+export const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? 'ready' : 'no-key', voice: env.AI ? 'ready' : 'no-voice', web: 'ready', models: Object.keys(MODELS) })
