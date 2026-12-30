@@ -3,15 +3,18 @@
 //
 // Every ability is one entry in COMMANDS:
 //   id, examples   what to say to get it
-//   changes        whether it changes anything in the planner (none does yet; those will need `undo` too)
+//   changes        whether it changes anything in the planner. If so its answer has `change`: { moves }, and
+//                  "undo that" answers with `undo`: the moves to take back
 //   hear(text)     what was asked, or null when it isn't this one
-//   run(asked, ctx)  the answer: { say: [sentences], panel, go, search, choices, close }
+//   run(asked, ctx)  the answer: { say: [sentences], about, panel, go, search, choices, close, offer, change, undo }
+//     about, offer: see briefing.js. An offer is made with a question, and only a yes right after it takes it up
 //     go: a page to open; search: words to look up; choices: [{ label, view }] when it could mean several
 
 import { isSearchable, matchDestinations, simplify } from '../search'
 import { fromDateKey, todayKey } from '../dates'
 import { formatTime } from '../time'
 import { clockKey } from '../dashboard'
+import { eveningWrapUp, morningBriefing, movedWords } from './briefing'
 import { quiet, whatsNext } from './next'
 
 /** Everyday words for pages, besides the names in the menu. */
@@ -81,7 +84,46 @@ export function findPage(words, places) {
 
 const OPEN = /^(?:open(?: up)?|go to|go|show(?: me)?|take me to|bring up|pull up|switch to|see) (.+)$/
 
+const YES = /^(yes|yes do|yep|yeah|sure|ok|okay|of course|go ahead|do it|do that|please do)( (please|sir|do it|do that|go ahead|move (it|them)( all)?))?( to tomorrow)?$|^(yes )?move (it|them|those|that)( all)?( to tomorrow)?$/
+const NO = /^(no|nope|nah|not now|leave (it|them|those|that)( there| alone)?|don't( move (it|them))?|no (leave|don't move) (it|them))( thanks?| thank you)?$/
+
 export const COMMANDS = [
+  {
+    // The two answers to an offer. Only heard right after one.
+    id: 'accept',
+    examples: [],
+    changes: true,
+    hear: (t, { offer }) => (offer && YES.test(t) ? { moves: offer } : null),
+    run: ({ moves }) => ({ say: movedWords(moves).done, change: { moves } }),
+  },
+  {
+    id: 'decline',
+    examples: [],
+    changes: false,
+    hear: (t, { offer }) => (offer && NO.test(t) ? {} : null),
+    run: (_, { offer }) => ({ say: ['Very good.', `${offer.length === 1 ? 'It stays' : 'They stay'} where ${offer.length === 1 ? 'it is' : 'they are'}.`] }),
+  },
+  {
+    id: 'undo',
+    examples: ['Undo that'],
+    changes: true,
+    hear: (t) => (/^(undo( (that|it|this|the last (one|change)))?|take (that|it) back|put (that|it|them) back|change (it|that|them) back)$/.test(t) ? {} : null),
+    run: (_, { last }) => (last ? { say: movedWords(last).back, undo: last } : { say: ['There is nothing of mine to undo.'] }),
+  },
+  {
+    id: 'morning',
+    examples: ['Good morning'],
+    changes: false,
+    hear: (t) => (/^(good (morning|afternoon)|morning|(give me |start |read |do )?(me )?(my |the |a )?((morning|daily) )?(briefing|brief|rundown)|brief me( on (my|the) day)?|(what does|how does|how is|how's) my day look(ing)?( like)?( today)?|(run|walk|talk) me through (my|the) day|catch me up)$/.test(t) ? {} : null),
+    run: (_, { data, now, parts }) => morningBriefing(data, now, parts),
+  },
+  {
+    id: 'evening',
+    examples: ['Wrap up my day'],
+    changes: false,
+    hear: (t) => (/^(good evening|wrap (it |things |this )?up( (my|the) day)?|((my|the|an?|evening|daily) )*wrap ?up|(end|finish|close|review) (my|the) day|day review|how did i do( today)?|what (did i|have i) (do|done|finish|finished|get done|complete|completed|accomplish)( today)?)$/.test(t) ? {} : null),
+    run: (_, { data, now, parts }) => eveningWrapUp(data, now, parts),
+  },
   {
     id: 'close',
     examples: ['That’s all'],
@@ -95,8 +137,8 @@ export const COMMANDS = [
     changes: false,
     hear: (t) => (/^(help|help me|what can (you|i) (do|say|ask)( .*)?|what do you do|commands)$/.test(t) ? {} : null),
     run: () => ({
-      say: ['For now, I can tell you what is next, open any page, and look things up.', 'The rest of my duties are on their way.'],
-      panel: { title: 'You can say', rows: COMMANDS.filter((c) => c.id !== 'help').map((c) => [`“${c.examples[0]}”`, '']) },
+      say: ['I can brief you in the morning, wrap up your evening, tell you what is next, open any page, and look things up.', 'The rest of my duties are on their way.'],
+      panel: { title: 'You can say', rows: COMMANDS.filter((c) => c.id !== 'help' && c.examples.length).map((c) => [`“${c.examples[0]}”`, '']) },
     }),
   },
   {
@@ -147,8 +189,9 @@ export const COMMANDS = [
 export const withName = (say, name) => (name && say.length ? [say[0].replace(/([.?!])$/, `, ${name}$1`), ...say.slice(1)] : say)
 
 /**
- * The answer to something said or typed. ctx: { data, now, places, name } where places is
- * [{ view, label, words }] (the menu's pages and your projects).
+ * The answer to something said or typed. ctx: { data, now, places, name, parts, offer, last }
+ *   places: [{ view, label, words }] (the menu's pages and your projects); parts: what a briefing tells
+ *   offer: what the answer just before this offered; last: the moves it made last that can still be undone
  */
 export function answer(said, ctx) {
   const t = plainWords(said)

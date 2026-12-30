@@ -9185,6 +9185,19 @@ await step('Reminders (Step 208): turned on in Settings, the locked list goes to
     await p.goto(`${URL}?open=today`)
     await p.getByTestId('today-phone-summary').waitFor()
     assert.equal(p.url(), URL)
+    // Step 269: tapping the morning summary itself opens JARVIS with the briefing, over Today; a task's nudge doesn't.
+    const tap = (tag) =>
+      own.serviceWorkers()[0].evaluate((tag) => {
+        self.dispatchEvent(Object.assign(new ExtendableEvent('notificationclick'), { notification: { close() {}, tag }, waitUntil() {} }))
+      }, tag)
+    await tap('task-1-2027-03-03')
+    await p.waitForTimeout(300)
+    assert.equal(await p.getByTestId('jarvis').count(), 0)
+    await tap('day-2027-03-03')
+    await p.getByTestId('jarvis').waitFor()
+    await p.getByTestId('jarvis').getByRole('button', { name: 'Close JARVIS' }).click()
+    await p.getByTestId('jarvis').waitFor({ state: 'detached' })
+    await p.getByTestId('today-phone-summary').waitFor()
     // A lost phone (Step 220): the others are forgotten, this one signs up again at once.
     await phoneGo(p, 'Settings')
     await p.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
@@ -13451,13 +13464,15 @@ await step('Claude (Step 265): fits a phone and its page of the Heirloom, and ne
 
 // JARVIS (Step 268), with a pretend voice and a pretend microphone: what is said is kept in window.said, and
 // window.hear(text) is someone talking. `onDevice` is what the browser answers about doing it on the device.
-const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = false, look = 'wealth', reducedMotion = 'reduce', ...options } = {}) => {
+const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = false, look = 'wealth', reducedMotion = 'reduce', at = '10:00', open = '', tapped = true, more = {}, ...options } = {}) => {
   const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion, serviceWorkers: 'block', timezoneId: 'America/Chicago', ...options })
   await own.addInitScript(
-    ({ onDevice, jarvis, journal, look }) => {
+    ({ onDevice, jarvis, journal, look, more, tapped }) => {
       const voices = [['Google UK English Male', 'en-GB', false], ['Daniel', 'en-GB', true], ['Samantha', 'en-US', true]].map(([name, lang, localService]) => ({ name, lang, localService, voiceURI: name }))
       window.said = []
       window.slow = false
+      // (Playwright's own commands count as a tap.)
+      Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: tapped } })
       const engine = new EventTarget()
       let now = null
       Object.assign(engine, {
@@ -13520,17 +13535,18 @@ const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = fa
             { id: 't2', title: 'Pay Pat $40', dueDate: '2027-03-03', time: '19:00', category: 'personal', ...made },
           ],
           calendar: { categories: [], events: [{ id: 'e1', title: 'Haircut', date: '2027-03-03', time: '11:30', ...made }], googleOff: true },
+          ...more,
         }),
       )
     },
-    { onDevice, jarvis, journal, look },
+    { onDevice, jarvis, journal, look, more, tapped },
   )
   try {
     const p = await own.newPage()
     p.setDefaultTimeout(8000)
     p.on('pageerror', (e) => errors.push(`jarvis: ${e.message}`))
-    await p.clock.setFixedTime(new Date('2027-03-03T10:00:00-06:00'))
-    await p.goto(URL)
+    await p.clock.setFixedTime(new Date(`2027-03-03T${at}:00-06:00`))
+    await p.goto(`${URL}${open}`)
     const window_ = p.getByTestId('jarvis')
     const is = (phase) => p.locator(`[data-testid="jarvis"][data-phase="${phase}"]`).waitFor()
     const type = async (text) => {
@@ -13744,6 +13760,117 @@ await step('JARVIS (Step 268): on a phone it’s one tap from every page, fits, 
     await p.keyboard.press('Escape')
     await gone()
   }, { reducedMotion: 'no-preference' })
+})
+
+const DAY = {
+  tasks: [
+    { id: 't1', title: 'Water the plants', dueDate: '2027-03-03', category: 'personal', repeat: { unit: 'week', interval: 1 } },
+    { id: 't2', title: 'Laundry', dueDate: '2027-03-03', category: 'personal' },
+    { id: 't3', title: 'Return library books', dueDate: '2027-03-01', category: 'personal' },
+    { id: 't4', title: 'Call the vet', dueDate: '2027-03-03', category: 'personal', completed: true, completedAt: '2027-03-03T18:00:00.000Z', closedOn: '2027-03-03' },
+    { id: 't5', title: 'Gym', dueDate: '2027-03-04', time: '09:00', category: 'personal' },
+  ].map((t) => ({ ...t, createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' })),
+  bills: [{ id: 'b1', name: 'Rent', amount: 1200, dueDate: '2027-03-03', createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }],
+  habits: [{ id: 'h1', name: 'Read', period: 'day', target: 1, log: {}, createdAt: '2027-03-01T12:00:00.000Z' }],
+}
+
+await step('JARVIS (Step 269): “Good morning” tells the day, late things first, with the list beside it; Settings choose the parts', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, gone, wake }) => {
+    await wake()
+    await is('ready')
+    const before = await planOf(p)
+    await jarvis.getByTestId('jarvis-try').getByRole('button', { name: 'Good morning' }).click()
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    assert.deepEqual(await said(), ['Good morning, Sir.', 'It is Wednesday, March 3.', 'Return library books is late.', 'You have 3 things today, starting with Haircut at 11:30 AM.', 'At any time: Water the plants and Laundry.', 'Rent is due today.', 'Habits for today: Read.'])
+    assert.deepEqual(await jarvis.getByTestId('jarvis-panel').locator('h2').allTextContents(), ['Late', 'Today', 'Money', 'Habits'])
+    assert.match(await jarvis.getByTestId('jarvis-panel').innerText(), /Rent\s+today · \$1,200\.00/, 'amounts are only shown')
+    await p.screenshot({ path: `${OUT}/269-morning.png` })
+    // Part of the way through, only the sentence it's at shows, with its part of the list lit.
+    await p.evaluate(() => (window.slow = true))
+    await type('good morning')
+    await is('speaking')
+    assert.equal(await jarvis.getByTestId('jarvis-says').innerText().then((t) => t.trim()), 'Good morning, Sir.')
+    await p.keyboard.press('Escape')
+    await gone()
+    await p.evaluate(() => {
+      window.slow = false
+      window.said = []
+    })
+    assert.equal(await planOf(p), before, 'nothing in the planner changed')
+    await openSettings('JARVIS', p)
+    for (const part of ['Bills and payday', 'Habits']) await p.getByTestId('jarvis-parts').getByText(part, { exact: true }).click()
+    await wake()
+    await is('ready')
+    await type('brief me')
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    assert.equal((await said()).length, 5)
+    assert.deepEqual(await jarvis.getByTestId('jarvis-panel').locator('h2').allTextContents(), ['Late', 'Today'])
+  }, { more: DAY })
+  // From the morning reminder: a browser won't let a page speak before it's tapped, so it asks for one tap.
+  await withJarvis(async ({ p, jarvis, is, said }) => {
+    await jarvis.waitFor()
+    await is('ready')
+    assert.deepEqual(await said(), [])
+    await p.screenshot({ path: `${OUT}/269-reminder.png` })
+    await jarvis.getByRole('button', { name: 'Hear your briefing' }).click()
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    assert.equal((await said())[0], 'Good morning, Sir.')
+  }, { more: DAY, open: '?open=morning', tapped: false, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await withJarvis(async ({ p, jarvis, h1 }) => {
+    await h1(/Today|March 3|Good/)
+    await p.waitForTimeout(200)
+    assert.equal(await jarvis.count(), 0, 'switched off, it only opens Today')
+  }, { more: DAY, open: '?open=morning', jarvis: { morning: false } })
+})
+
+await step('JARVIS (Step 269): “Wrap up my day” offers to move what’s left, moves it only on a yes, and undoes it', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, gone, wake }) => {
+    const dates = async () => Object.fromEntries(JSON.parse(await planOf(p)).tasks.map((t) => [t.title, t.dueDate.slice(5)]))
+    const start = { 'Water the plants': '03-03', Laundry: '03-03', 'Return library books': '03-01', 'Call the vet': '03-03', Gym: '03-04' }
+    const until = async (want) => {
+      for (let i = 0; i < 40 && JSON.stringify(await dates()) !== JSON.stringify(want); i++) await p.waitForTimeout(50)
+      assert.deepEqual(await dates(), want)
+    }
+    await wake()
+    await is('ready')
+    await jarvis.getByTestId('jarvis-try').getByRole('button', { name: 'Wrap up my day' }).click()
+    await jarvis.getByRole('button', { name: 'Move to tomorrow' }).waitFor()
+    await is('ready')
+    assert.deepEqual(await said(), ['Good evening, Sir.', 'You finished Call the vet today.', 'Habits still open: Read.', 'Tomorrow starts with Gym at 9 AM.', '3 tasks are left: Return library books, Water the plants and Laundry.', 'Shall I move the 2 that don’t repeat to tomorrow?'])
+    await p.screenshot({ path: `${OUT}/269-evening.png` })
+    // Anything but a yes leaves them, and the offer is gone.
+    await jarvis.getByRole('button', { name: 'Leave them' }).click()
+    await jarvis.getByTestId('jarvis-says').getByText('stay').waitFor()
+    await is('ready')
+    assert.deepEqual((await said()).slice(-2), ['Very good, Sir.', 'They stay where they are.'])
+    await type('yes')
+    await jarvis.getByRole('button', { name: 'Search for “yes”' }).waitFor()
+    assert.deepEqual(await dates(), start)
+    await type('wrap up my day')
+    await jarvis.getByRole('button', { name: 'Move to tomorrow' }).waitFor()
+    await is('ready')
+    await type('yes please')
+    await jarvis.getByRole('button', { name: 'Undo' }).waitFor()
+    const moved = { ...start, Laundry: '03-04', 'Return library books': '03-04' }
+    await until(moved)
+    // It can still be undone after it's closed and opened again.
+    await is('ready')
+    await p.keyboard.press('Escape')
+    await gone()
+    await wake()
+    await is('ready')
+    await type('undo that')
+    await until(start)
+    await is('ready')
+    assert.deepEqual((await said()).slice(-2), ['As you were, Sir.', 'Return library books and Laundry are back where they were.'])
+    await type('undo that')
+    await is('ready')
+    assert.equal((await said()).at(-1), 'There is nothing of mine to undo, Sir.')
+    assert.deepEqual(await dates(), start)
+  }, { more: DAY, at: '20:00' })
 })
 
 await step('No errors in the browser console', async () => {

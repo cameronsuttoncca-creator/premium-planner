@@ -17,14 +17,17 @@ export function takeLaunch(win = window) {
 }
 
 /** The pages a reminder can open. */
-export const REMINDER_PAGES = { today: 'today', balances: 'networth' }
+export const REMINDER_PAGES = { today: 'today', balances: 'networth', morning: 'today' }
 
-/** The page a tapped reminder opened the app for (?open=today, Step 208), or null. Only answers once. */
+/**
+ * What a tapped reminder opened the app for (?open=today, Step 208): one of REMINDER_PAGES' names, or null.
+ * 'morning' is the morning summary, which JARVIS can read out (Step 269). Only answers once.
+ */
 export function takeOpen(win = window) {
   const url = new URL(win.location.href)
   const asked = url.searchParams.get('open')
   if (asked === null) return null
   url.searchParams.delete('open')
   win.history.replaceState(win.history.state, '', url.href)
-  return Object.hasOwn(REMINDER_PAGES, asked) ? REMINDER_PAGES[asked] : null
+  return Object.hasOwn(REMINDER_PAGES, asked) ? asked : null
 }

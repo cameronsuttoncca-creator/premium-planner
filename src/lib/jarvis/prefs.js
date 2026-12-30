@@ -13,14 +13,23 @@ export const COLOURS = [
   { id: 'ice', label: 'Ice blue' },
 ]
 export const CALLS = ['Sir', 'Ma’am', 'Boss', 'By name', 'Nothing']
+/** What the briefing and the wrap-up tell you about (Step 269). */
+export const PARTS = [
+  { id: 'tasks', label: 'Tasks and events' },
+  { id: 'money', label: 'Bills and payday' },
+  { id: 'airforce', label: 'Study and workout' },
+  { id: 'habits', label: 'Habits' },
+  { id: 'dates', label: 'Dates and trips' },
+]
+const ALL_PARTS = PARTS.map((p) => p.id)
 export const RATE = { min: 0.75, max: 1.3, step: 0.05 }
 export const PITCH = { min: 0.6, max: 1.2, step: 0.05 }
 
 /**
  * ears: null = not turned on yet, 'device' = speech becomes text on this device, 'online' = the browser's maker
- * does it. voice: a voice's own id, null = the best British one here. mute: answers are only shown.
+ * does it. parts: what the briefing tells you. morning: a tapped morning reminder opens it. voice: a voice's own id, null = the best British one here. mute: answers are only shown.
  */
-export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, ears: null }
+export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, ears: null, parts: ALL_PARTS, morning: true }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback)
 const within = (v, { min, max }, fallback) => (typeof v === 'number' && v >= min && v <= max ? v : fallback)
@@ -38,6 +47,8 @@ export function cleanPrefs(raw) {
     sounds: p.sounds !== false,
     mute: p.mute === true,
     ears: oneOf(['device', 'online'], p.ears, null),
+    parts: Array.isArray(p.parts) ? ALL_PARTS.filter((id) => p.parts.includes(id)) : DEFAULTS.parts,
+    morning: p.morning !== false,
   }
 }
 

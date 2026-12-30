@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { canHear } from '../../lib/jarvis/ears'
 import { withName } from '../../lib/jarvis/commands'
-import { CALLS, COLOURS, PITCH, RATE, SPHERES, callName, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
+import { CALLS, COLOURS, PARTS, PITCH, RATE, SPHERES, callName, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { isBritish, isHere, isMan, pickVoice, rankVoices, readVoices, speak, voiceName, watchVoices } from '../../lib/jarvis/voice'
 import { SettingsGroup, SettingsRow } from '../SettingsCard'
 
@@ -120,6 +120,25 @@ export function JarvisRows({ name = '' }) {
           )}
         </SettingsRow>
       )}
+      <SettingsRow title="Briefing and wrap-up" testId="jarvis-parts" note="What it tells you. Say “Good morning” or “Wrap up my day”.">
+        <div className="look-pills jv-set-parts" role="group" aria-label="What it tells you">
+          {PARTS.map(({ id, label }) => {
+            const on = p.parts.includes(id)
+            return (
+              <label key={id} className={`look-pill ${on ? 'is-selected' : ''}`}>
+                <input type="checkbox" checked={on} onChange={() => setPrefs({ parts: on ? p.parts.filter((x) => x !== id) : [...p.parts, id] })} />
+                {label}
+              </label>
+            )
+          })}
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        title="Open from the morning reminder"
+        testId="jarvis-morning"
+        note={p.morning ? 'Tapping your morning summary opens JARVIS with your briefing.' : 'Off. Tapping your morning summary opens Today.'}
+        control={<Switch on={p.morning} label="Open from the morning reminder" onChange={(morning) => setPrefs({ morning })} />}
+      />
       <SettingsRow title="Sounds" testId="jarvis-sounds" note="Small sounds when it wakes, answers and closes." control={<Switch on={p.sounds} label="Sounds" onChange={(sounds) => setPrefs({ sounds })} />} />
       <SettingsRow
         title="Microphone"
