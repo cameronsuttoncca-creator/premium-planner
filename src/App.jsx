@@ -111,6 +111,7 @@ const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView'
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 const VaultView = lazyPage(() => import('./components/Vault'), 'VaultView')
 // Step 268: only read in when it's first opened.
+const JarvisNudge = lazy(() => import('./components/jarvis/JarvisNudge').then((m) => ({ default: m.JarvisNudge })))
 const Jarvis = lazy(() => import('./components/jarvis/Jarvis').then((m) => ({ default: m.Jarvis })))
 // A second after the app opens, the other pages are fetched quietly so opening one later is instant.
 if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((load) => load()), 1000)
@@ -425,6 +426,7 @@ export default function App() {
     setAirforceTab(part === 'workout' ? 'calendar' : part)
     openPlace(inBook && part !== 'workout' ? `airforce@${part}` : 'airforce')
   }
+  const goFromJarvis = (view) => (view.startsWith('airforce:') ? openAirforce(view.slice(9)) : selectView(view))
   /** What "undo that" takes back: the last thing JARVIS changed that isn't all different since. */
   const lastDone = () => {
     while (jarvisDid.current.length) {
@@ -524,6 +526,7 @@ export default function App() {
       selectView(page)
       // Step 269: the morning summary can be read out.
       if (asked === 'morning' && jarvis.on && jarvis.morning) setJarvisOpen({ start: 'Good morning' })
+      if (asked === 'jarvis' && jarvis.on) setJarvisOpen({ start: 'What should I know?' })
     }
   })
   useEffect(() => {
@@ -564,6 +567,11 @@ export default function App() {
             setJarvisOpen(null)
           }}
         >
+        {jarvis.on && jarvis.nudge !== 'off' && !jarvisOpen && !phoneSearch && (
+          <Suspense fallback={null}>
+            <JarvisNudge data={dataShown} now={now} name={callName(jarvis.call, data.settings.name)} kind={inBook ? 'book' : wide ? 'side' : 'float'} onTalk={() => setJarvisOpen({ start: 'What should I know?' })} onGo={goFromJarvis} />
+          </Suspense>
+        )}
         {jarvisOpen && (
           <Suspense fallback={null}>
             <Jarvis
@@ -574,7 +582,7 @@ export default function App() {
                 places: [...PAGES, ...data.projects.map((p) => ({ view: `project:${p.id}`, label: p.name, crumb: 'Projects', words: `${p.name} project` }))],
                 name: callName(jarvis.call, data.settings.name),
               })}
-              onGo={(view) => (view.startsWith('airforce:') ? openAirforce(view.slice(9)) : selectView(view))}
+              onGo={goFromJarvis}
               onSearch={(words) => {
                 setQuery(words)
                 selectView('search')

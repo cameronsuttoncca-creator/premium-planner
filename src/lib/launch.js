@@ -17,11 +17,11 @@ export function takeLaunch(win = window) {
 }
 
 /** The pages a reminder can open. */
-export const REMINDER_PAGES = { today: 'today', balances: 'networth', morning: 'today' }
+export const REMINDER_PAGES = { today: 'today', balances: 'networth', morning: 'today', jarvis: 'today' }
 
 /**
  * What a tapped reminder opened the app for (?open=today, Step 208): one of REMINDER_PAGES' names, or null.
- * 'morning' is the morning summary, which JARVIS can read out (Step 269). Only answers once.
+ * 'jarvis' is his word about tomorrow (Step 283). 'morning' is the morning summary, which JARVIS can read out (Step 269). Only answers once.
  */
 export function takeOpen(win = window) {
   const url = new URL(win.location.href)

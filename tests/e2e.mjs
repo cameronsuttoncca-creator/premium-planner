@@ -71,6 +71,20 @@ async function step(name, fn) {
 }
 
 const browser = await chromium.launch()
+// JARVIS speaks first when something is worth it (Step 283), which would get in the way of steps about something else.
+// The step about that turns it on.
+const newContext = browser.newContext.bind(browser)
+browser.newContext = async (options) => {
+  const own = await newContext(options)
+  await own.addInitScript(() => {
+    try {
+      localStorage.getItem('premium-planner:jarvis') ?? localStorage.setItem('premium-planner:jarvis', '{"nudge":"off","wit":"proper"}')
+    } catch {
+      // Some steps try a browser that blocks storage.
+    }
+  })
+  return own
+}
 const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
 const page = await context.newPage()
 page.setDefaultTimeout(8000)
@@ -13549,7 +13563,7 @@ const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = fa
       }
       if (sessionStorage.getItem('seeded')) return
       sessionStorage.setItem('seeded', '1')
-      if (jarvis) localStorage.setItem('premium-planner:jarvis', JSON.stringify(jarvis))
+      if (jarvis) localStorage.setItem('premium-planner:jarvis', JSON.stringify({ nudge: 'off', wit: 'proper', ...jarvis }))
       if (journal) localStorage.setItem('premium-planner:journal-look', 'on')
       const stamp = '2027-03-01T12:00:00.000Z'
       const made = { createdAt: stamp, updatedAt: stamp }
@@ -14563,6 +14577,85 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
 })
 
 const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freeWeb: true, freeCalendar: true, freeDelete: true }
+
+await step('JARVIS (Step 283): he speaks first, once for each thing and never over a form, and has as much wit as you like', async () => {
+  const stamp = { createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }
+  const more = { bills: [{ id: 'b1', name: 'Rent', amount: 1200, dueDate: '2027-03-04', type: 'bill', ...stamp }] }
+  const loud = { nudge: 'aloud', wit: 'dry' }
+  const told = async ({ p, jarvis, is, said, gone, wake }, name) => {
+    if (name === 'book') await openBook(p)
+    const card = p.getByTestId('jarvis-nudge')
+    await card.getByText('If I may, Sir. Rent is due tomorrow. Punctuality is so rarely regretted.').waitFor()
+    await p.waitForFunction(() => window.said.length === 3)
+    assert.deepEqual(await said(), ['If I may, Sir.', 'A bill is due tomorrow.', 'Punctuality is so rarely regretted.'], 'not the name, out loud')
+    await p.screenshot({ path: `${OUT}/283-${name}-card.png` })
+    await card.getByRole('button', { name: 'Talk to JARVIS' }).click()
+    await is('ready')
+    await jarvis.getByText('Rent is due tomorrow').waitFor()
+    await jarvis.getByRole('button', { name: 'Open bills' }).waitFor()
+    await p.keyboard.press('Escape')
+    await gone()
+    await p.waitForTimeout(3000)
+    assert.equal(await card.count(), 0, 'once is enough')
+    await wake()
+    await is('ready')
+    await jarvis.getByText('Good morning, Sir.').waitFor()
+    await p.screenshot({ path: `${OUT}/283-${name}-hello.png` })
+    await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+    await gone()
+    const row = p.getByTestId('jarvis-wit').filter({ visible: true })
+    await row.scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${OUT}/283-${name}-settings.png` })
+    await row.getByText('Cheeky', { exact: true }).click()
+    await row.getByText('He teases you.').waitFor()
+  }
+  await Promise.all([
+    withJarvis((t) => told(t, 'phone'), { jarvis: loud, more, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    withJarvis((t) => told(t, 'computer'), { jarvis: loud, more }),
+    withJarvis((t) => told(t, 'book'), { jarvis: loud, more, journal: true, viewport: { width: 1180, height: 820 } }),
+    // Before any tap it only shows; it's said at the first one. Not while a form is open.
+    withJarvis(async ({ p, said }) => {
+      await p.getByRole('button', { name: 'Add task' }).first().click()
+      await p.getByRole('dialog').waitFor()
+      await p.waitForTimeout(3000)
+      const card = p.getByTestId('jarvis-nudge')
+      assert.equal(await card.count(), 0)
+      await p.keyboard.press('Escape')
+      await p.getByRole('dialog').waitFor({ state: 'detached' })
+      await p.evaluate(() => window.dispatchEvent(new Event('focus'))) // the clock stands still here
+      await card.waitFor()
+      assert.deepEqual(await said(), [])
+      await p.mouse.click(700, 60)
+      await p.waitForFunction(() => window.said.length === 3)
+      await card.getByRole('button', { name: 'Dismiss' }).click()
+      await card.waitFor({ state: 'detached' })
+    }, { jarvis: loud, more, tapped: false }),
+    // Late in the evening it's never said out loud, and "On screen" never is.
+    ...[{ jarvis: loud, at: '22:30' }, { jarvis: { nudge: 'show' } }].map((o) =>
+      withJarvis(async ({ p, said }) => {
+        const card = p.getByTestId('jarvis-nudge')
+        await card.getByText('Rent is due tomorrow.').waitFor()
+        await p.waitForTimeout(500)
+        assert.deepEqual(await said(), [])
+        await card.getByRole('button', { name: 'Open bills' }).click()
+        await p.getByTestId('bills-headline').waitFor()
+      }, { ...o, more }),
+    ),
+  ])
+  await withJarvis(async ({ jarvis, is, type, wake, p }) => {
+    await wake()
+    await is('ready')
+    await type('Be serious')
+    await jarvis.getByText('Strictly business.').waitFor()
+    await is('ready')
+    await type('Stop interrupting me')
+    await jarvis.getByText('I shall wait until I am asked').waitFor()
+    const kept = JSON.parse(await p.evaluate(() => localStorage.getItem('premium-planner:jarvis')))
+    assert.deepEqual([kept.wit, kept.nudge], ['proper', 'off'])
+  }, { jarvis: { wit: 'cheeky' }, open: '' })
+  // A tapped word about tomorrow opens him on it.
+  await withJarvis(async ({ jarvis }) => jarvis.getByText('Rent is due tomorrow').waitFor(), { more, open: '?open=jarvis' })
+})
 
 await step('JARVIS (Step 281): Haiku answers, or Sonnet: for one question, by saying so, or picked in Settings', async () => {
   const work = async ({ p, jarvis, is, type, wake, cloud, gone }, name) => {
