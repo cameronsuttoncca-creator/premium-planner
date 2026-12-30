@@ -618,10 +618,6 @@
       padding-inline: 2px;
     }
 
-    /* What to read next: whole words on the covers */
-    & .jr-next ul {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
 
     /* The week's meals */
     & .jk-board .meal-plan-row {

@@ -28922,14 +28922,12 @@ button.sg-name:hover {
 .bk-next,
 .bk-bars,
 .bo-reading,
-.bo-next,
 .bo-authors {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .bk-next li,
-.bo-next li,
 .bo-authors li {
   display: flex;
   align-items: baseline;
@@ -28940,7 +28938,6 @@ button.sg-name:hover {
   font-size: max(14px, var(--min-text));
 }
 .bk-next li:last-child,
-.bo-next li:last-child,
 .bo-authors li:last-child {
   border-bottom: 0;
 }
@@ -29077,6 +29074,9 @@ button.sg-name:hover {
   height: 100%;
   background: var(--gold);
 }
+.bo-grid:not(:has(> .nw-side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .bo-main {
   display: grid;
   gap: 18px;
@@ -29106,28 +29106,6 @@ button.sg-name:hover {
   display: grid;
   justify-items: start;
   min-width: 0;
-}
-.bo-next li > span {
-  display: grid;
-  min-width: 0;
-}
-.bo-next b {
-  font-weight: 600;
-}
-.bo-next small {
-  overflow: hidden;
-  font-size: max(12.5px, var(--min-text));
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bo-next .text-button {
-  color: var(--gold-text, #8a6a2f);
-  font-weight: 600;
-}
-.bo-all {
-  align-self: flex-start;
-  margin-top: 6px;
 }
 .bk-group .bucket-row {
   display: flex;

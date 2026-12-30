@@ -8,6 +8,7 @@ import { BookCover } from './BookCover'
 import { Clip, Rosette, Scrap, Tape } from './BookParts'
 import { DateSlip } from './JournalLife'
 import { Spread } from './JournalMoney'
+import { NextBook } from './NextBook'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const longDay = (key) => fmt(key, { month: 'long', day: 'numeric', year: 'numeric' })
@@ -61,7 +62,7 @@ function ReadBar({ book, onEdit, onFinish }) {
 }
 
 /** 501: this year's shelf and what is next, beside the book you are in. */
-export function ReadingPages({ books, y, readingNow, wanted, empty, onOpen, onEdit, onFinish, onAll }) {
+export function ReadingPages({ books, y, readingNow, empty, onOpen, onEdit, onFinish }) {
   // The words on the scrap are yours: from the book you are in, or the last one you finished with a note.
   const noted = readingNow.find((b) => b.notes) ?? books.filter((b) => b.status === 'finished' && b.notes).sort((a, b) => (b.finishedOn ?? '').localeCompare(a.finishedOn ?? ''))[0]
   return (
@@ -70,30 +71,9 @@ export function ReadingPages({ books, y, readingNow, wanted, empty, onOpen, onEd
       left={
         <>
           <Shelf books={books} y={y} onOpen={onOpen} />
-          <section className="jr-next" data-stays data-of="books" aria-label="Up next" data-testid="books-up-next">
-            <h2>Up next</h2>
-            {wanted.length === 0 ? (
-              <p>Books you want to read wait here.</p>
-            ) : (
-              <ul>
-                {wanted.map((b) => (
-                  <li key={b.id}>
-                    <button type="button" className="jr-cover" onClick={() => onOpen(b.id)} aria-label={`Open ${b.title}`}>
-                      <Cover book={b} />
-                    </button>
-                    <button type="button" className="button jr-start" onClick={() => onEdit(b.id, { status: 'reading', progress: 0 })} aria-label={`Start reading ${b.title}`}>
-                      Start
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {wanted.length > 6 && (
-              <button type="button" className="text-button" onClick={() => onAll('want')}>
-                See all {wanted.length}
-              </button>
-            )}
-          </section>
+          <div className="jr-next" data-stays data-whole>
+            {books.length > 0 && <NextBook books={books} look="journal" onEdit={onEdit} onOpen={(b) => onOpen(b.id)} />}
+          </div>
         </>
       }
       right={
@@ -102,7 +82,7 @@ export function ReadingPages({ books, y, readingNow, wanted, empty, onOpen, onEd
           {!empty && readingNow.length === 0 && (
             <section className="jr-card" aria-label="Reading now" data-testid="reading-now">
               <small className="jr-tag">Reading now</small>
-              <p className="jr-none">Nothing open right now. Press Start under a book to begin it.</p>
+              <p className="jr-none">Nothing open right now. Press Start reading on the book you want to begin.</p>
             </section>
           )}
           <div className="jr-desk">

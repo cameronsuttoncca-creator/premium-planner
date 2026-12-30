@@ -3038,7 +3038,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 57)
+  assert.equal((await stored()).version, 58)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10234,7 +10234,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 57)
+  assert.equal((await stored()).version, 58)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10529,7 +10529,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 57)
+  assert.equal(saved.version, 58)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10606,7 +10606,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 57)
+  assert.equal(saved.version, 58)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -14718,6 +14718,143 @@ await step('JARVIS (Step 277): with full access it reads notes and spending, loo
     talkingFreely(claude, (t) => all(t, 'phone'), { jarvis: FULL, more, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
     talkingFreely(claude, (t) => all(t, 'book'), { jarvis: FULL, more, journal: true, viewport: { width: 1180, height: 820 } }),
   ])
+})
+
+await step('Books (Step 282): what to read next names one book and why, on a computer, a phone and in the Heirloom', async () => {
+  const at = (n) => `2028-01-${String(n).padStart(2, '0')}`
+  const book = (id, title, status, more = {}) => ({ id, title, author: 'Test Author', status, progress: 0, rating: null, finishedOn: null, notes: '', isbn: '', cover: '', genre: 'Mystery', pages: 300, skip: false, createdAt: `${at(1)}T12:00:00.000Z`, ...more })
+  const items = [
+    book('d1', 'First Light (Harbour Lights, #1)', 'finished', { rating: 5, finishedOn: at(20) }),
+    ...[2, 3, 4].map((n) => book(`d${n}`, `Test Case ${n}`, 'finished', { author: `Writer ${n}`, rating: 4, finishedOn: at(n) })),
+    book('w1', 'Low Tide (Harbour Lights, #2)', 'want', { pages: 640 }),
+    book('w2', 'High Water (Harbour Lights, #3)', 'want'),
+    book('w3', 'Slim Test', 'want', { author: 'New One', pages: 140 }),
+    book('w4', 'Test Stars', 'want', { author: 'New Two', genre: 'Science', createdAt: '2020-03-05T12:00:00.000Z' }),
+    book('w5', 'Plain Test', 'want', { author: 'New Three', genre: '', pages: null }),
+  ]
+  const open = async (options, { journal = false, books = items } = {}) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 820 }, ...options })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`next book: ${e.message}`))
+    await p.route(/openlibrary\.org/, (route) => route.fulfill({ status: 404, body: '' }).catch(() => {}))
+    await p.clock.setFixedTime(new Date('2028-02-10T12:00:00'))
+    await p.addInitScript(([d, j]) => {
+      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+      if (j) localStorage.setItem('premium-planner:journal-look', 'on')
+      sessionStorage.setItem('seeded', '1')
+    }, [JSON.stringify({ version: 57, settings: { name: 'Test', backupAuto: false, look: 'wealth' }, tasks: [], projects: [], books: { items: books, goals: { 2028: 12 }, days: [] } }), journal])
+    await p.goto(URL)
+    const next = p.locator('.main:not(.is-picture)').getByTestId('next-book')
+    return {
+      own, p, next,
+      title: async (want) => next.getByTestId('next-title').filter({ hasText: new RegExp(`^${want}$`) }).waitFor(),
+      kept: (id, more) => p.waitForFunction(([id, more]) => {
+        const b = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).books.items.find((x) => x.id === id)
+        return Object.entries(more).every(([k, v]) => b[k] === v)
+      }, [id, more]),
+      fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+    }
+  }
+
+  const computer = async () => {
+    const { own, p, next, title, kept, fits } = await open()
+    try {
+      await nav('Books', p)
+      await title('Low Tide')
+      assert.deepEqual(await next.locator('.nb-by span').allTextContents(), ['Test Author', 'Harbour Lights, book 2', '640 pages'])
+      assert.deepEqual(await next.locator('.nb-why li').allTextContents(), ['It’s book 2 of Harbour Lights. You gave book 1 five stars.', '4 of your last 4 books were mystery.', 'But: It’s long: 640 pages. Your recent books run about 300.'])
+      assert.deepEqual((await next.locator('.nb-others b').allTextContents()).sort(), ['Plain Test', 'Slim Test', 'Test Stars'])
+      await fits()
+      await p.screenshot({ path: `${OUT}/282-next-book.png` })
+      // Another; one from the side; and each way of choosing.
+      await next.getByRole('button', { name: 'Show another' }).click()
+      await title('Slim Test')
+      await next.getByRole('button', { name: 'Show Test Stars' }).click()
+      await title('Test Stars')
+      for (const [way, first] of [['Something short', 'Slim Test'], ['A change', 'Test Stars'], ['Waiting longest', 'Test Stars'], ['Best match', 'Low Tide']]) {
+        await next.getByRole('button', { name: way }).click()
+        await title(first)
+        assert.equal(await next.getByRole('button', { name: way }).getAttribute('aria-pressed'), 'true')
+      }
+      // Not for me: it stays on the list and isn't suggested, and it can be taken back here or in its form.
+      await next.getByRole('button', { name: 'Not for me: Low Tide' }).click()
+      await kept('w1', { skip: true, status: 'want' })
+      await next.getByText('Low Tide won’t be suggested again. It’s still on your list.').waitFor()
+      await next.getByRole('button', { name: 'Undo' }).click()
+      await title('Low Tide')
+      await kept('w1', { skip: false })
+      await next.getByRole('button', { name: 'Not for me: Low Tide' }).click()
+      await title('Slim Test')
+      await p.getByTestId('book-row').getByRole('button', { name: 'Low Tide' }).click()
+      const form = p.getByTestId('book-form')
+      assert.ok(await form.getByLabel('Don’t suggest this one').isChecked())
+      await form.getByLabel('Don’t suggest this one').uncheck()
+      await form.getByLabel('Pages (optional)').fill('0')
+      await form.getByRole('button', { name: 'Save' }).click()
+      await form.getByText('Pages must be a whole number from 1 to 9999.').waitFor()
+      await form.getByLabel('Pages (optional)').fill('310')
+      await form.getByLabel('Genre (optional)').fill('Sea stories')
+      await form.getByRole('button', { name: 'Save' }).click()
+      await kept('w1', { skip: false, pages: 310, genre: 'Sea stories' })
+      // Start reading it: the next one is up, and Undo puts it back.
+      await next.getByRole('button', { name: 'Best match' }).click()
+      await title('Low Tide')
+      await next.getByRole('button', { name: 'Start reading Low Tide' }).click()
+      await kept('w1', { status: 'reading' })
+      await p.getByTestId('reading-now').getByText('Low Tide').waitFor()
+      await title('High Water')
+      assert.match(await next.locator('.nb-why li').first().textContent(), /^It’s book 3 of Harbour Lights\./)
+      await next.getByRole('button', { name: 'Undo' }).click()
+      await kept('w1', { status: 'want' })
+      await title('Low Tide')
+    } finally {
+      await own.close()
+    }
+  }
+
+  const phone = async (journal) => {
+    const { own, p, next, title, kept, fits } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, { journal })
+    try {
+      await p.getByRole('button', { name: 'Life', exact: true }).last().click()
+      await p.getByRole('button', { name: 'Books', exact: true }).first().click()
+      await title('Low Tide')
+      await p.getByText('You aren’t reading anything right now.').waitFor()
+      await fits()
+      await p.screenshot({ path: `${OUT}/282-next-book-phone${journal ? '-heirloom' : ''}.png`, fullPage: true })
+      await next.getByRole('button', { name: 'Start reading Low Tide' }).click()
+      await kept('w1', { status: 'reading' })
+      await p.getByTestId('book-row').getByText('Low Tide').waitFor()
+      await p.getByRole('tab', { name: /^Want/ }).click()
+      await next.waitFor({ state: 'detached' })
+    } finally {
+      await own.close()
+    }
+  }
+
+  // In the book it lies under the shelf, whole and on its own page, with a year of many books above it too.
+  const heirloom = async (viewport, more) => {
+    const many = Array.from({ length: more }, (_, n) => book(`m${n}`, `Shelf Test ${n}`, 'finished', { author: `Shelf ${n}`, rating: 4, finishedOn: at(1) }))
+    const { own, p, next, title, kept } = await open({ viewport }, { journal: true, books: [...items, ...many] })
+    try {
+      await bookPage(501, p)
+      await title('Low Tide')
+      const box = await next.locator('.nb-card').boundingBox()
+      const page = await p.locator('.jr-shelf').boundingBox()
+      assert.ok(await next.locator('.nb-card').isVisible(), 'the card is on the page, not on a note')
+      assert.ok(box.y > page.y + page.height - 1 && box.y + box.height < viewport.height - 40, 'under the shelf and above the foot of the page')
+      assert.ok(box.x + box.width < viewport.width / 2, 'not across the fold')
+      await p.screenshot({ path: `${OUT}/282-next-book-heirloom-${viewport.width}-${more}.png` })
+      await next.getByRole('button', { name: 'Show another' }).click()
+      await title('Slim Test')
+      await next.getByRole('button', { name: 'Start reading Slim Test' }).click()
+      await kept('w3', { status: 'reading' })
+      await p.getByTestId('reading-now').getByText('Slim Test').waitFor()
+    } finally {
+      await own.close()
+    }
+  }
+  await Promise.all([computer(), phone(false), phone(true), heirloom({ width: 1280, height: 820 }, 0), heirloom({ width: 1280, height: 820 }, 14), heirloom({ width: 1024, height: 768 }, 14)])
 })
 
 await step('No errors in the browser console', async () => {
