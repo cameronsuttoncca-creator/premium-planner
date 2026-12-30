@@ -657,9 +657,6 @@ export function usePlannerData() {
   // ---------- Budget ----------
   const updateBudget = useCallback((fn) => setData((d) => ({ ...d, budget: fn(d.budget) })), [])
 
-  /** The Bank feed page (Step 276): each change is a function from the budget to the budget (lib/bankFeed/desk.js). */
-  const changeBankFeed = updateBudget
-
   const setPlanned = useCallback(
     (month, categoryId, amount) => updateBudget((b) => budgetRules.setPlanned(b, month, categoryId, amount, todayKey().slice(0, 7))),
     [updateBudget],
@@ -945,7 +942,6 @@ export function usePlannerData() {
     moneyPlans,
     deleteTransaction,
     addBankTransactions,
-    changeBankFeed,
     connectSheet,
     disconnectSheet,
     reconnectSheet,

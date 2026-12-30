@@ -9,7 +9,6 @@
 //   and reduces the total). Income entries are income. Transfers are ignored.
 //   Each import replaces the previous one.
 
-import { bankLink, normalizeFeed } from './bankFeed/saved'
 import { normalizeStoreRules } from './storeRules'
 import { normalizeAmount, parseSignedAmount } from './money'
 
@@ -107,8 +106,6 @@ function normalizeTransaction(t) {
     ...(typeof t.bankText === 'string' && t.bankText ? { bankText: t.bankText.slice(0, 120) } : {}),
     ...(t.bankText && isValidDateKey(t.bankDate) && t.bankDate !== t.date ? { bankDate: t.bankDate } : {}),
     ...(typeof t.billPayment === 'string' && t.billPayment ? { billPayment: t.billPayment } : {}),
-    // Step 276: what ties it to the bank feed.
-    ...bankLink(t),
     // Step 207: a spreadsheet row you changed in the app: reading the spreadsheet again leaves it alone.
     ...(t.edited === true && (t.origin ?? 'sheet') === 'sheet' ? { edited: true } : {}),
   }
@@ -157,7 +154,6 @@ export function normalizeBudget(raw) {
     }
   }
   const chargesOk = normalizeChargesOk(raw.chargesOk)
-  const bankFeed = normalizeFeed(raw.bankFeed)
   const sheetDeleted = [...new Set((Array.isArray(raw.sheetDeleted) ? raw.sheetDeleted : []).filter((x) => typeof x === 'string' && x))].slice(-2000)
   return {
     categories: Array.isArray(raw.categories) ? categories : defaultBudgetCategories(),
@@ -167,8 +163,6 @@ export function normalizeBudget(raw) {
     ...(sheetDeleted.length ? { sheetDeleted } : {}),
     // Step 212: charge alerts you've dealt with (lib/chargeAlerts.js).
     ...(chargesOk.length ? { chargesOk } : {}),
-    // Step 276: the bank feed (bankFeed/saved.js), only there once it's on.
-    ...(bankFeed ? { bankFeed } : {}),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
     // Step 127: store rules ("Kroger → Groceries, Card A"), see lib/storeRules.js.
@@ -546,7 +540,7 @@ function sheetRows(budget, rows) {
       const old = had.get(t.id)
       if (old?.edited) return old
       const { bankText, bankDate, billPayment } = old ?? {}
-      return { ...t, origin: 'sheet', ...(bankText ? { bankText } : {}), ...(bankDate ? { bankDate } : {}), ...(billPayment ? { billPayment } : {}), ...bankLink(old) }
+      return { ...t, origin: 'sheet', ...(bankText ? { bankText } : {}), ...(bankDate ? { bankDate } : {}), ...(billPayment ? { billPayment } : {}) }
     })
   const twins = alreadyInApp(read, budget.transactions.filter(inApp))
   return twins.size ? read.filter((t) => !twins.has(t.id)) : read
