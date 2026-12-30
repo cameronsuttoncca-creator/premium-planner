@@ -14,7 +14,7 @@ import { endTimeOf, formatTime } from '../time'
 const LOOK_AHEAD = 30
 const SOON = 180 // minutes
 const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** "3 PM", "3:30 PM". */
 export const sayTime = (t) => formatTime(t).replace(':00', '')
@@ -34,14 +34,14 @@ export function sayDay(day, today) {
   return `on ${fromDateKey(day).toLocaleDateString('en-US', away < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric' })}`
 }
 
-const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 export const someOf = (names, most = 3) => (names.length > most ? listed([...names.slice(0, most - 1), `${names.length - most + 1} more`]) : listed(names))
 
 /** An amount in a title is shown, never said out loud. */
 export const quiet = (text) => text.replace(/[$€£¥]\s*\d[\d,]*(\.\d+)?|\d[\d,]*(\.\d+)?\s*(dollars?|bucks|usd)\b/gi, 'an amount')
 
 /** Everything with a time today, earliest first: { title, at, end }. `done` ones are left out. */
-function timedToday({ tasks, calendar }, today) {
+export function timedToday({ tasks, calendar }, today) {
   const events = new Map((calendar?.events ?? []).map((e) => [e.id, e]))
   return [
     ...tasks.filter((t) => isOpen(t) && t.status !== 'waiting' && t.dueDate === today && t.time).map((t) => ({ title: t.title, at: t.time, end: t.duration ? endTimeOf(t.time, t.duration) : null, task: true })),
@@ -62,11 +62,12 @@ function firstAhead({ tasks, calendar, dates }, today) {
   return found.sort((a, b) => a.day.localeCompare(b.day) || (a.at ?? '99').localeCompare(b.at ?? '99'))[0] ?? null
 }
 
-/** Today's part of the Air Force plan, by name. */
-function studyLeft(airforce, today) {
-  if (!airforce?.start) return []
+/** Today's part of the Air Force plan, by name: { left, done }. */
+export function studyToday(airforce, today) {
+  if (!airforce?.start) return { left: [], done: [] }
   const af = carryOver(airforce)
-  return homeToday(af, schedule(af, today), today).left.map(homeName)
+  const plan = schedule(af, today)
+  return { left: homeToday(af, plan, today).left.map(homeName), done: (plan.days.get(today) ?? []).filter((e) => e.done).map(homeName) }
 }
 
 /** { say: [sentences], panel: { title, rows: [[name, detail]] } } */
@@ -80,7 +81,7 @@ export function whatsNext(data, now = new Date()) {
   const { overdue, dueToday } = getTodayGroups(data.tasks, today)
   // Timed tasks whose time has gone by are still to do.
   const missed = timed.filter((x) => x.task && x.at < clock && x !== during)
-  const anytime = [...missed.map((x) => x.title), ...dueToday.filter((t) => !t.time).map((t) => t.title), ...studyLeft(data.airforce, today)]
+  const anytime = [...missed.map((x) => x.title), ...dueToday.filter((t) => !t.time).map((t) => t.title), ...studyToday(data.airforce, today).left]
 
   const say = []
   if (during) say.push(`You are in the middle of ${during.title}, until ${sayTime(during.end)}.`)

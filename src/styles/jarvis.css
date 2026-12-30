@@ -188,8 +188,10 @@
   flex: 0 1 380px;
   order: 1;
   box-sizing: border-box;
+  position: relative; /* its parts are scrolled to by where they are in it */
   max-height: 100%;
   overflow-y: auto;
+  scrollbar-color: rgba(var(--jv), 0.4) transparent;
   padding: 16px 20px;
   border: 1px solid rgba(var(--jv), 0.45);
   border-radius: 4px;
@@ -203,6 +205,20 @@
   font: 600 13px/1.4 var(--font);
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+.jv-panel div + div {
+  margin-top: 16px;
+}
+.jv-panel h2,
+.jv-panel li {
+  transition: color 0.3s, text-shadow 0.3s;
+}
+.jv-panel .is-lit h2 {
+  text-shadow: 0 0 12px rgba(var(--jv), 0.9);
+}
+.jv-panel .is-lit li {
+  color: #fff;
+  text-shadow: 0 0 10px rgba(var(--jv), 0.55);
 }
 .jv-panel ul {
   margin: 0;
@@ -218,11 +234,13 @@
   font-size: 16px;
 }
 .jv-panel li span {
+  flex: 1 1 45%;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .jv-panel li b {
-  flex: none;
+  flex: 0 1 auto;
+  text-align: right;
   color: rgb(var(--jv));
   font-weight: 500;
 }
@@ -396,6 +414,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 20px;
+}
+.jv-set-parts {
+  flex-wrap: wrap;
 }
 .jv-set-voice select {
   max-width: 100%;

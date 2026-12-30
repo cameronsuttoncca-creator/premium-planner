@@ -113,6 +113,13 @@ export function moveTaskTo(tasks, id, dateKey, now = new Date()) {
   })
 }
 
+/** Move several tasks at once (Step 269): [{ id, from, to }]. One that is no longer open, or no longer on `from`, is left alone. */
+export const moveTasks = (tasks, moves, now = new Date()) =>
+  moves.reduce((list, { id, from, to }) => (list.find((t) => t.id === id)?.dueDate === from ? moveTaskTo(list, id, to, now) : list), tasks)
+
+/** Of some moves, the ones that can still be undone: the task is open, and still on the day it was moved to. */
+export const undoable = (tasks, moves) => moves.filter((m) => tasks.some((t) => t.id === m.id && t.dueDate === m.to && isOpen(t)))
+
 /**
  * The summary row above the calendar on a computer: for the days shown (`keys`), how many
  * tasks, how many done, how many overdue, minutes planned (repeat previews count, as in the

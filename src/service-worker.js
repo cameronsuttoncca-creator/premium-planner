@@ -106,10 +106,10 @@ self.addEventListener('push', (event) => {
   event.waitUntil(show())
 })
 
-// Tapping one opens Today (or your balances, when that's all it was about), in the window that's already open if there is one.
+// Tapping one opens Today (or your balances, when that's all it was about; the morning summary says it's that one, for JARVIS), in the window that's already open if there is one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const page = event.notification.data === 'balances' ? 'balances' : 'today'
+  const page = event.notification.data === 'balances' ? 'balances' : event.notification.tag.startsWith('day-') ? 'morning' : 'today'
   const open = async () => {
     const [win] = await self.clients.matchAll({ type: 'window' })
     if (!win) return self.clients.openWindow(new URL(`./?open=${page}`, self.registration.scope).href)

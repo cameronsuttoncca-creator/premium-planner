@@ -8,34 +8,40 @@ import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/j
 import { setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
-import { pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
+import { allowVoice, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
 import { ArrowIcon, CloseIcon, GearIcon } from '../Icons'
 import { MicIcon } from './JarvisButton'
 
 const PHASES = { waking: 'Waking', ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', closing: 'Closing' }
-const TRY = ['next', 'open', 'help'].map((id) => COMMANDS.find((c) => c.id === id).examples[0])
+/** What to offer while it waits: the briefing before noon, the wrap-up from 5 PM. */
+const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', 'open', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 const stillHere = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled])'
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]'
 
 /**
- * read(): { data, places, name } as they are at that moment. onGo(view) opens a page, onSearch(words) looks
- * something up, onClose() when it has closed.
+ * read(): { data, places, name, last } as they are at that moment. onGo(view) opens a page, onSearch(words) looks
+ * something up, onClose() when it has closed. onChange({ moves }) moves tasks, and onUndo(moves) puts them back.
+ * start: something to answer as soon as it wakes ("Good morning", from the morning reminder), or null.
  */
-export function Jarvis({ read, onGo, onSearch, onClose }) {
+export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start = null }) {
   const prefs = useJarvisPrefs()
   const [still] = useState(stillHere)
   const [phase, setPhase] = useState('waking')
   const [you, setYou] = useState('')
-  const [words, setWords] = useState([]) // the answer, a word at a time
+  const [saying, setSaying] = useState([]) // the answer, sentence by sentence
   const [lit, setLit] = useState(-1)
-  const [shown, setShown] = useState(null) // what the answer shows beside it: { panel, choices, lookUp }
+  const [shown, setShown] = useState(null) // what the answer shows beside it: { panel, about, choices, lookUp, offer, change }
   const [problem, setProblem] = useState('')
   const [askEars, setAskEars] = useState(null) // before the microphone is first used: 'yes' | 'after a download' | 'no'
   const [drawn, setDrawn] = useState(true)
   const [typed, setTyped] = useState('')
+  const [waiting, setWaiting] = useState(null) // `start`, when the browser wants a tap before it may speak
+  const [suggestions] = useState(() => tryNow(new Date().getHours()))
 
   const box = useRef(null)
+  const list = useRef(null)
+  const offer = useRef(null) // what the last answer offered to do
   const holder = useRef(null)
   const target = useRef(null)
   const input = useRef(null)
@@ -44,9 +50,9 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
   const ears = useRef(null) // what's being heard
   const job = useRef(0) // goes up when something new starts, so what was going on knows to stop
   const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
-  const now = useRef({ prefs, read, onGo, onSearch, onClose })
+  const now = useRef({ prefs, read, onGo, onSearch, onClose, onChange, onUndo, start })
   useEffect(() => {
-    now.current = { prefs, read, onGo, onSearch, onClose }
+    now.current = { prefs, read, onGo, onSearch, onClose, onChange, onUndo, start }
   })
 
   const become = useCallback((next) => {
@@ -86,7 +92,7 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
   /** Say it (or only show it), lighting each word as it's reached. False when something else took over. */
   const say = async (sentences, mine) => {
     const p = now.current.prefs
-    setWords(sentences.flatMap((s) => s.split(/\s+/)))
+    setSaying(sentences)
     setLit(-1)
     become('speaking')
     const speaking = speak(sentences, {
@@ -110,14 +116,18 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
   const respond = async (said) => {
     const mine = quieten()
     setYou(said)
-    setWords([])
+    setSaying([])
     setShown(null)
+    setWaiting(null)
     setProblem('')
     setAskEars(null)
     become('thinking')
     await wait(still ? 0 : 450)
     if (mine !== job.current) return
-    const out = answer(said, { ...now.current.read(), now: new Date() })
+    const out = answer(said, { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, offer: offer.current })
+    offer.current = out.offer ?? null
+    if (out.change) now.current.onChange(out.change)
+    if (out.undo) now.current.onUndo(out.undo)
     sound('ok')
     setShown(out)
     if (!(await say(out.say, mine))) return
@@ -130,8 +140,9 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
   const hear = async (how) => {
     const mine = quieten()
     setYou('')
-    setWords([])
+    setSaying([])
     setShown(null)
+    setWaiting(null)
     setProblem('')
     setAskEars(null)
     become('listening')
@@ -151,6 +162,12 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
     setProblem(EAR_PROBLEMS[why] ?? 'That didn’t work. You can try again, or type instead.')
   }
 
+  /** Tapped to hear what it was opened for. */
+  const begin = () => {
+    if (!prefs.mute) allowVoice()
+    respond(waiting)
+  }
+
   /** The sphere and the microphone button: stop, or listen. */
   const tapped = async () => {
     if (phase === 'closing' || phase === 'waking') return
@@ -161,6 +178,7 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
       become('ready')
       return
     }
+    if (waiting) return begin()
     if (!canHear()) return input.current?.focus()
     if (prefs.ears) return hear(prefs.ears)
     const mine = quieten()
@@ -191,7 +209,15 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
     sound('wake')
     await (sphere.current?.wake() ?? wait(still ? 0 : 300))
     if (mine !== job.current) return
-    const { ears: on } = now.current.prefs
+    const { ears: on, mute } = now.current.prefs
+    const { start: ask } = now.current
+    if (ask) {
+      // A browser only lets a page speak once it's been tapped, and nothing is read out where you can't see it.
+      const ready = document.visibilityState !== 'hidden' && !box.current?.closest('[inert]') && (mute || navigator.userActivation?.hasBeenActive)
+      if (ready) return respond(ask)
+      setWaiting(ask)
+      return become('ready')
+    }
     if (on && canHear()) hear(on)
     else become('ready')
   }
@@ -251,7 +277,19 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [close, closing])
 
-  const { panel, choices, lookUp } = shown ?? {}
+  const { panel, about, choices, lookUp, change } = shown ?? {}
+  // A briefing shows the sentence it's at, with its part of the list lit up beside it; the list has all of it.
+  const ends = saying.reduce((all, s) => [...all, (all.at(-1) ?? 0) + s.split(/\s+/).length], [])
+  const at = Math.max(0, ends.findIndex((end) => lit < end))
+  const current = lit >= (ends.at(-1) ?? 0) ? saying.length - 1 : at
+  const first = about ? (ends[current - 1] ?? 0) : 0
+  const words = (about ? (saying[current] ?? '') : saying.join(' ')).split(/\s+/).filter(Boolean)
+  const lighting = about && phase === 'speaking' ? about[current] : null
+  useEffect(() => {
+    if (!lighting) return
+    const group = list.current?.querySelector(`[data-group="${lighting}"]`)
+    if (group) list.current.scrollTo({ top: group.offsetTop - list.current.clientHeight / 4, behavior: still ? 'auto' : 'smooth' })
+  }, [lighting, still])
   const label = phase === 'listening' ? 'Stop listening' : phase === 'speaking' || phase === 'thinking' ? 'Stop' : canHear() ? 'Talk to JARVIS' : 'Type to JARVIS'
   return (
     <div ref={box} className={`jv is-${phase} is-${prefs.colour} ${panel ? 'has-panel' : ''} ${drawn ? '' : 'is-plain'}`} role="dialog" aria-modal="true" aria-label="JARVIS" tabIndex={-1} data-testid="jarvis" data-phase={phase}>
@@ -270,16 +308,20 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
 
       <div className="jv-stage">
         {panel && (
-          <section className="jv-panel" aria-label={panel.title} data-testid="jarvis-panel">
-            <h2>{panel.title}</h2>
-            <ul>
-              {panel.rows.map(([name, detail], i) => (
-                <li key={i}>
-                  <span>{name}</span>
-                  {detail && <b>{detail}</b>}
-                </li>
-              ))}
-            </ul>
+          <section ref={list} className="jv-panel" aria-label={panel.title} tabIndex={0} data-testid="jarvis-panel">
+            {(panel.groups ?? [{ id: 'all', title: panel.title, rows: panel.rows }]).map((g) => (
+              <div key={g.id} className={lighting === g.id ? 'is-lit' : ''} data-group={g.id}>
+                <h2>{g.title}</h2>
+                <ul>
+                  {g.rows.map(([name, detail], i) => (
+                    <li key={i}>
+                      <span>{name}</span>
+                      {detail && <b>{detail}</b>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </section>
         )}
         <button type="button" ref={target} className="jv-sphere" onClick={tapped} aria-label={label} />
@@ -289,7 +331,7 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
         {you && <p className="jv-you">“{you}”</p>}
         <p className="jv-say" role="status" data-testid="jarvis-says">
           {words.map((w, i) => (
-            <span key={i} className={i <= lit ? 'is-lit' : ''}>
+            <span key={i} className={first + i <= lit ? 'is-lit' : ''}>
               {w}{' '}
             </span>
           ))}
@@ -326,6 +368,30 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
             )}
           </div>
         )}
+        {(shown?.offer || change || waiting) && phase !== 'thinking' && phase !== 'waking' && (
+          <div className="jv-choices">
+            {waiting && (
+              <button type="button" className="jv-main" onClick={begin}>
+                Hear your briefing
+              </button>
+            )}
+            {shown?.offer && (
+              <>
+                <button type="button" className="jv-main" onClick={() => respond('Yes, move them')}>
+                  Move to tomorrow
+                </button>
+                <button type="button" onClick={() => respond('No, leave them')}>
+                  Leave them
+                </button>
+              </>
+            )}
+            {change && (
+              <button type="button" onClick={() => respond('Undo that')}>
+                Undo
+              </button>
+            )}
+          </div>
+        )}
         {(choices || lookUp) && phase !== 'thinking' && (
           <div className="jv-choices">
             {choices?.map((c) => (
@@ -340,9 +406,9 @@ export function Jarvis({ read, onGo, onSearch, onClose }) {
             )}
           </div>
         )}
-        {phase === 'ready' && !words.length && !askEars && !problem && (
+        {phase === 'ready' && !words.length && !askEars && !problem && !waiting && (
           <div className="jv-choices" data-testid="jarvis-try">
-            {TRY.map((t) => (
+            {suggestions.map((t) => (
               <button key={t} type="button" onClick={() => respond(t)}>
                 {t}
               </button>

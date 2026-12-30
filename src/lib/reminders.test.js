@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createTask } from './tasks'
 import { lockNote, newReminders, normalizeReminders, planReminders } from './reminders'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
-import { takeOpen } from './launch'
+import { REMINDER_PAGES, takeOpen } from './launch'
 
 const now = new Date(2026, 11, 24, 7, 0) // Thu, Dec 24, 7:00 AM
 const prefs = { ...newReminders(), morningAt: '07:30' }
@@ -111,7 +111,10 @@ describe('hiding, locking and saving', () => {
     const win = { location: { href: 'https://a.test/?open=today' }, history: { state: null, replaceState: (_s, _t, to) => (win.location.href = to) } }
     expect([takeOpen(win), win.location.href, takeOpen(win)]).toEqual(['today', 'https://a.test/', null])
     win.location.href = 'https://a.test/?open=balances'
-    expect(takeOpen(win)).toBe('networth')
+    expect(takeOpen(win)).toBe('balances')
+    win.location.href = 'https://a.test/?open=morning'
+    expect(takeOpen(win)).toBe('morning')
+    expect(REMINDER_PAGES).toEqual({ today: 'today', balances: 'networth', morning: 'today' })
     win.location.href = 'https://a.test/?open=constructor'
     expect(takeOpen(win)).toBe(null)
   })

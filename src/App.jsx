@@ -11,6 +11,7 @@ import { JarvisButton } from './components/jarvis/JarvisButton'
 import { JarvisRows } from './components/jarvis/JarvisSettings'
 import { PAGES } from './components/pages'
 import { callName, useJarvisPrefs } from './lib/jarvis/prefs'
+import { undoable } from './lib/planner'
 import { allowVoice } from './lib/jarvis/voice'
 import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
@@ -183,12 +184,13 @@ export default function App() {
 
   // Step 268: JARVIS, over whatever page you're on.
   const jarvis = useJarvisPrefs()
-  const [jarvisOpen, setJarvisOpen] = useState(false)
+  const [jarvisOpen, setJarvisOpen] = useState(null) // null, or { start: what to answer first }
+  const jarvisLast = useRef([]) // Step 269: the tasks it moved last, so "undo that" works after it's closed too
   const jarvisOn = useRef(jarvis.on)
   useEffect(() => {
     jarvisOn.current = jarvis.on
   }, [jarvis.on])
-  const jarvisButton = (kind) => <JarvisButton kind={kind} open={jarvisOpen} onOpen={() => setJarvisOpen(true)} />
+  const jarvisButton = (kind) => <JarvisButton kind={kind} open={Boolean(jarvisOpen)} onOpen={() => setJarvisOpen({})} />
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";
   // "N" opens the + New menu, where one more letter picks what to add; "J" wakes JARVIS. Computer only.
@@ -213,7 +215,7 @@ export default function App() {
       e.preventDefault()
       if (j) {
         allowVoice()
-        setJarvisOpen(true)
+        setJarvisOpen({})
       } else if (slash) openDeskSearchRef.current()
       else setNewOpen(true)
     }
@@ -494,11 +496,17 @@ export default function App() {
   // Step 208: a tapped reminder opens Today, unless you're in the middle of a form.
   const goTo = useRef(null)
   useEffect(() => {
-    goTo.current = (page) => page && !document.querySelector('[role="dialog"]') && selectView(page)
+    goTo.current = (asked) => {
+      const page = REMINDER_PAGES[asked]
+      if (!page || document.querySelector('[role="dialog"]')) return
+      selectView(page)
+      // Step 269: the morning summary can be read out.
+      if (asked === 'morning' && jarvis.on && jarvis.morning) setJarvisOpen({ start: 'Good morning' })
+    }
   })
   useEffect(() => {
     goTo.current(takeOpen())
-    const onMessage = (e) => goTo.current(REMINDER_PAGES[String(e.data).replace('open-', '')])
+    const onMessage = (e) => goTo.current(String(e.data).replace('open-', ''))
     navigator.serviceWorker?.addEventListener('message', onMessage)
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
   }, [])
@@ -531,14 +539,15 @@ export default function App() {
             closePalette()
             setPaying(null)
             setQuickAdd(false)
-            setJarvisOpen(false)
+            setJarvisOpen(null)
           }}
         >
         {jarvisOpen && (
           <Suspense fallback={null}>
             <Jarvis
               read={() => ({
-                data: { ...data, dates: datesShown },
+                data: dataShown,
+                last: undoable(data.tasks, jarvisLast.current).length ? undoable(data.tasks, jarvisLast.current) : null,
                 places: [...PAGES, ...data.projects.map((p) => ({ view: `project:${p.id}`, label: p.name, crumb: 'Projects', words: `${p.name} project` }))],
                 name: callName(jarvis.call, data.settings.name),
               })}
@@ -547,7 +556,16 @@ export default function App() {
                 setQuery(words)
                 selectView('search')
               }}
-              onClose={() => setJarvisOpen(false)}
+              onChange={(change) => {
+                planner.moveTasks(change.moves)
+                jarvisLast.current = change.moves
+              }}
+              onUndo={(moves) => {
+                planner.moveTasks(moves.map((m) => ({ id: m.id, from: m.to, to: m.from })))
+                jarvisLast.current = []
+              }}
+              start={jarvisOpen.start}
+              onClose={() => setJarvisOpen(null)}
             />
           </Suspense>
         )}
