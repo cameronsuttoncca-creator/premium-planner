@@ -5,8 +5,7 @@ import { NAV, navCount, navItemOf, pageTabs, sectionOf } from './nav'
 const VIEWS = {
   dashboard: ['dashboard', 'wealth', false],
   budget: ['budget', 'wealth', false],
-  transactions: ['transactions', 'wealth', true],
-  bankfeed: ['transactions', 'wealth', true],
+  transactions: ['transactions', 'wealth', false],
   bills: ['bills', 'wealth', true],
   paychecks: ['bills', 'wealth', true],
   networth: ['networth', 'wealth', true],

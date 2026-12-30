@@ -22,7 +22,7 @@ export const NAV = [
     items: [
       { id: 'dashboard', label: 'Overview', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon, WingsIcon },
-      { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon, tabs: tabs(['transactions', 'Transactions'], ['bankfeed', 'Bank feed']) },
+      { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['paychecks', 'Paychecks']) },
       { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']) },
       { id: 'whichcard', label: 'Cards', Icon: CardIcon },

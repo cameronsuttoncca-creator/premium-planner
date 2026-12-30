@@ -160,3 +160,10 @@ describe('old Study data (Step 123)', () => {
     expect(d.version).toBeGreaterThanOrEqual(30)
   })
 })
+
+it('opens what version 0.256 or 0.257 saved, without the fields of the page removed in Step 278', () => {
+  const t = { id: 't1', date: '2027-01-02', description: 'Test Diner', amount: -20, category: 'Eating out', account: 'Test Card', type: 'expense' }
+  const plain = normalizeData({ version: 57, tasks: [], budget: { transactions: [t] } })
+  expect(normalizeData({ version: 57, tasks: [], budget: { transactions: [{ ...t, bankId: 'B/1', pending: true }], bankFeed: { on: false } } })).toEqual(plain)
+  expect(plain.budget.transactions).toHaveLength(1)
+})
