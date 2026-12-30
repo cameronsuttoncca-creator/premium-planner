@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { loadAuth } from '../googleApi'
 import { serviceAddress } from '../signInService'
+import { readStream } from './stream'
 
 /** Why it didn't work: `code` is the service's own word for it. */
 export class CloudFault extends Error {
@@ -52,15 +53,37 @@ async function post(path, body, { signal, patience = 70_000 } = {}) {
   throw new CloudFault((await res.json().catch(() => ({}))).error ?? 'other')
 }
 
-/** One question to Claude: { system, tools, messages, web } → { content, stop_reason, usage }. */
-export async function askClaude(question, signal) {
-  const answer = await (await post('/jarvis/ask', question, { signal })).json()
+/**
+ * One question to Claude: { system, tools, messages, web } → { content, stop_reason, usage }.
+ * onText(content): what it has written so far. (With older code in Cloudflare, the answer comes in one go.)
+ */
+export async function askClaude(question, signal, onText) {
+  const res = await post('/jarvis/ask', { ...question, stream: true }, { signal })
+  let answer
+  if (!/event-stream/.test(res.headers.get('content-type') ?? '')) answer = await res.json()
+  else {
+    try {
+      answer = await readStream(res.body, onText)
+    } catch (e) {
+      if (signal?.aborted) throw e
+      throw new CloudFault(navigator.onLine === false ? 'offline' : 'claude-busy')
+    }
+  }
   count(answer.usage)
   return answer
 }
 
 /** One sentence in the Draco voice, as a sound file. */
 export const fetchVoice = async (text, signal) => (await post('/jarvis/speak', { text }, { signal, patience: 12_000 })).blob()
+
+const WARM_MS = 4 * 60_000 // the service remembers for five minutes that it knows you
+let warmUntil = 0
+/** JARVIS has woken: have the way there open and the pass checked before you've asked anything. Nothing else is sent. */
+export function warmUp() {
+  if (!canReach() || navigator.onLine === false || Date.now() < warmUntil) return
+  warmUntil = Date.now() + WARM_MS
+  post('/jarvis/ask', { warm: true }, { patience: 10_000 }).catch(() => {})
+}
 
 /** What's ready in Cloudflare: { talk, voice, web }, each null when it is, or why it isn't. */
 export async function readStatus() {
@@ -82,8 +105,9 @@ export async function readStatus() {
 
 export const SPENT_KEY = 'premium-planner:jarvis-spent'
 const PRICE = { input_tokens: 0.1, cache_creation_input_tokens: 0.125, cache_read_input_tokens: 0.01, output_tokens: 0.5 }
+const HOUR_MORE = 0.075 // what's kept for an hour costs this much more than the price above
 const PER_SEARCH = 0.01
-export const costOf = (usage) => Object.entries(PRICE).reduce((sum, [k, price]) => sum + ((Number(usage?.[k]) || 0) * price) / 1e6, (Number(usage?.server_tool_use?.web_search_requests) || 0) * PER_SEARCH)
+export const costOf = (usage) => Object.entries(PRICE).reduce((sum, [k, price]) => sum + ((Number(usage?.[k]) || 0) * price) / 1e6, ((Number(usage?.cache_creation?.ephemeral_1h_input_tokens) || 0) * HOUR_MORE) / 1e6 + (Number(usage?.server_tool_use?.web_search_requests) || 0) * PER_SEARCH)
 
 const monthNow = () => new Date().toISOString().slice(0, 7)
 const NONE = { month: '', asks: 0, cost: 0 }

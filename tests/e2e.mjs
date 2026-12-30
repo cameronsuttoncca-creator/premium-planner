@@ -2,6 +2,7 @@
 // like a person would. Run with: npm run build && npm run test:e2e
 // (Needs Playwright installed; used during development.)
 
+import { claudeStream } from './claudeStream.mjs'
 import { spawn } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -14335,7 +14336,7 @@ const talkingFreely = async (claude, work, options = {}) => {
     const q = JSON.parse(init.body)
     cloud.asked.push(q)
     const answer = await claude(q, cloud.asked.length)
-    return new Response(JSON.stringify(answer), { status: answer.error ? 400 : 200 })
+    return q.stream && !answer.error ? claudeStream(answer) : new Response(JSON.stringify(answer), { status: answer.error ? 400 : 200 })
   }
   const { handle } = await import('../service/worker.js')
   const serve = (request) => handle(request, env, outside)
@@ -14356,6 +14357,47 @@ const talkingFreely = async (claude, work, options = {}) => {
   })
 }
 const FREE = { free: true, voice: 'cloud:draco' }
+
+await step('JARVIS (Step 279): Claude gets the days a question is about at once, “One moment” fills a long wait, and the first sentence’s voice isn’t held up by the rest', async () => {
+  await talkingFreely(
+    async (q, n) => {
+      if (n === 2) await new Promise((done) => setTimeout(done, 3000))
+      return claudeSays('You have the dentist on Friday afternoon, and little else. Quite a restful day.')
+    },
+    async ({ p, jarvis, is, type, wake, cloud }) => {
+      const plays = () => p.evaluate(() => window.plays)
+      await p.evaluate(() => {
+        window.plays = 0
+        const { play } = HTMLMediaElement.prototype
+        HTMLMediaElement.prototype.play = function () {
+          if (this.src.startsWith('blob:')) window.plays += 1
+          return play.call(this)
+        }
+      })
+      await wake()
+      await is('ready')
+      await p.waitForFunction(async () => (await (await caches.open('jarvis-said')).keys()).length === 1)
+      assert.deepEqual(cloud.voiced, ['One moment, Sir.'], 'made when it wakes, one at a time')
+      assert.deepEqual(cloud.asked, [])
+      await type('What have I got on Friday?')
+      await jarvis.getByText('Quite a restful day.').waitFor()
+      await is('ready')
+      assert.equal(cloud.asked.length, 1)
+      assert.match(cloud.asked[0].messages.at(-1).content, /looked this up for you already.*look_at_days \{"from":"2027-03-05"/s)
+      assert.equal(await plays(), 2, 'a quick answer needs no words before it')
+      assert.equal(cloud.voiced[1], 'You have the dentist on Friday afternoon, and little else.')
+      await type('Tell me something cheerful')
+      await p.waitForFunction(() => window.plays === 3)
+      assert.equal(await jarvis.getAttribute('data-phase'), 'thinking', 'it says it while Claude is still thinking')
+      await jarvis.getByText('Quite a restful day.').waitFor()
+      await is('ready')
+      await jarvis.getByText('What Claude was given').click()
+      await jarvis.getByTestId('jarvis-sent').getByText(/^\d+\.\d s before it answered\. Claude took \d+\.\d s of that\.$/).waitFor()
+      await p.screenshot({ path: `${OUT}/278-took.png` })
+    },
+    { jarvis: FREE },
+  )
+})
 
 await step('JARVIS (Step 274): talking freely is off until it’s switched on; then Claude looks things up, offers changes, and the planner makes them after a yes', async () => {
   await talkingFreely(
