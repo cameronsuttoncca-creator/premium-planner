@@ -8,6 +8,9 @@ import { addMonths } from '../lib/budget'
 import { addDays } from '../lib/dates'
 import { CALENDAR_SCOPE, CalendarApiOff, listCalendars, listEvents } from '../lib/googleCalendar'
 import { SignInNeeded } from '../lib/googleApi'
+import { copiedAlready } from '../lib/calendarEvents'
+import { isMoneyCalendar, isMoneyEvent } from '../lib/moneyNames'
+import { hiddenCalendars } from './useHiddenCalendars'
 
 const FRESH_MS = 10 * 60 * 1000
 
@@ -63,6 +66,34 @@ export function warmUpCalendar(google, month) {
   if (!google.auth.scopes.includes(CALENDAR_SCOPE)) return forget() // signed out: drop what was read
   const t = google.getToken(CALENDAR_SCOPE)
   if (t) readQuietly(t, month)
+}
+
+/** Can Google Calendar be read here? 'ready', 'off' (your events are kept in the planner), or 'no' (not connected). */
+export const calendarReach = (google, calendar) => (calendar?.googleOff ? 'off' : google.auth.scopes.includes(CALENDAR_SCOPE) ? 'ready' : 'no')
+
+/**
+ * For JARVIS (Step 277): what's only in Google Calendar between two days, written like the planner's own events.
+ * Calendars you've unticked, and events you copied, are left out. { events, why }: why it couldn't be read.
+ */
+export async function googleBetween(google, calendar, from, to) {
+  const reach = calendarReach(google, calendar)
+  if (reach === 'off') return { events: [] } // everything is in the planner already
+  const token = reach === 'ready' ? google.getToken(CALENDAR_SCOPE) : null
+  if (!token) return { events: [], why: 'Google Calendar could not be read: they have to sign in to it again, on the Calendar page.' }
+  const months = []
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7) && months.length < 4; m = addMonths(m, 1)) months.push(m)
+  try {
+    await Promise.all(months.filter((m) => !isFresh(memory.months.get(m))).map((m) => readMonth(token, m)))
+  } catch {
+    return { events: [], why: 'Google Calendar could not be read just now.' }
+  }
+  const hidden = hiddenCalendars()
+  const isCopied = copiedAlready(calendar)
+  const names = new Map((memory.calendars ?? []).map((c) => [c.id, c.name]))
+  const events = eventsOf(months).filter((e) => e.start <= to && e.end >= from && !hidden.has(e.calendarId) && !isCopied(e.id))
+  return {
+    events: events.map((e) => ({ id: `google-${e.calendarId}-${e.id}`, google: true, title: e.title, category: null, date: e.start, endDate: e.end > e.start ? e.end : null, time: e.allDay ? null : e.startsAt.slice(11), endTime: e.until ?? null, repeat: null, money: isMoneyEvent(e.title) || isMoneyCalendar(names.get(e.calendarId)) })),
+  }
 }
 
 const NO_MONTHS = []

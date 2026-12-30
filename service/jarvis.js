@@ -12,12 +12,15 @@
 //
 // Claude is asked with plain requests instead of its own library, which would make the file that's pasted into
 // Cloudflare several times as long. What may be asked is fixed here: the model, how long an answer can be, and only
-// tools the planner runs itself, so nobody could use the key for anything bigger.
+// tools the planner runs itself, so nobody could use the key for anything bigger. The one tool that Claude's side runs
+// is searching the web (Step 277), when the planner asks for it: each search costs a cent, so those are counted too.
 
 const CLAUDE = 'https://api.anthropic.com/v1/messages'
 const MODEL = 'claude-haiku-5-5'
 const LONGEST_ANSWER = 2000 // tokens, thinking included
 const MOST_A_DAY = 300
+const MOST_SEARCHES = 60 // a day
+const WEB = { type: 'web_search_20260318', name: 'web_search', max_uses: 2, allowed_callers: ['direct'] } // straight away, with no code run on the results
 const PATIENCE_MS = 60_000
 const VOICE = '@cf/deepgram/aura-2-en'
 const SPEAKER = 'draco'
@@ -26,7 +29,7 @@ const LONGEST_SENTENCE = 1200 // letters
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** Only what Claude needs of the question, or null when it isn't one. */
-export function readQuestion({ system, tools, messages }) {
+export function readQuestion({ system, tools, messages, web }) {
   const fine =
     typeof system === 'string' &&
     Array.isArray(tools) &&
@@ -43,7 +46,7 @@ export function readQuestion({ system, tools, messages }) {
     output_config: { effort: 'low' },
     cache_control: { type: 'ephemeral' }, // the same rules and tools go along every time: that part is then cheaper
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-    tools: tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })),
+    tools: [...tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })), ...(web === true ? [WEB] : [])],
     messages: messages.map(({ role, content }) => ({ role, content })),
   }
 }
@@ -51,22 +54,20 @@ export function readQuestion({ system, tools, messages }) {
 /** Why Claude said no, in the planner's words. */
 export function whyNot(status, message = '') {
   if (/usage limits/i.test(message)) return 'spend-limit'
+  if (status === 400 && /web search/i.test(message)) return 'no-web'
   if (status === 402 || /credit balance/i.test(message)) return 'no-credit'
   if (status === 401 || status === 403) return 'wrong-key'
   if (status === 429 || status >= 500) return 'claude-busy'
   return 'claude-problem'
 }
 
-/** Counts today's questions (the day starts at midnight UTC, like Cloudflare's own limits). False when that's enough for one day. */
-async function countOne(kv, now) {
-  if (!kv) return true
-  const today = now.toISOString().slice(0, 10)
-  const was = await kv.get('asked', 'json')
-  const n = was?.day === today ? was.n : 0
-  if (n >= MOST_A_DAY) return false
-  await kv.put('asked', JSON.stringify({ day: today, n: n + 1 })).catch(() => {}) // too many at once: this one isn't counted
-  return true
+const NONE = { n: 0, web: 0 }
+/** What was asked today: { n, web }, questions and web searches. The day starts at midnight UTC, like Cloudflare's own limits. */
+async function askedToday(kv, day) {
+  const was = await kv?.get('asked', 'json')
+  return was?.day === day ? { n: was.n, web: was.web ?? 0 } : NONE
 }
+const keep = (kv, day, { n, web }) => kv?.put('asked', JSON.stringify({ day, n, web })).catch(() => {}) // too many at once: this one isn't counted
 
 /** `Refused` and `letIn(pass)` come from worker.js. */
 export async function ask(body, env, fetcher, { Refused, letIn }) {
@@ -74,7 +75,13 @@ export async function ask(body, env, fetcher, { Refused, letIn }) {
   if (!env.ANTHROPIC_API_KEY) throw new Refused(503, 'no-key')
   const question = readQuestion(body)
   if (!question) throw new Refused(400, 'bad-request')
-  if (!(await countOne(env.REMINDERS, new Date()))) throw new Refused(429, 'enough-today')
+  const day = new Date().toISOString().slice(0, 10)
+  const was = await askedToday(env.REMINDERS, day)
+  if (was.n >= MOST_A_DAY) throw new Refused(429, 'enough-today')
+  const now = { n: was.n + 1, web: was.web }
+  await keep(env.REMINDERS, day, now)
+  // Only at the start of a question: in the middle of one, Claude wants the same tools as before.
+  if (now.web >= MOST_SEARCHES && typeof question.messages.at(-1).content === 'string') question.tools = question.tools.filter((t) => t !== WEB)
   let res
   try {
     res = await fetcher(CLAUDE, {
@@ -88,6 +95,8 @@ export async function ask(body, env, fetcher, { Refused, letIn }) {
   }
   const answer = await res.json().catch(() => null)
   if (!res.ok || !Array.isArray(answer?.content)) throw new Refused(502, whyNot(res.ok ? 500 : res.status, answer?.error?.message))
+  const searches = answer.usage?.server_tool_use?.web_search_requests
+  if (searches > 0) await keep(env.REMINDERS, day, { ...now, web: now.web + searches })
   return { content: answer.content, stop_reason: answer.stop_reason, usage: answer.usage }
 }
 
@@ -108,4 +117,4 @@ export async function speak({ pass, text }, env, fetcher, { Refused, letIn }) {
 }
 
 /** For the status page. */
-export const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? 'ready' : 'no-key', voice: env.AI ? 'ready' : 'no-voice' })
+export const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? 'ready' : 'no-key', voice: env.AI ? 'ready' : 'no-voice', web: 'ready' })

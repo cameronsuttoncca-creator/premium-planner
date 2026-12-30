@@ -12,6 +12,7 @@ import { DAYS, MEALS, setPlanCell } from './recipes'
 import { followKeys } from './tripSpending'
 import { noteTitle } from './notes'
 import { formatMoney } from './money'
+import { deleteTransaction } from './transactions'
 
 export const TRASH_DAYS = 30
 const MAX_ENTRIES = 1000
@@ -52,6 +53,31 @@ export const TRASH_KINDS = {
   experience: { label: 'Experience', ...inTravel('experiences'), name: (x) => x.name },
 }
 const keyOf = (kind) => TRASH_KINDS[kind].key ?? 'id'
+
+const plainly = (d, kind, id) => {
+  const { get, set } = TRASH_KINDS[kind]
+  return set(d, get(d).filter((x) => x[keyOf(kind)] !== id))
+}
+/** What deleting one of these also changes elsewhere. Budget categories and money plans have rules of their own. */
+const outOf = {
+  /** Its tasks are kept, and become "No project". */
+  project: (d, id) => ({ ...plainly(d, 'project', id), tasks: d.tasks.map((t) => (t.projectId === id ? { ...t, projectId: null } : t)) }),
+  /** Meals that used it keep its name as plain text. */
+  recipe: (d, id) => {
+    const name = d.recipes.items.find((x) => x.id === id)?.name ?? ''
+    let { plan } = d.recipes
+    for (const day of DAYS) for (const m of MEALS) if (plan[day.id][m.id].recipeId === id) plan = setPlanCell(plan, day.id, m.id, { text: name })
+    const next = plainly(d, 'recipe', id)
+    return { ...next, recipes: { ...next.recipes, plan } }
+  },
+  transaction: (d, id) => {
+    const budget = deleteTransaction(d.budget, id)
+    const trips = followKeys(d.travel.trips, d.budget.transactions, budget.transactions)
+    return { ...d, budget, ...(trips === d.travel.trips ? {} : { travel: { ...d.travel, trips } }) }
+  },
+}
+/** The planner without one thing, by every rule for deleting it. putInTrash then puts it in the trash. */
+export const takeOut = (data, kind, id) => (outOf[kind] ?? ((d) => plainly(d, kind, id)))(data, id)
 
 /** What the delete changed besides taking the item out, for undoing it. */
 const extras = {

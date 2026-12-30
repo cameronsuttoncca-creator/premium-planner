@@ -31,11 +31,11 @@ This is separate from a Claude subscription.
 2. Open **Bindings** (it may be under **Settings**), press **Add**, choose **Workers AI**, and name it `AI` (exactly, in capitals). Press **Deploy** if it asks.
 3. Open https://planner-sign-in.cameron-sutton-cca.workers.dev. It should show all of these:
 
-   `"version":5` `"ready":true` `"jarvis":"ready"` `"voice":"ready"`
+   `"version":6` `"ready":true` `"jarvis":"ready"` `"voice":"ready"` `"web":"ready"`
 
    - `"jarvis":"no-key"`: the name in step 1 isn't exactly `ANTHROPIC_API_KEY`.
    - `"voice":"no-voice"`: the name in step 2 isn't exactly `AI`.
-   - No `jarvis` at all: the new code from Part 2 isn't in place.
+   - No `jarvis` or no `web` at all: the new code from Part 2 isn't in place.
 
 **If anything else stops working,** go back to the version before: in the Worker, open **Deployments**, find the one before the newest, and choose **Rollback**.
 
@@ -48,7 +48,13 @@ On each device where you want it:
 3. Press **Test** to hear it.
 4. Wake JARVIS and say "How does my week look?"
 
-Money and health stay out until you switch them on, just below **Talk freely**.
+Notes and journal, money, health, the web, Google Calendar and deleting are all off until you switch them on, just below **Talk freely**. **Everything** switches on all of them at once.
+
+## Searching the web
+
+This was added later (Step 277). If you set up JARVIS before that, do Part 2 once more: the page in Part 3 then shows `"version":6` and `"web":"ready"`. Your key and the voice stay as they are.
+
+Each search costs about 1 cent, from the same credit, and there can be at most 60 a day. If JARVIS says that web search is switched off, switch it on at https://platform.claude.com/settings/capabilities.
 
 ## Stopping it
 

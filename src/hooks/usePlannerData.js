@@ -22,7 +22,7 @@ import {
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import { setChargeOk as chargeOk } from '../lib/chargeAlerts'
-import { TRASH_KINDS, dropExpired, emptyTrash as emptyTrashOf, putInTrash, restoreFromTrash } from '../lib/trash'
+import { dropExpired, emptyTrash as emptyTrashOf, putInTrash, restoreFromTrash, takeOut } from '../lib/trash'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
@@ -134,15 +134,7 @@ export function usePlannerData() {
     setData((d) => putInTrash(d, remove(d), kind, at))
     setJustDeleted({ kind, at })
   }, [])
-  /** Lists that a plain filter deletes from. */
-  const trashFrom = useCallback(
-    (kind, id) =>
-      trashing(kind, (d) => {
-        const { get, set, key = 'id' } = TRASH_KINDS[kind]
-        return set(d, get(d).filter((x) => x[key] !== id))
-      }),
-    [trashing],
-  )
+  const trashFrom = useCallback((kind, id) => trashing(kind, (d) => takeOut(d, kind, id)), [trashing])
   /** Step 265: the changes Claude asked for, and undoing them. */
   const changeForClaude = useCallback((fn) => setData(fn), [])
   /** Step 270: what JARVIS was asked to change, and undoing it. */
@@ -400,19 +392,7 @@ export function usePlannerData() {
     (id, fields) => updateRecipes((r) => ({ ...r, items: r.items.map((x) => (x.id === id ? recipeRules.updateRecipe(x, fields) : x)) })),
     [updateRecipes],
   )
-  const deleteRecipe = useCallback(
-    (id) =>
-      trashing('recipe', (d) => {
-        const r = d.recipes
-        // Meal plan cells that used it keep its name as plain text.
-        const name = r.items.find((x) => x.id === id)?.name ?? ''
-        let plan = r.plan
-        for (const d of recipeRules.DAYS)
-          for (const m of recipeRules.MEALS) if (plan[d.id][m.id].recipeId === id) plan = recipeRules.setPlanCell(plan, d.id, m.id, { text: name })
-        return { ...d, recipes: { ...r, items: r.items.filter((x) => x.id !== id), plan } }
-      }),
-    [trashing],
-  )
+  const deleteRecipe = useCallback((id) => trashFrom('recipe', id), [trashFrom])
   const setMealPlanCell = useCallback((day, meal, cell) => updateRecipes((r) => ({ ...r, plan: recipeRules.setPlanCell(r.plan, day, meal, cell) })), [updateRecipes])
   const clearMealPlan = useCallback(() => updateRecipes((r) => ({ ...r, plan: recipeRules.clearPlan() })), [updateRecipes])
   const addRecipesToGrocery = useCallback(
@@ -602,13 +582,7 @@ export function usePlannerData() {
   }, [])
 
   /** Delete a project. Its tasks are kept and become "No project". */
-  const deleteProject = useCallback((id) => {
-    trashing('project', (d) => ({
-      ...d,
-      projects: d.projects.filter((p) => p.id !== id),
-      tasks: d.tasks.map((t) => (t.projectId === id ? { ...t, projectId: null } : t)),
-    }))
-  }, [trashing])
+  const deleteProject = useCallback((id) => trashFrom('project', id), [trashFrom])
 
   // ---------- Categories ----------
   const addCategory = useCallback((fields) => {
@@ -811,15 +785,7 @@ export function usePlannerData() {
     (key, tripId) => updateTravel((t) => ({ ...t, trips: spendRules.dismissKey(t.trips, key, tripId) })),
     [updateTravel],
   )
-  const deleteTransaction = useCallback(
-    (id) =>
-      trashing('transaction', (d) => {
-        const budget = txRules.deleteTransaction(d.budget, id)
-        const trips = spendRules.followKeys(d.travel.trips, d.budget.transactions, budget.transactions)
-        return { ...d, budget, ...(trips === d.travel.trips ? {} : { travel: { ...d.travel, trips } }) }
-      }),
-    [trashing],
-  )
+  const deleteTransaction = useCallback((id) => trashFrom('transaction', id), [trashFrom])
   const addBankTransactions = useCallback(
     (plan, layoutKey, layout) => updateBudget((b) => bankRules.addBankTransactions(b, plan, layoutKey, layout)),
     [updateBudget],

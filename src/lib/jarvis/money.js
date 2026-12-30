@@ -35,7 +35,7 @@ const shortDay = (day) => fromDateKey(day).toLocaleDateString('en-US', { weekday
 
 /** The budget as the money pages show it (App.jsx): worked out from your accounts and plans when money is kept in the app. */
 const views = new WeakMap()
-function moneyOf({ data, now }) {
+export function moneyOf({ data, now }) {
   if (!data.budget || data.settings?.moneySource !== 'app') return data.budget
   const today = todayKey(now)
   const was = views.get(data.budget)

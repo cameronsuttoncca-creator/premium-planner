@@ -375,6 +375,22 @@
   font-size: 15px;
   opacity: 0.85;
 }
+.jv-sources {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  max-width: 640px;
+  margin: 4px auto 0;
+  font-size: 15px;
+}
+.jv-sources a {
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .jv-sent {
   max-width: 640px;
   margin: 4px auto 0;
