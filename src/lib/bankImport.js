@@ -28,7 +28,7 @@ const MOVE_DAYS = 3
 const digits = (s) => String(s ?? '').replace(/[^0-9]+/g, ' ').trim()
 
 /** The same place in the same words. Numbers must agree when both have them: check 1001 isn't check 1002. */
-function sameText(a, b) {
+export function sameText(a, b) {
   if (lower(a) === lower(b)) return true
   if (placeKey(a) !== placeKey(b)) return false
   const [x, y] = [digits(a), digits(b)]
@@ -50,7 +50,7 @@ const PAYS = /payment|pymt|\bpmt\b|autopay|auto pay|e ?pay\b|crcardpmt/
 const CARD = /\bcard\b|cardmember|crcardpmt|capital one|\bamex\b|american express|discover|synchrony|barclaycard|\bciti\b/
 
 const accountOf = (budget, name) => (name ? (budget.accounts?.list ?? []).find((a) => lower(a.name) === lower(name)) : null)
-const isCardAccount = (budget, name) => accountOf(budget, name)?.group === 'cards'
+export const isCardAccount = (budget, name) => accountOf(budget, name)?.group === 'cards'
 
 /** Does the bank's own wording say this is a move? Returns the kind of move, or null. */
 function moveWording(budget, t) {
@@ -76,8 +76,10 @@ function moveWording(budget, t) {
  *   known     [{ id, bankText, bankDate }] rows already in the app that didn't have the bank's words yet,
  *   guessed, missing
  * }
+ * `allNew`: these rows are known not to be in the app yet (the bank feed goes by the bank's own numbers), so two
+ * that look alike are two.
  */
-export function planBankImport(budget, incoming, ordinary = new Set()) {
+export function planBankImport(budget, incoming, ordinary = new Set(), { allNew = false } = {}) {
   const used = new Set()
   const done = new Map() // row number → what it is
   const links = []
@@ -104,7 +106,7 @@ export function planBankImport(budget, incoming, ordinary = new Set()) {
   }
 
   // 1. The same row, already in the app. All rows first, so nothing below takes their match.
-  incoming.forEach((t, row) => {
+  if (!allNew) incoming.forEach((t, row) => {
     const x = nearest(t.amount, t.date, 0, (o) => sameText(o.bankText || o.description, t.description), (o) => o.bankDate || o.date)
     if (!x) return
     remember(x, t)
@@ -112,7 +114,7 @@ export function planBankImport(budget, incoming, ordinary = new Set()) {
   })
 
   // 2. One half of a move you entered yourself: that account's half is already there.
-  incoming.forEach((t, row) => {
+  if (!allNew) incoming.forEach((t, row) => {
     if (done.has(row) || !t.account) return
     const x = nearest(t.amount, t.date, MOVE_DAYS, (o) => o.type === 'transfer' && !o.bankText && o.origin !== 'bank' && lower(o.account) === lower(t.account))
     if (!x) return
