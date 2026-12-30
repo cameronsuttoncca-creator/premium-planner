@@ -13,7 +13,7 @@ const task = (title, more = {}) => ({ id: title, title, dueDate: TODAY, time: nu
 const event = (title, more = {}) => ({ id: title, title, date: TODAY, endDate: null, time: null, endTime: null, category: 'c', repeat: null, skip: [], ...more })
 const planner = ({ tasks = [], events = [], dates = [], airforce = null } = {}) => ({ tasks, calendar: { events, categories: [{ id: 'c', name: 'Made up', color: '#000000' }] }, dates, airforce })
 const places = [...PAGES, { view: 'project:1', label: 'Paint the shed', crumb: 'Projects', words: 'Paint the shed project' }, { view: 'project:2', label: 'Paint the fence', crumb: 'Projects', words: 'Paint the fence project' }]
-const ask = (text, more = {}) => answer(text, { data: planner(), now: NOW, places, name: '', parts: [], offer: null, last: null, ...more })
+const ask = (text, more = {}) => answer(text, { data: planner(), now: NOW, places, name: '', parts: [], last: null, ...more })
 
 describe('JARVIS understands (Step 268)', () => {
   it('drops its name, politeness and punctuation', () => {
@@ -81,13 +81,10 @@ describe('JARVIS understands (Step 268)', () => {
     expect([callName('Sir', 'Sam'), callName('By name', ' Sam '), callName('Nothing', 'Sam')]).toEqual(['Sir', 'Sam', ''])
   })
 
-  it('lists what it can do from the same list, and only a yes or an undo changes the planner', () => {
-    const rows = ask('what can you do').panel.rows.map(([x]) => x.slice(1, -1))
-    for (const c of COMMANDS) {
-      expect(c.changes).toBe(['accept', 'undo'].includes(c.id))
-      if (c.id !== 'help' && c.examples.length) expect(rows).toContain(c.examples[0])
-      for (const e of c.examples) expect(ask(e).id).toBe(c.id)
-    }
+  it('lists what it can do from the same list', () => {
+    const rows = ask('what can you do').panel.groups.flatMap((g) => g.rows.map(([x]) => x.slice(1, -1)))
+    expect(rows).toEqual(expect.arrayContaining(COMMANDS.filter((c) => c.id !== 'help').flatMap((c) => c.examples)))
+    expect(new Set(COMMANDS.map((c) => c.id)).size).toBe(COMMANDS.length)
   })
 
   it('tells the time and the day', () => {

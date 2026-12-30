@@ -11,7 +11,7 @@ import { JarvisButton } from './components/jarvis/JarvisButton'
 import { JarvisRows } from './components/jarvis/JarvisSettings'
 import { PAGES } from './components/pages'
 import { callName, useJarvisPrefs } from './lib/jarvis/prefs'
-import { undoable } from './lib/planner'
+import { changesBetween, makeChanges, takeBack } from './lib/jarvis/changes'
 import { allowVoice } from './lib/jarvis/voice'
 import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
@@ -185,7 +185,7 @@ export default function App() {
   // Step 268: JARVIS, over whatever page you're on.
   const jarvis = useJarvisPrefs()
   const [jarvisOpen, setJarvisOpen] = useState(null) // null, or { start: what to answer first }
-  const jarvisLast = useRef([]) // Step 269: the tasks it moved last, so "undo that" works after it's closed too
+  const jarvisDid = useRef([]) // Step 270: what it changed, newest last: { changes, back }, so "undo that" works after it's closed too
   const jarvisOn = useRef(jarvis.on)
   useEffect(() => {
     jarvisOn.current = jarvis.on
@@ -415,8 +415,27 @@ export default function App() {
   const claude = useClaude(data, google, sync, planner.changeForClaude, planner.updateSettings, claudeNews)
   // Which tab the Air Force page opens on: the calendar, unless Google's page was opened from its notes.
   const [airforceTab, setAirforceTab] = useState('calendar')
+  const [airforceAsk, setAirforceAsk] = useState(null) // Step 270: { id, n }: what JARVIS opened on the Air Force page
+  /** "workout" opens today's workout; "jobs" and the like open that part of the page. */
+  const openAirforce = (part) => {
+    setAirforceAsk({ id: part === 'workout' ? `w:${today}` : null, n: Date.now() })
+    setAirforceTab(part === 'workout' ? 'calendar' : part)
+    openPlace(inBook && part !== 'workout' ? `airforce@${part}` : 'airforce')
+  }
+  /** What "undo that" takes back: the last thing JARVIS changed that isn't all different since. */
+  const lastDone = () => {
+    while (jarvisDid.current.length) {
+      const { changes, back } = jarvisDid.current.at(-1)
+      const left = takeBack(data, changes).length
+      if (left) return { back, part: left < changes.length }
+      jarvisDid.current.pop()
+    }
+    return null
+  }
   useEffect(() => {
-    if (shownView !== 'airforce') setAirforceTab('calendar')
+    if (shownView === 'airforce') return
+    setAirforceTab('calendar')
+    setAirforceAsk(null)
   }, [shownView])
   // Step 191: back from Google's sign-in page.
   const { returned } = google
@@ -547,22 +566,25 @@ export default function App() {
             <Jarvis
               read={() => ({
                 data: dataShown,
-                last: undoable(data.tasks, jarvisLast.current).length ? undoable(data.tasks, jarvisLast.current) : null,
+                last: lastDone(),
                 places: [...PAGES, ...data.projects.map((p) => ({ view: `project:${p.id}`, label: p.name, crumb: 'Projects', words: `${p.name} project` }))],
                 name: callName(jarvis.call, data.settings.name),
               })}
-              onGo={selectView}
+              onGo={(view) => (view.startsWith('airforce:') ? openAirforce(view.slice(9)) : selectView(view))}
               onSearch={(words) => {
                 setQuery(words)
                 selectView('search')
               }}
-              onChange={(change) => {
-                planner.moveTasks(change.moves)
-                jarvisLast.current = change.moves
+              onChange={({ make, back }) => {
+                // Worked out once, on what's saved, so what's undone is exactly what was done.
+                const changes = changesBetween(data, make(data))
+                if (!changes.length) return
+                planner.changeForJarvis((d) => makeChanges(d, changes))
+                jarvisDid.current = [...jarvisDid.current, { changes, back }].slice(-20)
               }}
-              onUndo={(moves) => {
-                planner.moveTasks(moves.map((m) => ({ id: m.id, from: m.to, to: m.from })))
-                jarvisLast.current = []
+              onUndo={() => {
+                const { changes } = jarvisDid.current.pop() ?? { changes: [] }
+                planner.changeForJarvis((d) => makeChanges(d, takeBack(d, changes)))
               }}
               start={jarvisOpen.start}
               onClose={() => setJarvisOpen(null)}
@@ -1020,7 +1042,7 @@ export default function App() {
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
-          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} page={openPage} onPage={openPlace} />}
+          {shownView === 'airforce' && <AirForceView key={airforceAsk?.n} startOpen={airforceAsk?.id} data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} page={openPage} onPage={openPlace} />}
           {shownView === 'travel' && (
             <TravelView
               key={addKey('travel')}

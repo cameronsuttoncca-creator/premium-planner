@@ -88,9 +88,9 @@ function SheetButton({ af, plan, google, onChange }) {
   )
 }
 
-export function AirForceView({ data, trips = [], today, google, onChange, onToast, startTab = 'calendar', page = '', onPage }) {
+export function AirForceView({ data, trips = [], today, google, onChange, onToast, startTab = 'calendar', startOpen = null, page = '', onPage }) {
   const { shown: journal } = useJournalLook()
-  const { af, change, plan, act, on, setOpen, popups } = useAirforce({ data, today, onChange, onToast })
+  const { af, change, plan, act, on, setOpen, popups } = useAirforce({ data, today, onChange, onToast, startOpen })
   const narrow = useNarrowScreen()
   const [tabPicked, setTabPicked] = useState(startTab)
   const tab = journal ? page || 'calendar' : tabPicked

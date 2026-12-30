@@ -31,7 +31,7 @@ export function sayDay(day, today) {
   const away = daysBetween(today, day)
   if (away === 0) return 'today'
   if (away === 1) return 'tomorrow'
-  return `on ${fromDateKey(day).toLocaleDateString('en-US', away < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric' })}`
+  return `on ${fromDateKey(day).toLocaleDateString('en-US', away > 0 && away < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric', ...(Math.abs(away) > 180 && day.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) })}`
 }
 
 export const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)

@@ -1,21 +1,34 @@
-// What JARVIS understands (Step 268). Fixed rules, not AI, like the Money Vault's questions: the same words
+// What JARVIS understands (Steps 268 and 270). Fixed rules, not AI, like the Money Vault's questions: the same words
 // always do the same thing, and nothing is sent anywhere to be understood.
 //
-// Every ability is one entry in COMMANDS:
-//   id, examples   what to say to get it
-//   changes        whether it changes anything in the planner. If so its answer has `change`: { moves }, and
-//                  "undo that" answers with `undo`: the moves to take back
-//   hear(text)     what was asked, or null when it isn't this one
-//   run(asked, ctx)  the answer: { say: [sentences], about, panel, go, search, choices, close, offer, change, undo }
-//     about, offer: see briefing.js. An offer is made with a question, and only a yes right after it takes it up
-//     go: a page to open; search: words to look up; choices: [{ label, view }] when it could mean several
+// Every ability is one entry in COMMANDS; the ones about your days are in plan.js, the Air Force page in force.js,
+// and food, health, books and trips in life.js:
+//   id, group, examples   what to say to get it, and its heading under "What can you do?"
+//   changes        whether it can change anything in the planner. If so its answer has a `change` (below)
+//   days           it reads a day, so "next Friday" is asked about when that could be two days
+//   hear(t, ctx)   what was asked, or null when it isn't this one. t: small letters and no punctuation; ctx.said has both
+//   run(asked, ctx)  the answer: { say: [sentences], about, panel, go, search, choices, reply, close, lookUp, change, it, cook }
+//     go: a page to open; search: words to look up; about: see briefing.js; choices, reply: a question (see words.js)
+//     change: { make(data) → the new data, back: what to say once it's undone }. It's made in one go, and undone the
+//       same way for every command (changes.js). Several things at once are only changed after a yes, money never
+//       (that's Step 5), and nothing is ever deleted
+//     it: { kind, id }, what "it" means in the next thing said ("make it 7"); cook: the recipe being read out
+//
+// The first command that hears something answers, so the more particular ones come first.
 
-import { isSearchable, matchDestinations, simplify } from '../search'
+import { isSearchable, matchDestinations } from '../search'
 import { fromDateKey, todayKey } from '../dates'
 import { formatTime } from '../time'
 import { clockKey } from '../dashboard'
-import { eveningWrapUp, morningBriefing, movedWords } from './briefing'
-import { quiet, whatsNext } from './next'
+import { eveningWrapUp, morningBriefing } from './briefing'
+import { FORCE } from './force'
+import { LIFE } from './life'
+import { quiet, sayDay, whatsNext } from './next'
+import { PLAN } from './plan'
+import { unsureDay } from './when'
+import { chosen, plainWords, tidy } from './words'
+
+export { plainWords } from './words'
 
 /** Everyday words for pages, besides the names in the menu. */
 const PAGE_WORDS = {
@@ -45,28 +58,15 @@ const PAGE_WORDS = {
   books: 'books|reading|reading list|library',
   recipes: 'recipes|cookbook|groceries|grocery list|meal plan|kitchen',
   health: 'health|health log|workouts',
-  airforce: 'air force|study plan|asvab|jobs|job matcher',
+  airforce: 'air force|study plan|asvab',
+  'airforce:jobs': 'jobs|job matcher|air force jobs',
+  'airforce:cards': 'flashcards|flash cards',
   review: 'year in review|my year',
   settings: 'settings|preferences|options',
   'settings:jarvis': 'your settings|jarvis settings|voice settings',
   search: 'search',
 }
 const WORD_TO_VIEW = new Map(Object.entries(PAGE_WORDS).flatMap(([view, words]) => words.split('|').map((w) => [w, view])))
-
-/** What was said, without what doesn't matter: capitals, punctuation, its name and politeness. */
-export function plainWords(text) {
-  let t = simplify(text ?? '')
-    .replace(/[’‘]/g, "'")
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9' ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  for (let was = null; was !== t; ) {
-    was = t
-    t = t.replace(/^(hey|hi|hello|ok|okay|yo) jarvis\b ?|^jarvis\b ?|^(please|could you|would you|will you|can you|i want to|i'd like to|let's) (?=\w)| (jarvis|please)$/g, '').trim()
-  }
-  return t
-}
 
 /** The page meant by some words: { view, label }, or { choices } when it could be several, or null. */
 export function findPage(words, places) {
@@ -84,31 +84,31 @@ export function findPage(words, places) {
 
 const OPEN = /^(?:open(?: up)?|go to|go|show(?: me)?|take me to|bring up|pull up|switch to|see) (.+)$/
 
-const YES = /^(yes|yes do|yep|yeah|sure|ok|okay|of course|go ahead|do it|do that|please do)( (please|sir|do it|do that|go ahead|move (it|them)( all)?))?( to tomorrow)?$|^(yes )?move (it|them|those|that)( all)?( to tomorrow)?$/
-const NO = /^(no|nope|nah|not now|leave (it|them|those|that)( there| alone)?|don't( move (it|them))?|no (leave|don't move) (it|them))( thanks?| thank you)?$/
+// (These would be taken for "what's next?" or for a page.)
+const BEFORE_NEXT = ['study', 'cook-on', 'day']
+/** The headings under "What can you do?". */
+export const GROUPS = ['Any time', 'Planner', 'Air Force', 'Life']
+const only = (list, ids) => list.filter((c) => ids.includes(c.id))
+const but = (list, ids) => list.filter((c) => !ids.includes(c.id))
 
 export const COMMANDS = [
-  {
-    // The two answers to an offer. Only heard right after one.
-    id: 'accept',
-    examples: [],
-    changes: true,
-    hear: (t, { offer }) => (offer && YES.test(t) ? { moves: offer } : null),
-    run: ({ moves }) => ({ say: movedWords(moves).done, change: { moves } }),
-  },
-  {
-    id: 'decline',
-    examples: [],
-    changes: false,
-    hear: (t, { offer }) => (offer && NO.test(t) ? {} : null),
-    run: (_, { offer }) => ({ say: ['Very good.', `${offer.length === 1 ? 'It stays' : 'They stay'} where ${offer.length === 1 ? 'it is' : 'they are'}.`] }),
-  },
+  ...only(LIFE, BEFORE_NEXT),
   {
     id: 'undo',
     examples: ['Undo that'],
     changes: true,
     hear: (t) => (/^(undo( (that|it|this|the last (one|change)))?|take (that|it) back|put (that|it|them) back|change (it|that|them) back)$/.test(t) ? {} : null),
-    run: (_, { last }) => (last ? { say: movedWords(last).back, undo: last } : { say: ['There is nothing of mine to undo.'] }),
+    run: (_, { last }) => (last ? { say: ['As you were.', last.back, ...(last.part ? ['Some of it was changed since, so I left that alone.'] : [])], undo: true, it: null } : { say: ['There is nothing of mine to undo.'] }),
+  },
+  {
+    id: 'delete',
+    examples: [],
+    changes: false,
+    hear: (t) => {
+      const words = t.match(/^(?:delete|remove|erase|get rid of|throw away|clear|cancel) (?:the |my |all (?:of )?(?:the |my )?)?(.+)$/)?.[1]
+      return words ? { words } : null
+    },
+    run: ({ words }) => ({ say: ['I never delete anything.', 'I can find it, and you can delete it yourself.'], lookUp: isSearchable(words) ? words : null }),
   },
   {
     id: 'morning',
@@ -125,6 +125,13 @@ export const COMMANDS = [
     run: (_, { data, now, parts }) => eveningWrapUp(data, now, parts),
   },
   {
+    id: 'hello',
+    examples: [],
+    changes: false,
+    hear: (t) => (/^(hello|hi|hey|yo|are you (there|up|awake)|you there)$/.test(t) ? { say: ['At your service.'] } : /^(who|what) are you$|^what's your name$/.test(t) ? { say: ['I am JARVIS. I keep your planner in order, and you on time.'] } : /^how are you( (today|doing))*$/.test(t) ? { say: ['All systems in order, thank you.', 'More to the point, how are you?'] } : null),
+    run: ({ say }) => ({ say }),
+  },
+  {
     id: 'close',
     examples: ['That’s all'],
     changes: false,
@@ -137,16 +144,21 @@ export const COMMANDS = [
     changes: false,
     hear: (t) => (/^(help|help me|what can (you|i) (do|say|ask)( .*)?|what do you do|commands)$/.test(t) ? {} : null),
     run: () => ({
-      say: ['I can brief you in the morning, wrap up your evening, tell you what is next, open any page, and look things up.', 'The rest of my duties are on their way.'],
-      panel: { title: 'You can say', rows: COMMANDS.filter((c) => c.id !== 'help' && c.examples.length).map((c) => [`“${c.examples[0]}”`, '']) },
+      say: ['I can brief you, look after your days, your training, your kitchen and your trips, and open any page.', 'Whatever I change, “undo that” puts back.'],
+      panel: {
+        title: 'You can say',
+        groups: GROUPS.map((title) => ({ id: title, title, rows: COMMANDS.filter((c) => c.id !== 'help' && (c.group ?? GROUPS[0]) === title).flatMap((c) => c.examples.map((x) => [`“${x}”`, ''])) })),
+      },
     }),
   },
+  ...only(FORCE, BEFORE_NEXT),
+  ...only(PLAN, BEFORE_NEXT),
   {
     id: 'next',
     examples: ['What’s next?', 'What’s left today?'],
     changes: false,
     hear: (t) =>
-      /^(next|(what's|whats|what is|what else is) (up )?(next|coming up)( .*)?|what('s| is|s)? (left|on|happening|planned|due)( for)?( me)? (today|now)|what (should|do) i (do|have)( (next|now|today|left|left today|to do|to do today|on today|going on))*|what's (on )?my (day|schedule)( .*)?)$/.test(t) ? {} : null,
+      /^(next|(what's|whats|what is|what else is) (up )?(next|coming up)( .*)?|what('s| is|s)? (left|on|happening|planned|due)( for)?( me)? (today|now)|what (should|do) i (do|have)( (next|now|today|left|left today|to do|to do today|on today|going on))*|what's (on )?my (day|schedule|list|to do list)( .*)?|what do i (need|have|still have) to do( (now|today|still|next))*)$/.test(t) ? {} : null,
     run: (_, { data, now }) => whatsNext(data, now),
   },
   {
@@ -156,6 +168,9 @@ export const COMMANDS = [
     hear: (t) => (/^(what time is it|what's the time|what is the time)( now)?$/.test(t) ? { time: true } : /^(what day is it|what's the date|what is the date|what's today's date|what is today's date|what day is today)( today)?$/.test(t) ? { time: false } : null),
     run: ({ time }, { now }) => ({ say: [time ? `It is ${formatTime(clockKey(now))}.` : `It is ${fromDateKey(todayKey(now)).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.`] }),
   },
+  ...but(LIFE, BEFORE_NEXT),
+  ...but(FORCE, BEFORE_NEXT),
+  ...but(PLAN, BEFORE_NEXT),
   {
     id: 'search',
     examples: ['Find passport'],
@@ -188,19 +203,49 @@ export const COMMANDS = [
 /** Put what it calls you at the end of the first sentence: "Next is Lunch, at noon, Sir." */
 export const withName = (say, name) => (name && say.length ? [say[0].replace(/([.?!])$/, `, ${name}$1`), ...say.slice(1)] : say)
 
-/**
- * The answer to something said or typed. ctx: { data, now, places, name, parts, offer, last }
- *   places: [{ view, label, words }] (the menu's pages and your projects); parts: what a briefing tells
- *   offer: what the answer just before this offered; last: the moves it made last that can still be undone
- */
-export function answer(said, ctx) {
+/** Said instead of an answer to its question. */
+const DROP_IT = /^(never ?mind|cancel( that)?|forget (it|that)|nothing|stop|skip (it|that))$/
+
+/** What to do about something said: { id, ...the answer }, or null when it isn't understood. */
+function understand(said, ctx) {
   const t = plainWords(said)
-  if (!t) return { id: null, say: withName(['Yes? I am listening.'], '') }
+  // An answer to what it just asked comes first.
+  const pick = ctx.pick ?? chosen(t, ctx.choices ?? [])
+  if (pick) return pick.run ? { id: 'choice', ...pick.run(ctx) } : { id: 'choice', say: [`Opening ${pick.label.replace(/^Open /, '')}.`], go: pick.view }
+  if (ctx.reply) {
+    if (DROP_IT.test(t)) return { id: 'choice', say: ['Very good.'] }
+    const out = ctx.reply(t, ctx)
+    if (out) return { id: 'choice', ...out }
+  }
   for (const c of COMMANDS) {
     const asked = c.hear(t, ctx)
     if (!asked) continue
-    const out = c.run(asked, ctx)
-    return { id: c.id, ...out, say: withName(out.say, ctx.name) }
+    const unsure = c.days ? unsureDay(ctx.said, ctx.now) : null
+    if (unsure) {
+      const today = todayKey(ctx.now)
+      const label = (day) => fromDateKey(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+      return {
+        id: 'which-day',
+        say: [`Do you mean ${sayDay(unsure.days[0], today).replace(/^on /, 'this ')}, or the one after?`],
+        choices: unsure.days.map((day, i) => ({ label: label(day), hear: (x) => (i ? /^(the )?(one after|next one|week after|following (one|week))$/ : /^(this (one|\w+day)|tomorrow|the first)$/).test(x), run: (later) => understand(ctx.said.replace(unsure.match, day), { ...later, said: ctx.said.replace(unsure.match, day), pick: null, choices: null, reply: null, it: ctx.it }) })),
+      }
+    }
+    return { id: c.id, ...c.run(asked, ctx) }
   }
-  return { id: null, say: withName(['I am afraid I can’t do that yet.'], ctx.name), lookUp: isSearchable(t) ? t : null }
+  return null
+}
+
+/**
+ * The answer to something said or typed. ctx: { data, now, places, name, parts, last, choices, reply, it, cook, pick }
+ *   places: [{ view, label, words }] (the menu's pages and your projects); parts: what a briefing tells
+ *   last: what "undo that" would take back: { back, part }, or null
+ *   choices, reply: the question in the answer just before this one; pick: the choice that was tapped
+ *   it, cook: what the answers so far were about
+ */
+export function answer(text, ctx) {
+  const said = tidy(text)
+  if (!plainWords(said)) return { id: null, say: ['Yes? I am listening.'] }
+  const out = understand(said, { ...ctx, said }) ?? { id: null, say: ['I am afraid I can’t do that yet.'], lookUp: isSearchable(plainWords(said)) ? plainWords(said) : null }
+  // An amount in a title is shown, never said out loud.
+  return { ...out, say: withName(out.say.map(quiet), ctx.name) }
 }

@@ -12,7 +12,7 @@ import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, wit
 import { createProject, PROJECT_COLORS, toggleProject } from '../lib/projects'
 import { newAirforce } from '../lib/airforce'
 import { copyFromGoogle, emptyCalendar } from '../lib/calendarEvents'
-import { moveTaskTo, moveTasks as moveTasksIn } from '../lib/planner'
+import { moveTaskTo } from '../lib/planner'
 import { rescheduleTask as rescheduleTaskIn } from '../lib/timegrid'
 import {
   addCategory as addCategoryTo,
@@ -145,6 +145,8 @@ export function usePlannerData() {
   )
   /** Step 265: the changes Claude asked for, and undoing them. */
   const changeForClaude = useCallback((fn) => setData(fn), [])
+  /** Step 270: what JARVIS was asked to change, and undoing it. */
+  const changeForJarvis = changeForClaude
   const restoreTrash = useCallback((id) => setData((d) => restoreFromTrash(d, id, normalizeData)), [])
   const emptyTrash = useCallback((id = null) => setData((d) => emptyTrashOf(d, id)), [])
   // What has been in the trash for 30 days goes when the app opens, and at midnight if it stays open.
@@ -243,9 +245,6 @@ export function usePlannerData() {
     (id, dateKey) => updateTasks((tasks) => moveTaskTo(tasks, id, dateKey)),
     [updateTasks],
   )
-
-  /** Move several tasks at once: [{ id, from, to }] (JARVIS, Step 269). Swap from and to to undo. */
-  const moveTasks = useCallback((moves) => updateTasks((tasks) => moveTasksIn(tasks, moves)), [updateTasks])
 
   /** Move a task to a day/time or change its duration (dragging in the Planner's Hours view). */
   const rescheduleTask = useCallback(
@@ -865,7 +864,6 @@ export function usePlannerData() {
     setStatus,
     deleteTask,
     moveTask,
-    moveTasks,
     rescheduleTask,
     importBills,
     addBill,
@@ -874,6 +872,7 @@ export function usePlannerData() {
     justDeleted,
     restoreTrash,
     changeForClaude,
+    changeForJarvis,
     emptyTrash,
     deleteMoment,
     payBill,
