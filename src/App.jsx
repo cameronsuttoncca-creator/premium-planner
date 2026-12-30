@@ -7,10 +7,11 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { billFromFound, chargeAlerts } from './lib/chargeAlerts'
 import { trashName } from './lib/trash'
 import { ClaudeRows } from './components/Claude'
-import { JarvisButton } from './components/jarvis/JarvisButton'
+import { JarvisButton, WakeSign } from './components/jarvis/JarvisButton'
 import { JarvisRows } from './components/jarvis/JarvisSettings'
 import { PAGES } from './components/pages'
 import { callName, useJarvisPrefs } from './lib/jarvis/prefs'
+import { useHeyJarvis } from './hooks/useHeyJarvis'
 import { changesBetween, makeChanges, takeBack } from './lib/jarvis/changes'
 import { allowVoice } from './lib/jarvis/voice'
 import { TrashRows } from './components/Trash'
@@ -190,6 +191,7 @@ export default function App() {
   useEffect(() => {
     jarvisOn.current = jarvis.on
   }, [jarvis.on])
+  useHeyJarvis(() => setJarvisOpen({ byVoice: true })) // Step 273
   const jarvisButton = (kind) => <JarvisButton kind={kind} open={Boolean(jarvisOpen)} onOpen={() => setJarvisOpen({})} />
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";
@@ -587,6 +589,7 @@ export default function App() {
                 planner.changeForJarvis((d) => makeChanges(d, takeBack(d, changes)))
               }}
               start={jarvisOpen.start}
+              byVoice={jarvisOpen.byVoice}
               onClose={() => setJarvisOpen(null)}
             />
           </Suspense>
@@ -685,6 +688,7 @@ export default function App() {
         )}
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
         {!wide && !phoneSearch && jarvisButton('float')}
+        {(inBook || phoneSearch) && <WakeSign closed={inBook} />}
 
         <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && (['today', 'planner', 'budget', 'habits'].includes(shownView) || scrapAt(shownView, openPage)) ? 'is-book' : ''} ${inBook && scrapAt(shownView, openPage) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}

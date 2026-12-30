@@ -19,7 +19,8 @@ function offlineHelper() {
       const hash = createHash('sha256')
       for (const f of built) hash.update(f.fileName).update(f.type === 'chunk' ? f.code : f.source)
       for (const f of PUBLIC_FILES) hash.update(f).update(readFileSync(`public/${f}`))
-      const files = [...built.map((f) => f.fileName), ...PUBLIC_FILES].sort()
+      // "Hey Jarvis" (Step 273) needs 19 MB of files, fetched and kept only on devices that turn it on (wakeWorker.js).
+      const files = [...built.map((f) => f.fileName).filter((f) => !/\.(wasm|onnx)$/.test(f)), ...PUBLIC_FILES].sort()
       const source = readFileSync('src/service-worker.js', 'utf8')
         .replace("const VERSION = 'dev'", `const VERSION = '${hash.digest('hex').slice(0, 12)}'`)
         .replace('const FILES = []', `const FILES = ${JSON.stringify(files)}`)
