@@ -182,7 +182,7 @@ describe('keeping the planner safe', () => {
 
 const AT = 'https://connector.test'
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
-const env = { SEALING_SECRET: 'made-up-sealing-secret', GOOGLE_CLIENT_ID: 'made-up-client', GOOGLE_CLIENT_SECRET: 'made-up-google-secret', ALLOWED_EMAIL: 'Test.Person@gmail.com' }
+const env = { GOOGLE_CLIENT_ID: 'made-up-client', GOOGLE_CLIENT_SECRET: 'made-up-google-secret', ALLOWED_EMAIL: 'Test.Person@gmail.com' }
 const VERIFIER = 'v'.repeat(50)
 const toBase64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 const challenge = async () => toBase64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VERIFIER)))
@@ -193,9 +193,10 @@ const options = {
   storeFor: async () => store,
   fetcher: async (_, { body }) => {
     google.asked.push(Object.fromEntries(body))
+    if (google.error) return new Response(JSON.stringify({ error: google.error }), { status: 401 })
     if (google.removed) return new Response('{"error":"invalid_grant"}', { status: 400 })
     const who = { aud: env.GOOGLE_CLIENT_ID, email: google.email, email_verified: true }
-    return new Response(JSON.stringify({ access_token: 'google-access', refresh_token: 'google-long-lasting', id_token: `x.${btoa(JSON.stringify(who))}.x` }))
+    return new Response(JSON.stringify({ access_token: 'google-access', refresh_token: 'google-long-lasting', scope: google.scope, id_token: `x.${btoa(JSON.stringify(who))}.x` }))
   },
 }
 const send = (path, init) => handle(new Request(AT + path, init), env, options)
@@ -218,7 +219,7 @@ async function signIn() {
 const claude = (key, method, params, headers = {}) => send('/mcp', { method: 'POST', headers: { authorization: `Bearer ${key}`, ...headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
 
 describe('the door', () => {
-  beforeEach(() => (google = { asked: [], email: 'testperson@gmail.com', removed: false }))
+  beforeEach(() => (google = { asked: [], email: 'testperson@gmail.com', removed: false, scope: 'openid https://www.googleapis.com/auth/drive.appdata' }))
 
   it('lets you in through Google and gives Claude a key it can’t read', async () => {
     const { back, toGoogle } = await getCode()
@@ -257,6 +258,12 @@ describe('the door', () => {
     expect(back.status).toBe(400)
     expect(await back.text()).toContain('isn’t the Google account')
   })
+  it('says what went wrong at Google in words you can act on', async () => {
+    google.scope = 'openid email'
+    expect(await (await getCode()).back.text()).toContain('leave that box ticked')
+    google.error = 'invalid_client'
+    expect(await (await getCode()).back.text()).toContain('GOOGLE_CLIENT_SECRET')
+  })
   it('stops at once when you remove its access at Google', async () => {
     const { access_token: key } = await signIn()
     google.removed = true
@@ -289,6 +296,7 @@ describe('the door', () => {
   })
   it('does nothing until it’s set up, and refuses other websites', async () => {
     expect((await handle(new Request(`${AT}/mcp`, { method: 'POST' }), {}, options)).status).toBe(503)
+    expect((await handle(new Request(`${AT.replace('https', 'http')}/mcp`, { method: 'POST' }), env, options)).status).toBe(403)
     const { access_token: key } = await signIn()
     expect((await claude(key, 'tools/list', {}, { origin: 'https://evil.test' })).status).toBe(403)
   })

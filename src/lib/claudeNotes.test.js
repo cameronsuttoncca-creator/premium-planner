@@ -123,7 +123,7 @@ describe('the files in Drive', () => {
         files.push({ id: `f${files.length}`, name: JSON.parse(meta).name, content, createdTime: AT })
         return Response.json({ id: 'x' })
       }
-      if (!id) return Response.json({ files: at.searchParams.get('q').includes("name contains 'claude-'") ? files.filter((f) => f.name.startsWith('claude-')) : files })
+      if (!id) return Response.json({ files: files.map(({ id: of, name, createdTime }) => ({ id: of, name, createdTime })) })
       const file = files.find((f) => f.id === id)
       if (!file) return new Response('', { status: 404 })
       if (method === 'DELETE') files = files.filter((f) => f !== file)

@@ -14,8 +14,9 @@ const PAGE = 200
 
 /** What's there: { windows: [file id], notes: [{ id, file, at }] }, oldest note first. */
 export async function listClaudeFiles(token) {
-  const q = encodeURIComponent("name contains 'claude-' and trashed=false")
-  const { files = [] } = await (await call(token, `${API}?spaces=appDataFolder&q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime&pageSize=${PAGE}`)).json()
+  // Asks for every name in the hidden folder (there are only a few) and picks here: Drive's own search for part
+  // of a name goes by whole words, and what counts as one isn't promised.
+  const { files = [] } = await (await call(token, `${API}?spaces=appDataFolder&q=trashed%3Dfalse&fields=files(id,name,createdTime)&orderBy=createdTime&pageSize=${PAGE}`)).json()
   return {
     windows: files.filter((f) => f.name === WINDOW_NAME).map((f) => f.id),
     notes: files.flatMap((f) => {
