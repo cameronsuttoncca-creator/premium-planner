@@ -30,7 +30,7 @@ export const MAX_COVER = 80_000
 export const isCoverPicture = (v) => typeof v === 'string' && v.length <= MAX_COVER && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)
 
 /** Clean the form's fields into a book's fields (title is required, checked by the form). */
-function bookFields(fields, today) {
+export function bookFields(fields, today) {
   const status = STATUS_IDS.includes(fields.status) ? fields.status : 'want'
   const finished = status === 'finished'
   return {
@@ -44,6 +44,10 @@ function bookFields(fields, today) {
     notes: text(fields.notes).trim(),
     isbn: cleanIsbn(fields.isbn),
     cover: isCoverPicture(fields.cover) ? fields.cover : null, // a picture you chose yourself (Step 231)
+    // For What to read next (Step 282): its genre and length, and whether you said it isn't for you.
+    genre: text(fields.genre).trim().slice(0, 40),
+    pages: Number(fields.pages) >= 1 ? whole(fields.pages, 1, 9999) : null,
+    skip: fields.skip === true,
   }
 }
 
@@ -95,6 +99,13 @@ export function noteReadingDay(books, before, after, today) {
   if (!read || (after.status === 'want')) return books
   const days = books.days ?? []
   return days.includes(today) ? books : { ...books, days: [...days, today] }
+}
+
+/** The genres on your books, most used first. */
+export function bookGenres(items) {
+  const n = new Map()
+  for (const b of items) if (b.genre) n.set(b.genre, (n.get(b.genre) ?? 0) + 1)
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([g]) => g)
 }
 
 /** Reading first (most read first), then finished (newest first), then want to read (oldest added first). */
@@ -165,7 +176,7 @@ const bookKey = (title, author) => `${simplify(title).replace(/\s+/g, ' ').trim(
 
 /**
  * Read a books import file: { app: 'premium-planner', kind: 'books', books: [{ title, author, status,
- * progress, rating, finishedOn, notes, addedOn }], goals: { '2026': 15 } }.
+ * progress, rating, finishedOn, notes, isbn, genre, pages, skip, addedOn }], goals: { '2026': 15 } }.
  * Returns { books, goals } or { error }. A finished book with no finish date keeps no date.
  */
 export function parseBooksFile(raw) {
@@ -206,6 +217,9 @@ function changesFor(book, entry) {
   if (isValidDateKey(said.finishedOn)) out.finishedOn = said.finishedOn
   if (text(said.notes).trim()) out.notes = said.notes
   if (cleanIsbn(said.isbn)) out.isbn = said.isbn
+  if (text(said.genre).trim()) out.genre = said.genre
+  if (Number(said.pages) >= 1) out.pages = said.pages
+  if (said.skip === true) out.skip = true
   if (ORDER.indexOf(out.status ?? book.status) < ORDER.indexOf(book.status)) {
     delete out.status
     delete out.progress
@@ -299,6 +313,7 @@ export function rememberedCover(value, day) {
   return Number.isInteger(value) && value < 0 && day + value < COVER_RETRY_DAYS ? 0 : null
 }
 
+export const COVER_TONES = ['#14213d', '#3b4d75', '#86672f', '#2f6b4f', '#8a4b3c', '#55678f', '#a07a3f', '#4f6b5f']
 /** A steady colour for a book with no cover, picked from its title. */
 export function coverTone(title, tones) {
   const n = [...title].reduce((a, c) => a + c.charCodeAt(0), 0)

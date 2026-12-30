@@ -6,6 +6,7 @@ import { addDays, daysBetween, fromDateKey, todayKey } from '../dates'
 import { entryFor, entryHighlights, formatHours, healthSummary, normalizeHealth } from '../health'
 import { DAYS, MEALS, addGroceryItem, addToGrocery, cellLabel, groceryGroups, isHeading, minutesText, normalizeRecipes, setPlanCell } from '../recipes'
 import { weekdayIndex } from '../routines'
+import { nextBooks } from '../nextBook'
 import { nextTrip } from '../travel'
 import { dayPlan, dayState, isAtSea, isUnderWay, openingDay, shipNow, showTime } from '../voyage'
 import { BODY } from './body'
@@ -431,6 +432,9 @@ export const LIFE = [
       const page = [{ label: 'Open Books', view: 'books' }]
       if (now.length && !next) return { say: [`You are reading ${listed(now.map((b) => `${b.title}${b.progress ? `, at ${b.progress} percent` : ''}`))}.`], choices: page }
       if (!want.length) return { say: [now.length ? `Finish ${now[0].title} first. Nothing else is on your list.` : 'No book is on the go, and none are waiting.'], choices: page }
+      // The same book that Books suggests (Step 282), with its first reason.
+      const best = nextBooks(books(data).items).list[0]
+      if (best) return { say: [`${now.length ? `After ${now[0].title}, I suggest` : 'No book is on the go. I suggest'} ${best.book.title}.`, ...best.yes.slice(0, 1)], choices: page }
       return { say: [now.length ? `After ${now[0].title}, there is ${someOf(want.map((b) => b.title))}.` : `No book is on the go. Waiting for you: ${someOf(want.map((b) => b.title))}.`], choices: page }
     },
   },

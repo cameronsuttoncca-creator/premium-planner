@@ -28,7 +28,7 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    & :where(.jr-spine, .jr-cover, .jr-kraft button, .jr-card .book-title, .jk-card h2 button, .jk-bag li button) {
+    & :where(.jr-spine, .jr-kraft button, .jr-card .book-title, .jk-card h2 button, .jk-bag li button) {
       padding: 0;
       border: 0;
       background: none;
@@ -43,7 +43,7 @@
       text-decoration-thickness: 1px;
       text-underline-offset: 3px;
     }
-    & :is(.jr-shelf, .jr-next ul, .jr-stars ul, .jr-kraft ul, .jr-authors ul, .jr-also ul, .jk-bag ol, .jk-cards, .jk-for ul, .jk-swaps ul, .jk-how ol, .jv-miles ol, .jr-reading .bo-reading) {
+    & :is(.jr-shelf, .jr-stars ul, .jr-kraft ul, .jr-authors ul, .jr-also ul, .jk-bag ol, .jk-cards, .jk-for ul, .jk-swaps ul, .jk-how ol, .jv-miles ol, .jr-reading .bo-reading) {
       margin: 0;
       padding: 0;
       list-style: none;
@@ -69,7 +69,7 @@
       display: flex;
       flex-wrap: wrap;
       padding: 0 12px;
-      background: linear-gradient(transparent calc(var(--row) - 22px), #a4683a 0 calc(var(--row) - 19px), #7c4a26 0 calc(var(--row) - 8px), rgba(10, 4, 0, 0.55) 180px, transparent 188px) 0 0 / 100% var(--row);
+      background: linear-gradient(transparent calc(var(--row) - 22px), #a4683a 0 calc(var(--row) - 19px), #7c4a26 0 calc(var(--row) - 8px), rgba(10, 4, 0, 0.55) calc(var(--row) - 8px), transparent var(--row)) 0 0 / 100% var(--row);
     }
     & .jr-slot {
       display: flex;
@@ -133,53 +133,10 @@
       border: 1.5px dashed rgba(248, 232, 198, 0.62);
       border-bottom: 0;
     }
-    & .jr-shelf-empty,
-    & .jr-next > p {
+    & .jr-shelf-empty {
       margin: 0;
       color: #f0dcb8;
       font-size: 15.5px;
-    }
-    & .jr-next[data-testid] {
-      padding: 0;
-      background: none;
-      box-shadow: none;
-      transform: none;
-    }
-    & .jr-next[data-testid]::before {
-      content: none;
-    }
-    & .jr-next h2 {
-      color: #f8e8c6;
-    }
-    & .jr-next > .text-button {
-      margin-top: 14px;
-      color: #f8dfae;
-    }
-    & .jr-next ul {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px 22px;
-      margin-top: 14px;
-    }
-    & .jr-next li {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      align-items: flex-start;
-    }
-    & .jr-next .jr-cover {
-      width: 100%;
-      transform: rotate(-1deg);
-    }
-    & .jr-next li:nth-child(even) .jr-cover {
-      transform: rotate(0.9deg);
-    }
-    & .jr-start {
-      min-height: 34px;
-      border: 1px solid rgba(248, 226, 189, 0.7);
-      border-radius: 3px;
-      background: rgba(30, 12, 4, 0.5);
-      color: #f8e2bd;
     }
 
     /* A cloth binding with its title on it; a picture of the cover lies over it when there is one. */
@@ -243,6 +200,83 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+
+    /* ---------- What to read next: a paper card on the wood, under the shelf (Step 282) ---------- */
+    & .jr-next .nb {
+      margin: 0;
+    }
+    & .jr-next .nb-top {
+      gap: 0 12px;
+      margin-bottom: 9px;
+    }
+    & .jr-next .nb-top h2 {
+      color: #f8e8c6;
+    }
+    & .jr-next .nb-ways {
+      gap: 13px;
+    }
+    & .jr-next .nb-ways button {
+      min-height: 28px;
+      padding: 0 1px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: none;
+      color: #f3dfbb;
+      font-size: 13px;
+    }
+    & .jr-next .nb-ways button[aria-pressed='true'] {
+      border-bottom-color: #e0b45c;
+      color: #fff3d6;
+    }
+    & .jr-next :is(.nb-card, .nb-did, .nb-none) {
+      border: 0;
+      border-radius: 1px;
+      background: #fffdf7;
+      box-shadow: 0 5px 12px rgba(10, 4, 0, 0.45);
+      color: var(--text);
+    }
+    & .jr-next .nb-did {
+      padding: 7px 14px;
+    }
+    & .jr-next .nb-card {
+      grid-template-columns: 104px minmax(0, 1fr);
+      gap: 18px;
+      padding: 15px 17px;
+    }
+    & .jr-next .nb-cloth > b {
+      font-size: 17px;
+    }
+    & .jr-next .nb-cloth > small {
+      font-size: 11.5px;
+    }
+    & .jr-next .nb-words h3 {
+      color: var(--text);
+      font: 400 25px/1.1 var(--font-serif);
+    }
+    & .jr-next .nb-by {
+      margin-top: 3px !important;
+      font-size: 13.5px;
+    }
+    & .jr-next .nb-why {
+      gap: 4px;
+      margin: 9px 0 12px !important;
+    }
+    & .jr-next .nb-why li {
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    & .jr-next .nb-why li::before {
+      top: 5px;
+    }
+    & .jr-next .nb-buttons {
+      gap: 7px;
+    }
+    & .jr-next .nb-buttons .button {
+      min-height: 32px;
+      padding: 4px 11px;
+      font-size: 13px;
     }
 
     /* The white card of the book you are in, and the slip from its back. */
@@ -1888,12 +1922,6 @@
       & .jr-lying {
         padding-right: 0;
         column-gap: 28px;
-      }
-      & .jr-next ul {
-        gap: 20px 16px;
-      }
-      & .jr-next .jr-cloth > b {
-        font-size: 17px;
       }
       & .jr-block .jr-cloth > b {
         font-size: 27px;

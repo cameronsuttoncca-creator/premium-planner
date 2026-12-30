@@ -4,10 +4,9 @@
 // cover found shows its first letter on a steady colour, and is looked up again two weeks later.
 
 import { useEffect, useRef, useState } from 'react'
-import { coverIdFrom, coverKey, coverSearchUrls, coverTone, idCoverUrl, isbnCoverUrl, isbnSearchUrl, rememberedCover } from '../lib/books'
+import { COVER_TONES, coverIdFrom, coverKey, coverSearchUrls, coverTone, idCoverUrl, isbnCoverUrl, isbnSearchUrl, rememberedCover } from '../lib/books'
 
 const CACHE_KEY = 'premium-planner:covers'
-const TONES = ['#14213d', '#3b4d75', '#86672f', '#2f6b4f', '#8a4b3c', '#55678f', '#a07a3f', '#4f6b5f']
 const dayNumber = () => Math.floor(Date.now() / 86_400_000)
 let cache = null
 
@@ -120,7 +119,7 @@ export function BookCover({ book, size = 'big' }) {
       {src ? (
         <img src={src} alt="" loading="lazy" decoding="async" onError={() => setStage(stage === 'isbn' ? 'find' : 'none')} />
       ) : (
-        <span className="book-cover-letter" style={{ background: coverTone(book.title, TONES) }} aria-hidden="true">
+        <span className="book-cover-letter" style={{ background: coverTone(book.title, COVER_TONES) }} aria-hidden="true">
           {[...book.title.trim()][0]?.toUpperCase() ?? '?'}
         </span>
       )}

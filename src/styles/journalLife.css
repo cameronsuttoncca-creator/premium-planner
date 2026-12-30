@@ -767,7 +767,7 @@
     & .book-title {
       color: var(--text);
     }
-    & :is(.books-table .book-title, .bo-next b, .book-tile-title, .bk-next .text-button) {
+    & :is(.books-table .book-title, .book-tile-title, .bk-next .text-button) {
       font-family: var(--font-serif);
       font-size: 18px;
       font-weight: 400;
@@ -833,21 +833,6 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    /* The books that wait stand in a kraft pocket. */
-    & [data-testid='books-up-next'] {
-      background: #fff var(--kraft) 0 0 / 380px;
-      background-blend-mode: multiply;
-    }
-    & [data-testid='books-up-next'] > h2 small {
-      color: var(--text);
-    }
-    & .bo-next li {
-      margin-bottom: 7px;
-      padding: 7px 12px 6px;
-      border: 0;
-      background: var(--sheet);
-      box-shadow: 0 1px 2px rgba(40, 22, 10, 0.35);
-    }
 
     /* ---------- Travel: a pinboard ---------- */
     & .tv-grid .itinerary {
@@ -858,8 +843,7 @@
     & .itinerary .section-count {
       color: var(--text);
     }
-    & .itinerary .dash-empty,
-    & [data-testid='books-up-next'] .section-empty {
+    & .itinerary .dash-empty {
       margin: 0;
       padding: 12px 16px;
       border: 0;

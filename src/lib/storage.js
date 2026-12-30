@@ -78,7 +78,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 55 = letting Claude use the planner: the switch and what it changed (settings.claude, fromClaude, Step 265).
 // 56 = what you asked JARVIS to remember (jarvisMemory, Step 274).
 // 57 = nothing of its own. A page since removed (Step 278) used it, and saved data must never go back a number.
-export const SCHEMA_VERSION = 57
+// 58 = a book's genre and length, and the ones you don't want suggested (books.items[].genre, pages, skip, Step 282).
+export const SCHEMA_VERSION = 58
 
 export function emptyData() {
   return {

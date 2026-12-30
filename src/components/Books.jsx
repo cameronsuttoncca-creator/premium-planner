@@ -1,10 +1,10 @@
 // Books (Step 84, design BK2 "Reading list"): one table of every book with tabs and search,
 // Step 174 (BO1): on a computer, a headline with this year's goal, a figure strip, Reading now above the
-// table, and Up next and favourite authors beside it.
+// table, and favourite authors beside it. Step 282: What to read next stands above them (NextBook.jsx).
 
 import { useEffect, useState } from 'react'
 import { BookCover } from './BookCover'
-import { BOOK_STATUSES, bookCounts, cleanIsbn, bookYear, filterBooks, isCoverPicture, sortBooks } from '../lib/books'
+import { BOOK_STATUSES, bookCounts, bookGenres, cleanIsbn, bookYear, filterBooks, isCoverPicture, sortBooks } from '../lib/books'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { shrinkPicture } from '../lib/picture'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
@@ -14,6 +14,7 @@ import { useJournalLook } from '../lib/journalLook'
 import { PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { AllBooksPages, OneBookPages, ReadingPages } from './JournalLibrary'
+import { NextBook } from './NextBook'
 import { PageEyebrow } from './PageEyebrow'
 
 const VIEW_KEY = 'premium-planner:books-view'
@@ -49,7 +50,7 @@ const PHONE_TABS = [
   { id: 'finished', label: 'Finished' },
 ]
 
-function PhoneBooks({ items, counts, y, tab, query, limit, onTab, onQuery, onMore, onOpen, onAdd, onGoal }) {
+function PhoneBooks({ items, counts, y, tab, query, limit, onTab, onQuery, onMore, onOpen, onAdd, onGoal, onEdit }) {
   const shown = filterBooks(sortBooks(items), tab, query)
   return (
     <div className="books-phone">
@@ -89,7 +90,7 @@ function PhoneBooks({ items, counts, y, tab, query, limit, onTab, onQuery, onMor
           ) : query.trim() ? (
             'No books match.'
           ) : (
-            'No books here yet.'
+            tab === 'reading' ? 'You aren’t reading anything right now.' : 'No books here yet.'
           )}
         </p>
       ) : (
@@ -119,6 +120,7 @@ function PhoneBooks({ items, counts, y, tab, query, limit, onTab, onQuery, onMor
           Show more ({shown.length - limit} left)
         </button>
       )}
+      {tab === 'reading' && !query && counts.want > 0 && <NextBook books={items} look="phone" onEdit={onEdit} onOpen={onOpen} />}
       <p className="phone-note">The ratings table and the Covers grid stay on the computer.</p>
     </div>
   )
@@ -145,7 +147,7 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
   const [toDelete, setToDelete] = useState(null)
   const [view, setViewState] = useState(readView)
   const [limit, setLimit] = useState(PAGE)
-  const [phoneTab, setPhoneTab] = useState(() => (books.items.some((b) => b.status === 'reading') ? 'reading' : 'want'))
+  const [phoneTab, setPhoneTab] = useState(() => (books.items.length ? 'reading' : 'want'))
   const setView = (v) => {
     setViewState(v)
     try {
@@ -429,6 +431,7 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
           onOpen={(b) => setForm({ book: b })}
           onAdd={() => setForm({})}
           onGoal={() => setGoalForm(true)}
+          onEdit={actions.edit}
         />
       ) : openBook ? (
         <OneBookPages
@@ -448,19 +451,15 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
           books={items}
           y={y}
           readingNow={readingNow}
-          wanted={wanted}
           empty={noBooks}
           onOpen={setOpenId}
           onEdit={actions.edit}
           onFinish={finish}
-          onAll={(t) => {
-            setTab(t)
-            onPage('books@all')
-          }}
         />
       ) : (
       <>
       {strip}
+      {items.length > 0 && <NextBook books={items} onEdit={actions.edit} onOpen={pick} />}
       <div className="nw-grid bo-grid">
         <div className="nw-main bo-main">
         {readingNow.length > 0 && (
@@ -487,42 +486,8 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
         )}
         {list}
         </div>
+        {y.topAuthors.length > 0 && (
         <aside className="nw-side">
-          <section className="bl-card" aria-label="Up next" data-testid="books-up-next">
-            <h2 className="nw-card-title">
-              Up next <small>want to read</small>
-            </h2>
-            {wanted.length === 0 ? (
-              <p className="section-empty">Books you want to read wait here.</p>
-            ) : (
-              <ul className="bo-next">
-                {wanted.slice(0, 6).map((b) => (
-                  <li key={b.id}>
-                    <span>
-                      <b>{b.title}</b>
-                      {(b.author || b.notes) && <small>{[b.author, b.notes].filter(Boolean).join(' · ')}</small>}
-                    </span>
-                    <button type="button" className="text-button" onClick={() => actions.edit(b.id, { status: 'reading', progress: 0 })} aria-label={`Start reading ${b.title}`}>
-                      Start
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {wanted.length > 6 && (
-              <button
-                type="button"
-                className="text-button bo-all"
-                onClick={() => {
-                  setTab('want')
-                  setLimit(PAGE)
-                }}
-              >
-                See all {wanted.length}
-              </button>
-            )}
-          </section>
-          {y.topAuthors.length > 0 && (
             <section className="bl-card" aria-label="Favourite authors" data-testid="book-authors">
               <h2 className="nw-card-title">Favourite authors</h2>
               <ul className="bo-authors">
@@ -534,8 +499,8 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
                 ))}
               </ul>
             </section>
-          )}
         </aside>
+        )}
       </div>
       </>
       )}
@@ -544,6 +509,7 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
         <BookForm
           book={form.book}
           today={today}
+          genres={bookGenres(items)}
           onClose={() => setForm(null)}
           onDelete={() => {
             setToDelete(form.book)
@@ -584,7 +550,7 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
   )
 }
 
-function BookForm({ book, today, onSave, onDelete, onClose }) {
+function BookForm({ book, today, genres, onSave, onDelete, onClose }) {
   const editing = Boolean(book)
   const [title, setTitle] = useState(book?.title ?? '')
   const [author, setAuthor] = useState(book?.author ?? '')
@@ -595,6 +561,9 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
   const [notes, setNotes] = useState(book?.notes ?? '')
   const [isbn, setIsbn] = useState(book?.isbn ?? '')
   const [cover, setCover] = useState(book?.cover ?? null) // a picture you chose; null = the one Open Library has
+  const [genre, setGenre] = useState(book?.genre ?? '')
+  const [pages, setPages] = useState(book?.pages ? String(book.pages) : '')
+  const [skip, setSkip] = useState(book?.skip ?? false)
   const [error, setError] = useState('')
 
   const submit = (e) => {
@@ -604,9 +573,10 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
       const n = Number(progress)
       if (!Number.isFinite(n) || n < 0 || n > 100) return setError('How far through must be a number from 0 to 100.')
     }
+    if (pages !== '' && !(Number.isInteger(Number(pages)) && Number(pages) >= 1 && Number(pages) <= 9999)) return setError('Pages must be a whole number from 1 to 9999.')
     const digits = isbn.replace(/[^0-9Xx]/g, '')
     if (digits && !cleanIsbn(isbn)) return setError('An ISBN has 10 or 13 digits.')
-    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes, isbn, cover })
+    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes, isbn, cover, genre, pages: pages === '' ? null : pages, skip })
   }
   const pickCover = async (e) => {
     const file = e.target.files?.[0]
@@ -699,6 +669,37 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
               </div>
             </div>
           </div>
+        )}
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Genre (optional)</span>
+            <input type="text" value={genre} onChange={(e) => setGenre(e.target.value)} maxLength={40} list="book-genres" />
+            <datalist id="book-genres">
+              {genres.map((g) => (
+                <option key={g} value={g} />
+              ))}
+            </datalist>
+          </label>
+          <label className="field">
+            <span className="field-label">Pages (optional)</span>
+            <input
+              type="number"
+              min={1}
+              max={9999}
+              inputMode="numeric"
+              value={pages}
+              onChange={(e) => {
+                setPages(e.target.value)
+                setError('')
+              }}
+            />
+          </label>
+        </div>
+        {status === 'want' && (
+          <label className="field checkbox-field">
+            <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
+            <span>Don’t suggest this one</span>
+          </label>
         )}
         <label className="field">
           <span className="field-label">ISBN (optional, for the cover)</span>

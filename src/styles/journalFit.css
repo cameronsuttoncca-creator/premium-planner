@@ -384,52 +384,22 @@
       }
     }
 
-    /* ---------- Books: what is next stands under the shelf, and the rest of it is on its note (Step 251) ---------- */
+    /* ---------- Books: what is next stands under the shelf (Step 251) ---------- */
     @media (max-height: 920px) {
       & .jr-shelf {
         --k: 0.8;
       }
-    }
-    & .jr-next {
-      & > .text-button {
+      /* Two rows of books on a small screen: both lower, and two reasons on the card below instead of three. */
+      & .jr-shelf:has(> .jr-slot:nth-child(13)) {
+        --k: 0.62;
+      }
+      & .jr-shelf:has(> .jr-slot:nth-child(13)) .jr-spine span {
+        top: 13px;
+        bottom: 13px;
+        font-size: 13.5px;
+      }
+      & .jr-next .nb-why li:nth-child(3):not(.is-no) {
         display: none;
-      }
-      & ul {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 16px 13px;
-        margin-top: 8px;
-      }
-      & li {
-        gap: 7px;
-      }
-      & .jr-cloth {
-        aspect-ratio: 2 / 2.75;
-        padding: 12% 8% 8% 17%;
-      }
-      & .jr-cloth > b {
-        font-size: 13px !important;
-        overflow-wrap: break-word;
-      }
-      & .jr-cloth :is(.hb-rosette, small) {
-        display: none;
-      }
-      & .jr-start {
-        min-height: 27px;
-        padding: 2px 10px;
-        font-size: 13px;
-      }
-    }
-    & .jr-next[data-lifted]:popover-open {
-      & h2 {
-        color: var(--hb-ink);
-      }
-      & ul {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-      & .jr-start {
-        border-color: #7c3f1d;
-        background: #fbf4e4;
-        color: #7c3f1d;
       }
     }
 
