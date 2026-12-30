@@ -10150,6 +10150,9 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   await tiles.first().waitFor()
   // The search answer is remembered: no second search after a reload.
   const before = searched.length
+  const wish = tiles.filter({ hasText: 'Test Import Wish' })
+  assert.equal(await page.getByTestId('next-title').textContent(), 'Test Import Wish') // it's suggested above too (Step 282)
+  await wish.scrollIntoViewIfNeeded() // a cover loads once it's near the screen
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="book-tile"]')].find((t) => t.textContent.includes('Test Import Wish'))?.querySelector('img')?.naturalWidth > 0)
   assert.ok(!searched.slice(before).includes('Test Import Wish'), 'the found cover is remembered on this device')
   // Clicking a cover opens the book.
