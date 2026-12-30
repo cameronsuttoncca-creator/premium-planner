@@ -46,6 +46,7 @@ function onlyKnownSites() {
           "style-src 'self' 'unsafe-inline' https://accounts.google.com",
           "img-src 'self' data: blob: https://covers.openlibrary.org https://archive.org https://*.archive.org", // covers are kept at archive.org
           `connect-src 'self' ${service} https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://sheets.googleapis.com https://*.googleusercontent.com https://openlibrary.org`,
+          "media-src 'self' blob: data:", // JARVIS's Draco voice (Step 274)
           'frame-src https://accounts.google.com',
           "object-src 'none'",
           "base-uri 'none'",

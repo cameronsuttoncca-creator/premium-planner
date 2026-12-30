@@ -13,6 +13,7 @@ import { PAGES } from './components/pages'
 import { callName, useJarvisPrefs } from './lib/jarvis/prefs'
 import { useHeyJarvis } from './hooks/useHeyJarvis'
 import { changesBetween, makeChanges, takeBack } from './lib/jarvis/changes'
+import { forget } from './lib/jarvis/memory'
 import { allowVoice } from './lib/jarvis/voice'
 import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
@@ -427,9 +428,9 @@ export default function App() {
   /** What "undo that" takes back: the last thing JARVIS changed that isn't all different since. */
   const lastDone = () => {
     while (jarvisDid.current.length) {
-      const { changes, back } = jarvisDid.current.at(-1)
+      const { changes, back, hidden } = jarvisDid.current.at(-1)
       const left = takeBack(data, changes).length
-      if (left) return { back, part: left < changes.length }
+      if (left) return { back, hidden, part: left < changes.length }
       jarvisDid.current.pop()
     }
     return null
@@ -577,12 +578,13 @@ export default function App() {
                 setQuery(words)
                 selectView('search')
               }}
-              onChange={({ make, back }) => {
+              onChange={({ make, back }, hidden) => {
                 // Worked out once, on what's saved, so what's undone is exactly what was done.
                 const changes = changesBetween(data, make(data))
-                if (!changes.length) return
+                if (!changes.length) return false
                 planner.changeForJarvis((d) => makeChanges(d, changes))
-                jarvisDid.current = [...jarvisDid.current, { changes, back }].slice(-20)
+                jarvisDid.current = [...jarvisDid.current, { changes, back, hidden }].slice(-20)
+                return true
               }}
               onUndo={() => {
                 const { changes } = jarvisDid.current.pop() ?? { changes: [] }
@@ -1257,7 +1259,7 @@ export default function App() {
               reminders={reminders}
               claudeRows={(onMessage) => <ClaudeRows data={data} claude={claude} now={now} onMessage={onMessage} />}
               claudeOn={claude.on}
-              jarvisRows={<JarvisRows name={data.settings.name} />}
+              jarvisRows={<JarvisRows name={data.settings.name} memory={data.jarvisMemory ?? []} onForget={(ids) => planner.changeForJarvis((d) => forget(d, ids))} />}
               jarvisOn={jarvis.on}
               workoutCard={
                 <WorkoutSettingsCard

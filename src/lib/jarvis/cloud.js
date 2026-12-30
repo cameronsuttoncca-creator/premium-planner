@@ -1,0 +1,116 @@
+// JARVIS's way to Claude and to its Draco voice (Step 274), both through the planner's own service (service/jarvis.js).
+// Nothing here is used until "Talk freely" or that voice is picked in Settings.
+
+import { useSyncExternalStore } from 'react'
+import { loadAuth } from '../googleApi'
+import { serviceAddress } from '../signInService'
+
+/** Why it didn't work: `code` is the service's own word for it. */
+export class CloudFault extends Error {
+  constructor(code) {
+    super(WHY[code] ?? WHY.other)
+    this.code = code
+  }
+}
+
+const NEW_CODE = 'The service in Cloudflare needs its new code first. The set-up steps say how.'
+const SIGN_IN = 'Sign in to Google first, under Devices & sync.'
+export const WHY = {
+  offline: 'There is no internet just now.',
+  'signed-out': SIGN_IN,
+  'not-found': NEW_CODE,
+  'no-key': 'The service has no key for Claude yet. The set-up steps say how to add one.',
+  'wrong-key': 'Claude didn’t accept the key in Cloudflare. It may have a typo, or have been replaced.',
+  'no-credit': 'Your Claude credit is used up. Add some in the Claude Console.',
+  'spend-limit': 'Your monthly limit for Claude is reached. You can change it in the Claude Console.',
+  'enough-today': 'That was a lot of questions for one day, so the service is taking a break until tomorrow.',
+  'claude-busy': 'Claude is busy or slow just now. Try again in a moment.',
+  'no-voice': 'The Draco voice isn’t switched on in Cloudflare yet. The set-up steps say how.',
+  'voice-used-up': 'Today’s free part of the Draco voice is used up.',
+  'voice-problem': 'The Draco voice didn’t answer.',
+  other: 'Something went wrong on the way to Claude.',
+}
+
+const passHere = () => loadAuth().pass ?? null
+/** Signed in through the service, which is what both need. */
+export const canReach = () => Boolean(serviceAddress() && passHere())
+
+async function post(path, body, { signal, patience = 70_000 } = {}) {
+  const pass = passHere()
+  if (!serviceAddress() || !pass) throw new CloudFault('signed-out')
+  if (navigator.onLine === false) throw new CloudFault('offline')
+  let res
+  try {
+    const slow = AbortSignal.timeout(patience)
+    res = await fetch(serviceAddress() + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass, ...body }), signal: signal && AbortSignal.any ? AbortSignal.any([signal, slow]) : (signal ?? slow) })
+  } catch (e) {
+    if (signal?.aborted) throw e
+    throw new CloudFault(navigator.onLine === false ? 'offline' : 'claude-busy')
+  }
+  if (res.ok) return res
+  throw new CloudFault((await res.json().catch(() => ({}))).error ?? 'other')
+}
+
+/** One question to Claude: { system, tools, messages } → { content, stop_reason, usage }. */
+export async function askClaude(question, signal) {
+  const answer = await (await post('/jarvis/ask', question, { signal })).json()
+  count(answer.usage)
+  return answer
+}
+
+/** One sentence in the Draco voice, as a sound file. */
+export const fetchVoice = async (text, signal) => (await post('/jarvis/speak', { text }, { signal, patience: 12_000 })).blob()
+
+/** What's ready in Cloudflare: { talk, voice }, each null when it is, or why it isn't. */
+export async function readStatus() {
+  const both = (code) => ({ talk: code, voice: code })
+  if (!canReach()) return both('signed-out')
+  try {
+    const s = await (await fetch(`${serviceAddress()}/`, { signal: AbortSignal.timeout(8000) })).json()
+    if (!s.jarvis) return both('not-found')
+    return { talk: s.jarvis === 'ready' ? null : s.jarvis, voice: s.voice === 'ready' ? null : s.voice }
+  } catch {
+    return both('offline')
+  }
+}
+
+// ---------- What it has cost ----------
+//
+// Counted from what Claude says it read and wrote, at the prices of Dec 30, 2026, in dollars for a million tokens.
+// The Console has the real bill; this is the part from this device.
+
+export const SPENT_KEY = 'premium-planner:jarvis-spent'
+const PRICE = { input_tokens: 0.1, cache_creation_input_tokens: 0.125, cache_read_input_tokens: 0.01, output_tokens: 0.5 }
+export const costOf = (usage) => Object.entries(PRICE).reduce((sum, [k, price]) => sum + ((Number(usage?.[k]) || 0) * price) / 1e6, 0)
+
+const monthNow = () => new Date().toISOString().slice(0, 7)
+const NONE = { month: '', asks: 0, cost: 0 }
+let spent = null
+const watchers = new Set()
+function readSpent() {
+  if (!spent) {
+    try {
+      const s = JSON.parse(localStorage.getItem(SPENT_KEY))
+      spent = s && typeof s.month === 'string' && s.asks >= 0 && s.cost >= 0 ? s : NONE
+    } catch {
+      spent = NONE
+    }
+  }
+  return spent
+}
+function count(usage) {
+  const was = readSpent()
+  const month = monthNow()
+  spent = { month, asks: (was.month === month ? was.asks : 0) + 1, cost: (was.month === month ? was.cost : 0) + costOf(usage) }
+  try {
+    localStorage.setItem(SPENT_KEY, JSON.stringify(spent))
+  } catch {
+    // Private windows can block storage; it's only for showing.
+  }
+  watchers.forEach((w) => w())
+}
+/** This month on this device: { month, asks, cost }. */
+export function useSpent() {
+  const s = useSyncExternalStore((w) => (watchers.add(w), () => watchers.delete(w)), readSpent)
+  return s.month === monthNow() ? s : NONE
+}

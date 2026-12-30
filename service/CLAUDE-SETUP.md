@@ -32,7 +32,7 @@ This puts the new code in the service that already keeps you signed in and sends
 3. Click in the code, select all of it (Ctrl+A, or Cmd+A on a Mac), paste, and press **Deploy**.
 4. Open https://planner-sign-in.cameron-sutton-cca.workers.dev. It should show all of these:
 
-   `"version":4` `"ready":true` `"reminders":"ready"` `"claude":"ready"`
+   `"version":5` `"ready":true` `"reminders":"ready"` `"claude":"ready"`
 
 5. Check that nothing else changed: on your phone, open the planner, then **Settings → You → Reminders**, and press **Send a test**. (Skip this if you don't use reminders.)
 

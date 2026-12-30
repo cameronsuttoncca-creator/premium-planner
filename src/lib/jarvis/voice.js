@@ -1,6 +1,8 @@
 // JARVIS's voice (Step 268): the best British man's voice already on the device. It isn't a copy of anyone's voice.
 // A voice that isn't kept on the device sends the words to the browser's maker to be read out; the picker says so.
 
+import { DRACO, getPrefs } from './prefs'
+
 const FEMALE = /female|woman|kate|serena|martha|stephanie|hazel|susan|libby|sonia|maisie|fiona|catherine|moira|karen|tessa|samantha/i
 const MALE = /\bmale\b|\bman\b|daniel|arthur|oliver|george|ryan|thomas|jamie|malcolm/i
 const TOY = /eddy|\bflo\b|grandma|grandpa|\breed\b|rocko|sandy|shelley/i
@@ -41,8 +43,22 @@ export function watchVoices(tell) {
   return () => e?.removeEventListener?.('voiceschanged', tell)
 }
 
+/** Plays what isn't said by the browser's own voices. One for everything: it's what a tap gives leave to. */
+let player = null
+export const getPlayer = () => (player ??= new Audio())
+/** The shortest sound there is, with nothing in it. */
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+
 /** An iPhone or iPad only lets a page speak later if it was asked to during a tap, so ask for nothing then. */
 export function allowVoice() {
+  try {
+    if (getPrefs().voice === DRACO && getPlayer().paused) {
+      getPlayer().src = SILENCE
+      getPlayer().play()?.catch(() => {})
+    }
+  } catch {
+    // The browser's own voice is used then.
+  }
   try {
     const e = engine()
     if (e && globalThis.SpeechSynthesisUtterance && !e.speaking) e.speak(new SpeechSynthesisUtterance(''))

@@ -1,0 +1,516 @@
+// What Claude may look at and change when JARVIS talks freely (Step 274). Claude never gets the planner itself: it
+// asks for something, the planner answers here on the device, and only that answer is sent.
+//
+//   seen(data, allow)   the planner as Claude may know it. Notes and the journal are never in it; money and health
+//                       only when they're switched on. Every tool looks at this, and never at the rest
+//   makeDesk(…)         one question's tools. Changes are made on a copy, so when something goes wrong halfway,
+//                       nothing has happened. When the answer is ready, all of them are made at once, with one Undo
+//
+// Nothing here deletes. More than two changes, or moving something that repeats, waits for a yes; so does money.
+
+import { BILLS_CATEGORY_ID } from '../categories'
+import { createEvent, emptyCalendar, eventItems, repeatText, updateEvent } from '../calendarEvents'
+import { aboutMoney } from '../claudeNotes'
+import { carryOver } from '../airforce/plan'
+import { homeName } from '../airforce/home'
+import { schedule } from '../airforce/schedule'
+import { addDays, daysBetween, fromDateKey, isValidDateKey, todayKey } from '../dates'
+import { habitProgress, logHabit } from '../habits'
+import { datesByDay, datesNow } from '../importantDates'
+import { isMoneyCalendar } from '../moneyNames'
+import { isMoneyTask } from '../planExtras'
+import { getPlannerDays } from '../planner'
+import { DAYS, MEALS, addGroceryItem, cellLabel, isHeading, normalizeRecipes } from '../recipes'
+import { describeRepeat } from '../repeat'
+import { weekdayIndex } from '../routines'
+import { simplify } from '../search'
+import { compareTasks, createTask, isOpen, toggleTaskCompletion } from '../tasks'
+import { isValidTime } from '../time'
+import { SHOWN_DURATION, rescheduleTask, toClock, toMinutes } from '../timegrid'
+import { nextTrip } from '../travel'
+import { changesBetween, makeChanges } from './changes'
+import { COMMANDS, answer, findPage } from './commands'
+import { forget, memoryOf, remember } from './memory'
+import { sayDay, sayTime } from './next'
+import { asTitle, matching, yesOrNo } from './words'
+
+const MOST_DAYS = 14
+const MOST_FOUND = 15
+const MOST_LISTED = 150
+const MOST_DIRECT = 2
+const FURTHEST = 400
+const MAX_TITLE = 200
+
+/** Something Claude should put right, or tell you. */
+class Problem extends Error {}
+
+// ---------- What it may know ----------
+
+const calendarOf = (d) => d.calendar ?? emptyCalendar()
+
+export function seen(data, { money = false, health = false } = {}) {
+  const d = { ...data, notes: [], moments: [], yearReviews: {}, trash: [], fromClaude: [], jarvisMemory: data.jarvisMemory }
+  if (!health) Object.assign(d, { health: null })
+  if (money) return d
+  const label = new Map((data.categories ?? []).map((c) => [c.id, c.label ?? c.name]))
+  const kinds = new Map((data.calendar?.categories ?? []).map((c) => [c.id, c.name]))
+  return {
+    ...d,
+    tasks: data.tasks.filter((t) => t.category !== BILLS_CATEGORY_ID && !aboutMoney(t) && !isMoneyTask(t, label.get(t.category) ?? null)),
+    calendar: { ...calendarOf(data), events: calendarOf(data).events.filter((e) => !aboutMoney({ title: e.title }) && !isMoneyCalendar(kinds.get(e.category))) },
+    dates: (data.dates ?? []).filter((x) => !aboutMoney({ title: x.title })),
+    habits: (data.habits ?? []).filter((h) => !aboutMoney({ title: h.name })),
+    travel: data.travel && { ...data.travel, trips: (data.travel.trips ?? []).filter((t) => !aboutMoney({ title: t.name })) },
+    bills: [],
+    budget: null,
+    paychecks: null,
+    cardRewards: null,
+    moneyVault: null,
+  }
+}
+
+// ---------- The commands it can use ----------
+
+// (Moving, adding and looking at days have tools of their own; what needs the words before it can't work here.)
+const PLAIN = ['free', 'add-habit', 'add-note', 'add-date', 'finish', 'job-scores', 'score', 'force-dates', 'weakest', 'job-open', 'job-aim', 'job', 'meal-set', 'cook', 'book-progress', 'book-day', 'book-now', 'aboard', 'port', 'trip']
+const HEALTH = ['study', 'workout-done', 'workout-open', 'sleep', 'health-log', 'health']
+const NOT_ALONE = ['spend-fix', 'money-again', 'money-other', 'bill-pay']
+const WORKOUT = /\b(work ?outs?|working out|worked out|training|exercis\w+)\b/i
+const isMoney = (id) => COMMANDS.find((c) => c.id === id)?.group === 'Money'
+/** Is this one about something that's switched off, so it stays on the device? */
+export const isPrivate = (id, said, allow) => (!allow.money && isMoney(id)) || (!allow.health && (HEALTH.includes(id) || (id === 'finish' && WORKOUT.test(said))))
+const usable = (allow) => COMMANDS.filter((c) => PLAIN.includes(c.id) || (allow.health && HEALTH.includes(c.id)) || (allow.money && c.group === 'Money' && !NOT_ALONE.includes(c.id)))
+
+// ---------- Changing things ----------
+
+const weekday = (day) => fromDateKey(day).toLocaleDateString('en-US', { weekday: 'long' })
+const REPEATS = {
+  daily: { unit: 'day', interval: 1 },
+  weekdays: { unit: 'week', interval: 1, weekdays: [1, 2, 3, 4, 5] },
+  weekly: { unit: 'week', interval: 1 },
+  'every two weeks': { unit: 'week', interval: 2 },
+  monthly: { unit: 'month', interval: 1 },
+  yearly: { unit: 'year', interval: 1 },
+}
+const given = (v) => (v == null || v === '' ? null : String(v))
+const later = (time, minutes) => toClock(Math.min(toMinutes(time) + minutes, 1439))
+
+function checkDay(day, today) {
+  if (!isValidDateKey(day)) throw new Problem('day must be a real date, like 2027-03-05.')
+  if (day < today) throw new Problem(`${day} has already gone by. Today is ${today}.`)
+  if (daysBetween(today, day) > FURTHEST) throw new Problem('That is more than a year away. It can be added in the planner itself.')
+}
+
+/** Makes one change: { data, words, item: { kind, id } }. `find(id)` gives { kind, id } for Claude's short id. */
+function changeOne(data, c, { find, today, now }) {
+  const day = given(c.day)
+  const time = given(c.time)
+  const end = given(c.end)
+  if (day) checkDay(day, today)
+  if ((time && !isValidTime(time)) || (end && !isValidTime(end))) throw new Problem('time and end must be 24-hour, like 16:00.')
+  const title = given(c.title) ? asTitle(String(c.title)).slice(0, MAX_TITLE) : null
+  const on = (d, t) => `${sayDay(d, today)}${t ? ` at ${sayTime(t)}` : ''}`
+
+  if (!given(c.id)) {
+    if (!title || !day) throw new Problem('Something new needs a title and a day.')
+    const repeat = c.repeat ? REPEATS[c.repeat] : null
+    if (c.repeat && !repeat) throw new Problem(`repeat must be one of: ${Object.keys(REPEATS).join(', ')}.`)
+    const often = c.repeat ? `, ${c.repeat === 'weekdays' ? 'every weekday' : c.repeat}` : ''
+    if (c.kind === 'event') {
+      if (end && (!time || end <= time)) throw new Problem('end needs a start time before it.')
+      const event = createEvent({ title, date: day, time, endTime: end ?? (time && c.minutes > 0 ? later(time, c.minutes) : null), repeat }, now)
+      return { data: { ...data, calendar: { ...calendarOf(data), events: [...calendarOf(data).events, event] } }, words: `Added ${title} to the calendar ${on(day, time)}${often}`, item: { kind: 'event', id: event.id } }
+    }
+    if (c.repeat === 'weekdays') throw new Problem('Tasks can’t repeat on weekdays only. Make it an event.')
+    const minutes = c.minutes > 0 ? Math.round(c.minutes) : time && end && end > time ? toMinutes(end) - toMinutes(time) : null
+    const task = createTask({ title, dueDate: day, time, duration: minutes, repeat, category: data.settings?.defaultCategory }, now)
+    return { data: { ...data, tasks: [...data.tasks, task] }, words: `Added ${title} ${on(day, time)}${often}`, item: { kind: 'task', id: task.id } }
+  }
+
+  const item = find(c.id)
+  const did = []
+  if (item.kind === 'task') {
+    let { tasks } = data
+    const was = tasks.find((t) => t.id === item.id)
+    if (title && title !== was.title) {
+      tasks = tasks.map((t) => (t.id === item.id ? { ...t, title, updatedAt: now.toISOString() } : t))
+      did.push(`is now called ${title}`)
+    }
+    const to = day ?? (time ? (was.dueDate && was.dueDate >= today ? was.dueDate : today) : null)
+    const minutes = end && (time ?? was.time) && end > (time ?? was.time) ? toMinutes(end) - toMinutes(time ?? was.time) : c.minutes > 0 ? Math.round(c.minutes) : null
+    if (to || minutes) {
+      if (!isOpen(was)) throw new Problem(`${was.title} is already finished.`)
+      const next = rescheduleTask(tasks, item.id, to ?? was.dueDate, { ...(time ? { time } : {}), ...(minutes ? { duration: minutes } : {}) }, now)
+      const after = next.find((t) => t.id === item.id)
+      if (after.dueDate !== was.dueDate || after.time !== was.time) did.push(`is now ${on(after.dueDate, after.time)}`)
+      else if (after.duration !== was.duration) did.push(`now takes ${after.duration} minutes`)
+      tasks = next
+    }
+    if (typeof c.done === 'boolean' && c.done !== !isOpen(was)) {
+      if (was.status === 'cancelled') throw new Problem(`${was.title} was cancelled.`)
+      const ids = new Set(tasks.map((t) => t.id))
+      tasks = toggleTaskCompletion(tasks, item.id, today, now)
+      const copy = tasks.find((t) => !ids.has(t.id))
+      did.push(c.done ? `is done${copy ? `, and the next one is ${on(copy.dueDate)}` : ''}` : 'is open again')
+    }
+    if (!did.length) throw new Problem('It is already like that, so nothing would change.')
+    return { data: { ...data, tasks }, words: `${was.title} ${did.join(', and ')}`, item }
+  }
+  if (typeof c.done === 'boolean') throw new Problem('Only a task can be finished.')
+  const was = calendarOf(data).events.find((e) => e.id === item.id)
+  if ((day || time || end) && (was.repeat || was.endDate)) throw new Problem(`${was.title} repeats or lasts several days, so it can only be moved on the calendar page.`)
+  const at = time ?? was.time
+  const length = was.time && was.endTime ? toMinutes(was.endTime) - toMinutes(was.time) : c.minutes > 0 ? c.minutes : 0
+  if (end && (!at || end <= at)) throw new Problem('end needs a start time before it.')
+  const after = updateEvent(was, { ...(title ? { title } : {}), date: day ?? was.date, time: at, endTime: end ?? (time && time !== was.time ? (length > 0 ? later(time, length) : null) : was.endTime) }, now)
+  if (after.title !== was.title) did.push(`is now called ${after.title}`)
+  if (after.date !== was.date || after.time !== was.time) did.push(`is now ${on(after.date, after.time)}`)
+  else if (after.endTime !== was.endTime) did.push(`now ends at ${sayTime(after.endTime)}`)
+  if (!did.length) throw new Problem('It is already like that, so nothing would change.')
+  return { data: { ...data, calendar: { ...calendarOf(data), events: calendarOf(data).events.map((e) => (e.id === item.id ? after : e)) } }, words: `${was.title} ${did.join(', and ')}`, item }
+}
+
+// ---------- The tools ----------
+
+const text = (description) => ({ type: 'string', ...(description ? { description } : {}) })
+const DAY = text('YYYY-MM-DD')
+const CHANGE = {
+  id: text('The id of something you looked up. Leave it out to add something new.'),
+  kind: { type: 'string', enum: ['task', 'event'], description: 'For something new: a task is a thing to get done, an event is an appointment or plan with others.' },
+  title: text(),
+  day: DAY,
+  time: text('24-hour HH:MM'),
+  end: text('24-hour HH:MM'),
+  minutes: { type: 'number', description: 'How long it takes, instead of end' },
+  repeat: { type: 'string', enum: Object.keys(REPEATS), description: 'Only for something new' },
+  done: { type: 'boolean', description: 'true finishes a task, false opens it again' },
+}
+const shape = (properties = {}, required = []) => ({ type: 'object', properties, required })
+
+/**
+ * The tools for one question.
+ * data, now, places, last: as in commands.js. allow: { money, health }. overheard: said while it kept listening.
+ * Returns { tools: [{ name, description, input_schema }], run(name, input) → { text, wrong }, result() }.
+ */
+export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false }) {
+  const today = todayKey(now)
+  let copy = data // the planner with this question's changes in it
+  let direct = 0
+  const did = [] // what was changed, in words
+  const sent = [] // what Claude was given: [what it looked at, the text]
+  const out = { offer: null, cook: undefined, go: null, undo: false, quiet: false }
+  const view = () => seen(copy, allow)
+
+  // Claude gets short ids ("t3"), which are cheaper to send and harder to copy wrong than the real ones.
+  const short = new Map()
+  const real = new Map()
+  const idOf = (kind, id) => {
+    const key = `${kind}:${id}`
+    if (!short.has(key)) {
+      const s = `${kind[0]}${short.size + 1}`
+      short.set(key, s)
+      real.set(s, { kind, id })
+    }
+    return short.get(key)
+  }
+  const find = (id) => {
+    const item = real.get(String(id).trim())
+    const list = item?.kind === 'task' ? copy.tasks : calendarOf(copy).events
+    if (!item || !list.some((x) => x.id === item.id)) throw new Problem(`There is nothing with the id ${id}. Look it up first.`)
+    return item
+  }
+
+  const taskFor = (t) => ({ id: idOf('task', t.id), kind: 'task', title: t.title, ...(t.time ? { time: sayTime(t.time) } : {}), ...(t.duration ? { minutes: t.duration } : {}), ...(isOpen(t) ? {} : { done: true }), ...(t.repeat ? { repeats: describeRepeat(t.repeat).toLowerCase() } : {}) })
+  const eventFor = (e) => ({ id: idOf('event', e.id), kind: 'event', title: e.title, ...(e.time ? { time: sayTime(e.time) } : {}), ...(e.endTime ? { until: sayTime(e.endTime) } : {}), ...(e.endDate ? { lasts_until: e.endDate } : {}), ...(e.repeat ? { repeats: repeatText(e.repeat, e.date).toLowerCase() } : {}) })
+  const kitchen = () => view().recipes ?? normalizeRecipes(null)
+  const recipeFor = (r) => ({ recipe: r.name, ...(r.totalMin ? { minutes: r.totalMin } : {}), ingredients: r.ingredients.filter((l) => !isHeading(l)), steps: r.steps.filter((l) => !isHeading(l)) })
+  const listNow = () => kitchen().grocery.filter((g) => !g.done).map((g) => g.text)
+
+  const make = (next, words) => {
+    copy = next
+    did.push(words)
+  }
+  const oneMore = () => {
+    if (direct >= MOST_DIRECT) throw new Problem('That would be a third change at once. Use propose_changes for the rest, so they can say yes first.')
+    direct++
+  }
+
+  const TOOLS = {
+    look_at_days: {
+      label: ({ from, to }) => `Your days, ${from === to || !to ? from : `${from} to ${to}`}`,
+      description: `Everything planned from one day to another (at most ${MOST_DAYS} days): tasks, events, important dates, study, meals and trips. With today in it, also what is late and today's habits. Use it before saying anything about a day.`,
+      input_schema: shape({ from: DAY, to: DAY }, ['from']),
+      run({ from, to = from }) {
+        if (!isValidDateKey(from) || !isValidDateKey(to) || to < from) throw new Problem('from and to must be days like 2027-03-05, in order.')
+        const end = daysBetween(from, to) >= MOST_DAYS ? addDays(from, MOST_DAYS - 1) : to
+        const d = view()
+        const planned = getPlannerDays(d.tasks, from, end, today)
+        const items = eventItems(d.calendar, from, end)
+        const events = new Map(calendarOf(d).events.map((e) => [e.id, e]))
+        const dates = datesByDay(datesNow(d.dates ?? [], today), from, end)
+        const af = d.airforce?.start ? carryOver(d.airforce) : null
+        const plan = af ? schedule(af, today) : null
+        const k = kitchen()
+        const names = new Map(k.items.map((r) => [r.id, r]))
+        const days = Object.entries(planned).map(([day, { tasks, previews }]) => {
+          const cells = daysBetween(today, day) >= 0 && daysBetween(today, day) < 7 ? k.plan[DAYS[weekdayIndex(day)].id] : null
+          const meals = cells ? Object.fromEntries(MEALS.map((m) => [m.id, cellLabel(cells[m.id], names)]).filter(([, v]) => v)) : {}
+          const study = (plan?.days.get(day) ?? []).filter((e) => e.type === 'study' || allow.health).map((e) => `${homeName(e)}${e.done ? ' (done)' : ''}`)
+          const trip = nextTrip(d.travel?.trips ?? [], day)
+          return {
+            day,
+            weekday: weekday(day),
+            plans: [
+              ...(items[day] ?? []).filter((i) => allow.money || !i.money).map((i) => ({ ...eventFor(events.get(i.own)), ...(i.at ? {} : { time: undefined, until: undefined }) })),
+              ...tasks.map(taskFor),
+              ...previews.map((p) => ({ title: p.task.title, kind: 'a later repeat of a task' })),
+              ...(dates[day] ?? []).map((x) => ({ title: x.title, kind: 'important date' })),
+            ],
+            ...(study.length ? { study } : {}),
+            ...(Object.keys(meals).length ? { meals } : {}),
+            ...(trip && trip.startDate <= day ? { trip: trip.name } : {}),
+          }
+        })
+        const withToday = from <= today && end >= today
+        const late = withToday ? d.tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today).sort(compareTasks) : []
+        return {
+          days,
+          ...(late.length ? { late: late.map((t) => ({ ...taskFor(t), was_due: t.dueDate })) } : {}),
+          ...(withToday && d.habits?.length ? { habits_today: d.habits.filter((h) => !h.archived).map((h) => { const p = habitProgress(h, today); return { habit: h.name, done: p.done, target: p.target, each: h.period } }) } : {}),
+          ...(end < to ? { note: `Only the first ${MOST_DAYS} days are here.` } : {}),
+        }
+      },
+    },
+    find: {
+      label: ({ words }) => `Anything about “${words}”`,
+      description: 'Searches by words: tasks, events, important dates, recipes (with ingredients and steps), groceries, books and trips. Use it to get the id of something when you don’t know its day. Say names, not questions. “recipes”, “books” or “trips” alone lists all of them.',
+      input_schema: shape({ words: text() }, ['words']),
+      run({ words }) {
+        const w = String(words ?? '').trim()
+        if (!w) throw new Problem('Say at least one word.')
+        const d = view()
+        const all = { recipe: kitchen().items.map((r) => r.name), book: (d.books?.items ?? []).map((b) => `${b.title} (${b.status})`), trip: (d.travel?.trips ?? []).map((t) => t.name) }[w.toLowerCase().replace(/^(all )?(my )?/, '').replace(/s$/, '')]
+        if (all) return { all: all.slice(0, MOST_LISTED), ...(all.length > MOST_LISTED ? { more: all.length - MOST_LISTED } : {}) }
+        const open = [
+          ...d.tasks.filter((t) => isOpen(t) || t.closedOn >= addDays(today, -14)).map((t) => ({ name: t.title, get: () => ({ ...taskFor(t), day: t.dueDate ?? 'no date', ...(t.dueDate ? { weekday: weekday(t.dueDate) } : {}) }) })),
+          ...calendarOf(d).events.filter((e) => e.repeat || (e.endDate ?? e.date) >= today).map((e) => ({ name: e.title, get: () => ({ ...eventFor(e), day: e.date, weekday: weekday(e.date) }) })),
+          ...datesNow(d.dates ?? [], today).filter((x) => !x.done).map((x) => ({ name: x.title, get: () => ({ kind: 'important date', title: x.title, day: x.date }) })),
+          ...(d.books?.items ?? []).map((b) => ({ name: `${b.title} ${b.author ?? ''}`, get: () => ({ kind: 'book', title: b.title, by: b.author || undefined, status: b.status, percent: b.progress ?? undefined }) })),
+          ...(d.travel?.trips ?? []).filter((t) => t.status !== 'cancelled').map((t) => ({ name: `${t.name} trip`, get: () => ({ kind: 'trip', name: t.name, from: t.startDate, to: t.endDate, status: t.status }) })),
+          ...kitchen().grocery.filter((g) => !g.done).map((g) => ({ name: g.text, get: () => ({ kind: 'on the grocery list', item: g.text }) })),
+          ...kitchen().items.map((r) => ({ name: r.name, recipe: true, get: () => recipeFor(r) })),
+        ]
+        // The best matches, or else anything that has one of the words.
+        let found = matching(w, open)
+        if (!found.length) {
+          const parts = simplify(w).split(/\W+/).filter((x) => x.length > 2)
+          found = open.filter((x) => parts.some((p) => simplify(x.name).includes(p)))
+        }
+        const recipes = found.filter((x) => x.recipe)
+        // A few recipes in full, the rest only by name.
+        const show = (x) => (x.recipe && recipes.length > 2 ? { recipe: x.name } : x.get())
+        return found.length ? { found: found.slice(0, MOST_FOUND).map(show), ...(found.length > MOST_FOUND ? { more: found.length - MOST_FOUND } : {}) } : { found: [], note: 'Nothing by that name.' }
+      },
+    },
+    change: {
+      label: () => 'One change',
+      description: 'Adds one task or event, or moves, renames, finishes or reopens one. The planner says what it overlaps. For more than two changes, or to move something that repeats, use propose_changes.',
+      input_schema: shape(CHANGE),
+      run(c) {
+        const id = given(c.id)
+        const item = id ? find(id) : null
+        const was = item?.kind === 'task' ? copy.tasks.find((t) => t.id === item.id) : null
+        if (was?.repeat && given(c.day) && c.day !== was.dueDate) throw new Problem('That one repeats, so all the later ones move along with it. Use propose_changes and say so.')
+        const done = changeOne(copy, c, { find, today, now })
+        oneMore()
+        make(done.data, done.words)
+        return { changed: done.words, ...(overlaps(done) ?? {}) }
+      },
+    },
+    propose_changes: {
+      label: () => 'Changes to offer you',
+      description: 'Shows several changes with a Yes and a No button. Nothing changes until they say yes, and then the planner makes them by itself: you never need to repeat them. After this, ask the question in your own words and stop.',
+      input_schema: shape({ changes: { type: 'array', items: shape(CHANGE) } }, ['changes']),
+      run({ changes }) {
+        if (!Array.isArray(changes) || !changes.length) throw new Problem('changes must be a list with at least one change in it.')
+        const all = (d) => changes.reduce(({ data: x, lines }, c) => { const one = changeOne(x, c, { find, today, now }); return { data: one.data, lines: [...lines, one.words] } }, { data: d, lines: [] })
+        const { lines } = all(copy) // they have to be possible before they're offered
+        out.offer = {
+          lines,
+          run: (ctx) => {
+            try {
+              all(ctx.data)
+            } catch {
+              return { say: ['Something there has changed since, so I have left it all as it was.'] }
+            }
+            return { say: ['Done.', ...lines.map((l) => `${l}.`)], change: { make: (d) => all(d).data, back: 'That is all back as it was.' }, it: null }
+          },
+        }
+        return { shown: lines, changed: false, next: 'Now ask them, and stop.' }
+      },
+    },
+    groceries: {
+      label: () => 'Your grocery list',
+      description: 'The grocery list. Also adds things to it, or ticks off what they got.',
+      input_schema: shape({ add: { type: 'array', items: { type: 'string' } }, got: { type: 'array', items: { type: 'string' } } }),
+      run({ add = [], got = [] }) {
+        const have = new Set(listNow().map((x) => simplify(x)))
+        const fresh = [...new Set((Array.isArray(add) ? add : []).map((x) => asTitle(String(x))).filter((x) => x && !have.has(simplify(x))))]
+        const { grocery } = kitchen()
+        const off = (Array.isArray(got) ? got : []).flatMap((x) => matching(String(x), grocery.filter((g) => !g.done), (g) => g.text).slice(0, 1))
+        if (fresh.length || off.length) {
+          oneMore()
+          const ids = new Set(off.map((g) => g.id))
+          const list = fresh.reduce((l, x) => addGroceryItem(l, x), grocery.map((g) => (ids.has(g.id) ? { ...g, done: true } : g)))
+          make({ ...copy, recipes: { ...(copy.recipes ?? normalizeRecipes(null)), grocery: list } }, [fresh.length && `Added ${fresh.join(', ')} to groceries`, off.length && `Ticked off ${off.map((g) => g.text).join(', ')}`].filter(Boolean).join(', and '))
+        }
+        return { ...(add.length || got.length ? { added: fresh, ticked_off: off.map((g) => g.text) } : {}), to_buy: listNow() }
+      },
+    },
+    log_habit: {
+      label: () => 'Your habits',
+      description: 'Adds to one of their habits for today. Look at today first for the names.',
+      input_schema: shape({ habit: text(), amount: { type: 'number', description: '1 if they didn’t say' } }, ['habit']),
+      run({ habit, amount = 1 }) {
+        const list = (view().habits ?? []).filter((h) => !h.archived)
+        const found = matching(String(habit), list)
+        if (found.length !== 1) throw new Problem(`Which habit? They have: ${list.map((h) => h.name).join(', ') || 'none'}.`)
+        const n = Number(amount)
+        if (!(n > 0)) throw new Problem('amount must be more than zero.')
+        oneMore()
+        const after = logHabit(found[0], today, n, today)
+        const p = habitProgress(after, today)
+        make({ ...copy, habits: copy.habits.map((h) => (h.id === after.id ? after : h)) }, `${after.name}: ${p.done} of ${p.target}`)
+        return { habit: after.name, done: p.done, target: p.target }
+      },
+    },
+    planner_command: {
+      label: ({ words }) => `The planner’s own answer to “${words}”`,
+      description: `Everything else the planner does, by its own fixed commands. Put what they want into one plain sentence like the examples, with real names. What it answers is always right: use its numbers as they are. If it asks something back, they get the buttons for it: pass the question on and stop.\nExamples:\n${usable(allow).flatMap((c) => c.examples.map((x) => `- ${x}`)).join('\n')}`,
+      input_schema: shape({ words: text() }, ['words']),
+      run({ words }) {
+        const w = String(words ?? '')
+        if (!allow.health && WORKOUT.test(w)) throw new Problem('Health and workouts are switched off for you.')
+        const said = answer(w, { data: view(), now, places, name: '', parts: [], last: null, choices: null, reply: null, it: null, cook: null })
+        if (!allow.money && isMoney(said.id)) throw new Problem('Money is switched off for you.')
+        if (!said.id || !(said.id === 'which-day' || usable(allow).some((c) => c.id === said.id))) throw new Problem('The planner doesn’t understand that. Say it like one of the examples, or use another tool.')
+        if (said.change) {
+          oneMore()
+          const lines = said.show.join(' ')
+          make(said.change.make(copy), lines.replace(/^(Done|Well done|Very good|Congratulations)\. (?=.)/, '').replace(/\.$/, ''))
+        }
+        if (said.cook !== undefined) out.cook = said.cook
+        const choices = said.choices?.filter((c) => c.run) ?? []
+        if (choices.length || said.reply) out.offer = { choices: choices.length ? choices : null, reply: said.reply ?? null, ...(said.panel ? { panel: said.panel } : {}) }
+        const groups = said.panel?.groups ?? (said.panel ? [said.panel] : [])
+        return { answer: said.show.join(' '), ...(groups.length ? { details: groups.flatMap((g) => g.rows.map((r) => r.filter(Boolean).join(': '))).slice(0, 40) } : {}), ...(said.change ? { changed: true } : {}), ...(choices.length ? { buttons_shown: choices.map((c) => c.label) } : {}) }
+      },
+    },
+    open_page: {
+      label: ({ page }) => `Opening ${page}`,
+      description: 'Opens a page of the planner after your answer, and JARVIS closes. Only when they ask to see or go somewhere.',
+      input_schema: shape({ page: text('Its name, like budget, calendar, recipes or settings') }, ['page']),
+      run({ page }) {
+        const found = findPage(simplify(String(page ?? '')).trim(), places)
+        if (!found?.view) throw new Problem(`No page has exactly that name. Some are: ${places.slice(0, 40).map((p) => p.label).join(', ')}.`)
+        out.go = found.view
+        return { opening: found.label }
+      },
+    },
+    undo_last: {
+      label: () => 'Undo',
+      description: 'Takes back the last thing you changed for them. Not together with another change.',
+      input_schema: shape(),
+      run() {
+        if (did.length) throw new Problem('You already changed something in this answer. Undo works on its own.')
+        if (!last) throw new Problem('There is nothing of yours to undo.')
+        out.undo = true
+        return { undone: last.hidden ? 'the last change, which you weren’t told about' : last.back }
+      },
+    },
+    remember: {
+      label: () => 'Something to remember',
+      description: 'Keeps one short fact or wish they asked you to remember. You get it with every later question. Only when they ask, or say yes to your offer. Never passwords, card numbers or anything else that should stay secret.',
+      input_schema: shape({ fact: text() }, ['fact']),
+      run({ fact }) {
+        const f = String(fact ?? '').trim()
+        if (!f) throw new Problem('fact is empty.')
+        oneMore()
+        make(remember(copy, f, now), `Will remember: ${f}`)
+        return { remembered: f }
+      },
+    },
+    forget: {
+      label: () => 'Something to forget',
+      description: 'Takes one thing off what you were asked to remember.',
+      input_schema: shape({ fact: text('Its words, as you were given them') }, ['fact']),
+      run({ fact }) {
+        const found = matching(String(fact ?? ''), memoryOf(copy), (m) => m.text)
+        if (found.length !== 1) throw new Problem('That doesn’t match exactly one of the things you remember.')
+        oneMore()
+        make(forget(copy, [found[0].id]), `Forgot: ${found[0].text}`)
+        return { forgotten: found[0].text }
+      },
+    },
+    ...(overheard && {
+      stay_quiet: {
+        label: () => 'Nothing',
+        description: 'Say nothing. Use it when these words were clearly not meant for you, like talk with someone else or a TV.',
+        input_schema: shape(),
+        run() {
+          out.quiet = true
+          return {}
+        },
+      },
+    }),
+  }
+
+  /** What a new or moved item runs into. */
+  function overlaps({ item }) {
+    const all = item.kind === 'task' ? copy.tasks : calendarOf(copy).events
+    const x = all.find((i) => i.id === item.id)
+    const day = x?.dueDate ?? x?.date
+    if (!x?.time || !isOpen({ ...x, completed: x.completed ?? false })) return null
+    const start = toMinutes(x.time)
+    const end = x.endTime ? toMinutes(x.endTime) : start + (x.duration ?? (item.kind === 'event' ? 60 : SHOWN_DURATION))
+    const d = view()
+    const others = [
+      ...calendarOf(d).events.filter((e) => e.id !== x.id && e.time && eventItems({ ...d.calendar, events: [e] }, day, day)[day]?.length).map((e) => ({ title: e.title, from: toMinutes(e.time), to: e.endTime ? toMinutes(e.endTime) : toMinutes(e.time) + 60 })),
+      ...d.tasks.filter((t) => t.id !== x.id && isOpen(t) && t.dueDate === day && t.time).map((t) => ({ title: t.title, from: toMinutes(t.time), to: toMinutes(t.time) + (t.duration ?? SHOWN_DURATION) })),
+    ].filter((o) => o.from < end && o.to > start)
+    return others.length ? { overlaps: others.map((o) => `${o.title}, ${sayTime(toClock(o.from))} to ${sayTime(toClock(Math.min(o.to, 1439)))}`) } : null
+  }
+
+  return {
+    tools: Object.entries(TOOLS).map(([name, { description, input_schema }]) => ({ name, description, input_schema })),
+    /** Runs one tool. What went wrong goes back to Claude, so it can try another way or tell you. */
+    run(name, input) {
+      const tool = Object.hasOwn(TOOLS, name) ? TOOLS[name] : null
+      let words
+      let wrong = false
+      const asked = input && typeof input === 'object' ? input : {}
+      try {
+        if (!tool) throw new Problem('There is no such tool.')
+        for (const need of tool.input_schema.required) if (asked[need] == null) throw new Problem(`"${need}" is missing.`)
+        words = JSON.stringify(tool.run(asked))
+      } catch (e) {
+        if (!(e instanceof Problem)) console.error(e)
+        words = e instanceof Problem ? e.message : 'The planner could not do that. Nothing was changed by it.'
+        wrong = true
+      }
+      sent.push([tool ? tool.label(asked) : name, words])
+      return { text: words, wrong }
+    },
+    /** What all of it comes to: { did, sent, change, offer, cook, go, undo, quiet }. */
+    result() {
+      const changes = changesBetween(data, copy)
+      return {
+        ...out,
+        did,
+        sent,
+        change: changes.length ? { make: (d) => makeChanges(d, changes), back: 'That is all back as it was.' } : null,
+        ...(out.offer?.lines && { offer: { panel: { title: 'If you say yes', rows: out.offer.lines.map((l) => [l, '']) }, choices: yesOrNo({ yes: 'Yes', run: out.offer.run, no: 'No', stay: 'I have changed nothing.' }), reply: null } }),
+      }
+    },
+  }
+}

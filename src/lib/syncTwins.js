@@ -50,6 +50,7 @@ const KEYS = {
   "calendar.events": (x, id) => low(x.title, x.date, x.time, id(x.category)),
   trash: never,
   fromClaude: never,
+  jarvisMemory: (x) => low(x.text),
   "fromClaude[].undo.tasks": never,
   "fromClaude[].undo.events": never,
   "trash[].items": never,

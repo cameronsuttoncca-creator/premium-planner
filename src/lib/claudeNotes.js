@@ -28,7 +28,7 @@ const eventForClaude = (e) => ({ id: e.id, title: e.title, date: e.date, endDate
 
 /** Is this about money? The planner's own idea of it, tasks filed under Finance, and any title with an amount in it. */
 const AMOUNT = /[$€£¥]\s*\d|\d[\d,]*\.\d{2}\b(?!\.)|\d\s*(?:dollars?|bucks|usd)\b/i
-const aboutMoney = ({ title, category }) => category === BILLS_CATEGORY_ID || isMoneyEvent(title) || AMOUNT.test(title)
+export const aboutMoney = ({ title, category }) => category === BILLS_CATEGORY_ID || isMoneyEvent(title) || AMOUNT.test(title)
 
 /**
  * Trips as all-day calendar items (Step 267), so Claude doesn't take those days for free: the name and the dates,

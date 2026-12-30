@@ -17,7 +17,7 @@ describe('paste-into-cloudflare.js', () => {
   it('answers the planner as before, and Claude at its own addresses', async () => {
     const { default: worker } = await import('./paste-into-cloudflare.js')
     const ask = (path, init) => worker.fetch(new Request(AT + path, init), env)
-    expect(await (await ask('/')).json()).toEqual({ service: 'Premium Planner sign-in', version: 4, ready: true, reminders: 'no-storage', claude: 'ready' })
+    expect(await (await ask('/')).json()).toEqual({ service: 'Premium Planner sign-in', version: 5, ready: true, reminders: 'no-storage', jarvis: 'no-key', voice: 'no-voice', claude: 'ready' })
     expect(await (await worker.fetch(new Request(`${AT}/`), {})).json()).toMatchObject({ ready: false, claude: 'not-set-up' })
 
     // The planner's own sign-in.

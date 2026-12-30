@@ -18,17 +18,23 @@
 //    A timer runs every minute and sends what's due. It stores times, each phone's notification address,
 //    and the wording locked with a key only your devices have, so it can't read what a reminder says.
 //
+// 3. JARVIS talking freely, and its Draco voice (Step 274): POST /jarvis/ask and /jarvis/speak, in jarvis.js.
+//
 // Settings in Cloudflare (Secrets, never in this file):
 //   GOOGLE_CLIENT_SECRET  from Google Cloud. Replacing it makes every pass stop working.
 //   ALLOWED_EMAIL         the only Google account that may sign in
 // For reminders: a KV namespace bound as REMINDERS, and a Cron Trigger of "* * * * *".
+// For JARVIS: see jarvis.js.
+
+import { ask, jarvisStatus, speak } from './jarvis.js'
 
 const CLIENT_ID = '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com'
 const APP_URL = 'https://cameronsuttoncca-creator.github.io/premium-planner/'
 const GOOGLE = 'https://oauth2.googleapis.com/token'
-const VERSION = 3 // shown on the status page, to see which code is in place
+const VERSION = 4 // shown on the status page, to see which code is in place
 const MAX_BODY = 8000
 const MAX_LIST_BODY = 400_000 // the list of reminders
+const MAX_QUESTION = 300_000 // what JARVIS asks Claude, with what it looked up
 
 const text = new TextEncoder()
 const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
@@ -203,6 +209,19 @@ async function send(phone, item, keys, env, fetcher, now) {
   return 'failed'
 }
 
+// Google is asked again whether a pass still counts after this long. JARVIS asks several times in one conversation,
+// and shouldn't wait for Google each time.
+const REMEMBER_MS = 5 * 60_000
+const known = new Map() // passes that counted, and until when that's believed. Only in memory.
+
+async function letIn(pass, env, fetcher) {
+  if (known.get(pass) > Date.now()) return
+  await renew({ pass }, env, fetcher)
+  if (known.size > 20) known.clear()
+  known.set(pass, Date.now() + REMEMBER_MS)
+}
+const forJarvis = (action) => (asked, env, fetcher) => action(asked, env, fetcher, { Refused, letIn: (pass) => letIn(pass, env, fetcher) })
+
 async function owner(pass, env, fetcher) {
   if (!env.REMINDERS) throw new Refused(503, 'no-storage')
   await renew({ pass }, env, fetcher) // refused once you've removed the planner's access at Google
@@ -303,7 +322,8 @@ async function remindersStatus(env) {
   return (await timerRuns(env.REMINDERS)) ? 'ready' : 'no-timer'
 }
 
-const ACTIONS = { '/sign-in': signIn, '/renew': renew, '/reminders/key': remindersKey, '/reminders': saveReminders, '/reminders/test': testReminder, '/reminders/off': remindersOff }
+const ACTIONS = { '/sign-in': signIn, '/renew': renew, '/reminders/key': remindersKey, '/reminders': saveReminders, '/reminders/test': testReminder, '/reminders/off': remindersOff, '/jarvis/ask': forJarvis(ask), '/jarvis/speak': forJarvis(speak) }
+const MOST = { '/reminders': MAX_LIST_BODY, '/jarvis/ask': MAX_QUESTION }
 
 export async function handle(request, env, fetcher = fetch) {
   const appOrigin = new URL(env.APP_URL ?? APP_URL).origin
@@ -322,14 +342,14 @@ export async function handle(request, env, fetcher = fetch) {
     const { pathname } = new URL(request.url)
     const ready = Boolean(env.GOOGLE_CLIENT_SECRET && env.ALLOWED_EMAIL)
     // Open this address in a browser to see whether the set-up is finished.
-    if (request.method === 'GET' && pathname === '/') return reply(200, { service: 'Premium Planner sign-in', version: VERSION, ready, reminders: await remindersStatus(env) })
+    if (request.method === 'GET' && pathname === '/') return reply(200, { service: 'Premium Planner sign-in', version: VERSION, ready, reminders: await remindersStatus(env), ...jarvisStatus(env) })
     // Everything else only answers the planner's own page.
     if (request.headers.get('origin') !== appOrigin) throw new Refused(403, 'not-the-planner')
     if (request.method === 'OPTIONS') return reply(204, null)
     const action = Object.hasOwn(ACTIONS, pathname) ? ACTIONS[pathname] : null
     if (request.method !== 'POST' || !action) throw new Refused(404, 'not-found')
     if (!ready) throw new Refused(503, 'not-set-up')
-    const most = pathname === '/reminders' ? MAX_LIST_BODY : MAX_BODY
+    const most = MOST[pathname] ?? MAX_BODY
     if (Number(request.headers.get('content-length')) > most) throw new Refused(413, 'too-big')
     const body = await request.text()
     if (body.length > most) throw new Refused(413, 'too-big')
@@ -340,7 +360,9 @@ export async function handle(request, env, fetcher = fetch) {
       asked = null
     }
     if (!asked || typeof asked !== 'object') throw new Refused(400, 'bad-request')
-    return reply(200, await action(asked, env, fetcher))
+    const answer = await action(asked, env, fetcher)
+    if (answer instanceof ReadableStream) return new Response(answer, { headers: { ...headers, 'content-type': 'audio/mpeg' } })
+    return reply(200, answer)
   } catch (e) {
     return e instanceof Refused ? reply(e.status, { error: e.message }) : reply(500, { error: 'problem' })
   }

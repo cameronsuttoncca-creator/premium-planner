@@ -371,6 +371,42 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.jv-note {
+  font-size: 15px;
+  opacity: 0.85;
+}
+.jv-sent {
+  max-width: 640px;
+  margin: 4px auto 0;
+  font-size: 15px;
+  text-align: left;
+}
+.jv-sent summary {
+  display: list-item;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 10px 12px;
+  color: rgb(var(--jv));
+  cursor: pointer;
+}
+.jv-sent dl {
+  max-height: 30vh;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: auto;
+  border: 1px solid rgba(var(--jv), 0.35);
+  border-radius: 12px;
+}
+.jv-sent div + div {
+  margin-top: 10px;
+}
+.jv-sent dt {
+  color: rgb(var(--jv));
+}
+.jv-sent dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
 .jv .jv-main {
   border-color: transparent;
   background: rgb(var(--jv));
@@ -497,4 +533,33 @@
 .jv-set-voice input[type='range'] {
   width: 120px;
   accent-color: var(--accent);
+}
+[data-testid^='jarvis-'] small.is-warn {
+  color: var(--danger);
+}
+.jv-set-memory,
+.jv-set-sent {
+  display: grid;
+  gap: 6px;
+}
+.jv-set-memory p,
+.jv-set-sent p {
+  margin: 0;
+}
+.jv-set-sent + a {
+  color: inherit;
+}
+.jv-set-sent {
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+.jv-set-memory p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jv-set-memory span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

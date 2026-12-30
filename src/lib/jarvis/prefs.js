@@ -22,15 +22,18 @@ export const PARTS = [
   { id: 'dates', label: 'Dates and trips' },
 ]
 const ALL_PARTS = PARTS.map((p) => p.id)
+/** The voice that's made online (Step 274, draco.js). The others are the browser's own. */
+export const DRACO = 'cloud:draco'
 export const RATE = { min: 0.75, max: 1.3, step: 0.05 }
 export const PITCH = { min: 0.6, max: 1.2, step: 0.05 }
 
 /**
  * ears: null = not turned on yet, 'device' = speech becomes text on this device, 'online' = the browser's maker
  * does it. parts: what the briefing tells you. morning: a tapped morning reminder opens it. voice: a voice's own id, null = the best British one here. mute: answers are only shown.
+ * free: Claude leads the conversation (Step 274); freeMoney and freeHealth: it may know about those too.
  * amounts: money amounts are said out loud too. wake: "Hey Jarvis" wakes it (Step 273). follow: after it answers something you said, it listens again.
  */
-export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, amounts: false, ears: null, parts: ALL_PARTS, morning: true, wake: false, follow: true }
+export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, amounts: false, ears: null, parts: ALL_PARTS, morning: true, wake: false, follow: true, free: false, freeMoney: false, freeHealth: false }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback)
 const within = (v, { min, max }, fallback) => (typeof v === 'number' && v >= min && v <= max ? v : fallback)
@@ -53,6 +56,9 @@ export function cleanPrefs(raw) {
     morning: p.morning !== false,
     wake: p.wake === true,
     follow: p.follow !== false,
+    free: p.free === true,
+    freeMoney: p.freeMoney === true,
+    freeHealth: p.freeHealth === true,
   }
 }
 
@@ -81,6 +87,7 @@ const subscribe = (l) => {
   listeners.add(l)
   return () => listeners.delete(l)
 }
+export const getPrefs = () => prefs
 export const useJarvisPrefs = () => useSyncExternalStore(subscribe, () => prefs)
 
 /** What it calls you: "Sir", your first name, or ''. */
