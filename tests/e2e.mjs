@@ -14541,7 +14541,7 @@ await step('JARVIS (Step 274): talking freely is off until it’s switched on; t
       await jarvis.getByTestId('jarvis-panel').getByText('Water the plants is now tomorrow').waitFor()
       await is('ready')
       assert.equal((await planOf(p)).includes('"dueDate":"2027-03-04"'), false, 'nothing moves before a yes')
-      assert.deepEqual(cloud.voiced.slice(-3), ['That sounds like a long day.', 'The plants can wait.', 'Shall I move them?'])
+      assert.deepEqual(cloud.voiced.slice(-2), ['That sounds like a long day. The plants can wait.', 'Shall I move them?'])
       assert.equal((await said()).length, spoken, 'Draco says it, not the browser')
       assert.doesNotMatch(JSON.stringify(cloud.asked), /Pay Pat|Test|test@example/, 'no money, name or email')
       await jarvis.getByText('What Claude was given').click()

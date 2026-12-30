@@ -1,20 +1,40 @@
-// The Draco voice (Step 274): each sentence is made online, through your own Cloudflare service, and played here.
-// When one doesn't come (no internet, today's free part used up), this device's own voice says the rest.
+// The Draco voice (Step 274): what's said is made online, through your own Cloudflare service, and played here.
+// When it doesn't come (no internet, today's free part used up), this device's own voice says the rest.
+//
+// Step 275, so it doesn't stop between sentences: the first one is made alone, so it can start soon, and all the rest
+// as one sound, asked for at the same moment. Its pauses are cut down too (pauses.js).
 
 import { CloudFault, WHY, fetchVoice } from './cloud'
+import { shortenPauses } from './pauses'
 import { getPlayer, speak } from './voice'
 
-const KEEP = 30 // sentences it says often aren't made twice
-const kept = new Map() // sentence → the sound, or the promise of it
+const PACE = 1.12 // it speaks slower by itself than the voices the speed in Settings was made for
+const SHORT = 40 // letters: a first sentence like "Very good, Sir." is over before the rest is there, so it isn't sent alone
+const LONG = 600 // letters in one sound: a long one takes longer to make
+const KEEP = 30 // what it says often isn't made twice
+const kept = new Map() // words → the sound, or the promise of it
 let restUntil = 0 // don't ask again before this
 let why = null
 
 const nextDay = (now) => new Date(now).setUTCHours(24, 0, 0, 0) // the free part starts again at midnight UTC
 
+/** The sentences in the parts they're made in: [[sentence, …]]. */
+export function inParts(sentences) {
+  const parts = []
+  const long = (part) => part.join(' ').length
+  for (const s of sentences) {
+    const part = parts.at(-1)
+    const first = parts.length === 1
+    if (part && (first ? long(part) < SHORT : long(part) + s.length < LONG)) part.push(s)
+    else parts.push([s])
+  }
+  return parts
+}
+
 function fetched(sentence, signal) {
   if (Date.now() < restUntil) return Promise.reject(new CloudFault(why))
   if (!kept.has(sentence)) {
-    const coming = fetchVoice(sentence, signal)
+    const coming = fetchVoice(sentence, signal).then(shortenPauses)
     kept.set(sentence, coming)
     coming.catch(() => kept.delete(sentence))
     if (kept.size > KEEP) kept.delete(kept.keys().next().value)
@@ -67,18 +87,19 @@ export function speakDraco(sentences, { rate = 1, onWord = () => {}, device = {}
   let other = null // this device's voice, when it took over
   const done = (async () => {
     let first = 0
-    for (let i = 0; i < sentences.length && !signal.aborted; i++) {
-      const sentence = sentences[i]
+    const parts = inParts(sentences)
+    for (let i = 0; i < parts.length && !signal.aborted; i++) {
+      const sentence = parts[i].join(' ')
       let well = false
       try {
         const coming = fetched(sentence, signal)
-        if (sentences[i + 1]) coming.then(() => !signal.aborted && fetched(sentences[i + 1], signal).catch(() => {}), () => {})
+        if (parts[i + 1]) fetched(parts[i + 1].join(' '), signal).catch(() => {}) // (what went wrong is told when it's its turn)
         const sound = await coming
         if (signal.aborted) break
         const starts = wordStarts(sentence)
         let at = -1
         const from = first
-        well = await playOne(sound, rate, (part) => { while (at + 1 < starts.length && starts[at + 1] <= part) onWord(from + ++at) }, signal)
+        well = await playOne(sound, rate * PACE, (part) => { while (at + 1 < starts.length && starts[at + 1] <= part) onWord(from + ++at) }, signal)
         if (!well) onTrouble('Your browser didn’t play the Draco voice.')
       } catch (e) {
         if (signal.aborted) break
@@ -90,7 +111,7 @@ export function speakDraco(sentences, { rate = 1, onWord = () => {}, device = {}
       if (signal.aborted) break
       if (!well) {
         const from = first
-        other = speak(sentences.slice(i), { ...device, onWord: (n) => onWord(from + n) })
+        other = speak(parts.slice(i).flat(), { ...device, onWord: (n) => onWord(from + n) })
         return other.done
       }
       first += sentence.split(/\s+/).length
