@@ -966,7 +966,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </SettingsGroup>
       ),
     },
-    jarvisRows && { id: 'jarvis', title: 'JARVIS', icon: '◎', color: '#1f3a6b', state: jarvisOn ? 'On' : 'Off', blurb: 'The assistant you can talk to: how it looks, its voice and the microphone.', settings: ['JARVIS button', 'Hologram', 'Sphere', 'What it calls you', 'Speak out loud', 'Voice', 'Speed', 'Depth', 'Briefing and wrap-up', 'Open from the morning reminder', 'Sounds', 'Microphone', 'Assistant'], content: jarvisRows },
+    jarvisRows && { id: 'jarvis', title: 'JARVIS', icon: '◎', color: '#1f3a6b', state: jarvisOn ? 'On' : 'Off', blurb: 'The assistant you can talk to: how it looks, its voice and the microphone.', settings: ['JARVIS button', 'Hologram', 'Sphere', 'What it calls you', 'Speak out loud', 'Voice', 'Speed', 'Depth', 'Briefing and wrap-up', 'Open from the morning reminder', 'Sounds', 'Microphone', 'Assistant', 'Talk freely', 'Claude', 'Draco', 'What JARVIS remembers'], content: jarvisRows },
     claudeRows && { id: 'claude', title: 'Claude', icon: '✳', color: '#8a4a2f', state: claudeOn ? 'On' : 'Off', blurb: 'Let Claude see and change your tasks and calendar, and what it changed.', settings: ['Let Claude use the planner', 'What Claude changed', 'Undo a change by Claude', 'Connector', 'AI'], content: claudeRows(setMessage) },
     workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
     {

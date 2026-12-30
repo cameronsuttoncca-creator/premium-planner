@@ -1,12 +1,88 @@
 // The planner's service, ready to paste into Cloudflare (see SETUP.md). Made by `npm run service:build`:
 // change worker.js here, or the files in /connector, instead of this one.
 
+const CLAUDE$1 = "https://api.anthropic.com/v1/messages";
+const MODEL = "claude-haiku-5-5";
+const LONGEST_ANSWER = 2e3;
+const MOST_A_DAY = 300;
+const PATIENCE_MS = 6e4;
+const VOICE = "@cf/deepgram/aura-2-en";
+const SPEAKER = "draco";
+const LONGEST_SENTENCE = 1200;
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function readQuestion({ system, tools, messages }) {
+  const fine = typeof system === "string" && Array.isArray(tools) && tools.length <= 30 && tools.every((t) => isObj(t) && typeof t.name === "string" && typeof t.description === "string" && isObj(t.input_schema)) && Array.isArray(messages) && messages.length > 0 && messages.length <= 60 && messages.every((m) => isObj(m) && ["user", "assistant"].includes(m.role) && (typeof m.content === "string" || Array.isArray(m.content)));
+  if (!fine) return null;
+  return {
+    model: MODEL,
+    max_tokens: LONGEST_ANSWER,
+    output_config: { effort: "low" },
+    cache_control: { type: "ephemeral" },
+    // the same rules and tools go along every time: that part is then cheaper
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    tools: tools.map(({ name, description, input_schema }) => ({ name, description, input_schema })),
+    messages: messages.map(({ role, content }) => ({ role, content }))
+  };
+}
+function whyNot(status, message = "") {
+  if (/usage limits/i.test(message)) return "spend-limit";
+  if (status === 402 || /credit balance/i.test(message)) return "no-credit";
+  if (status === 401 || status === 403) return "wrong-key";
+  if (status === 429 || status >= 500) return "claude-busy";
+  return "claude-problem";
+}
+async function countOne(kv, now) {
+  if (!kv) return true;
+  const today = now.toISOString().slice(0, 10);
+  const was = await kv.get("asked", "json");
+  const n = was?.day === today ? was.n : 0;
+  if (n >= MOST_A_DAY) return false;
+  await kv.put("asked", JSON.stringify({ day: today, n: n + 1 })).catch(() => {
+  });
+  return true;
+}
+async function ask(body, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
+  await letIn2(body.pass);
+  if (!env.ANTHROPIC_API_KEY) throw new Refused2(503, "no-key");
+  const question = readQuestion(body);
+  if (!question) throw new Refused2(400, "bad-request");
+  if (!await countOne(env.REMINDERS, /* @__PURE__ */ new Date())) throw new Refused2(429, "enough-today");
+  let res;
+  try {
+    res = await fetcher(CLAUDE$1, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY.trim(), "anthropic-version": "2026-10-21" },
+      body: JSON.stringify(question),
+      signal: AbortSignal.timeout(PATIENCE_MS)
+    });
+  } catch {
+    throw new Refused2(502, "claude-busy");
+  }
+  const answer2 = await res.json().catch(() => null);
+  if (!res.ok || !Array.isArray(answer2?.content)) throw new Refused2(502, whyNot(res.ok ? 500 : res.status, answer2?.error?.message));
+  return { content: answer2.content, stop_reason: answer2.stop_reason, usage: answer2.usage };
+}
+async function speak({ pass, text: text2 }, env, fetcher, { Refused: Refused2, letIn: letIn2 }) {
+  await letIn2(pass);
+  if (!env.AI) throw new Refused2(503, "no-voice");
+  if (typeof text2 !== "string" || !text2.trim() || text2.length > LONGEST_SENTENCE) throw new Refused2(400, "bad-request");
+  try {
+    const out = await env.AI.run(VOICE, { text: text2, speaker: SPEAKER, encoding: "mp3" });
+    const sound = out instanceof Response ? out.body : typeof out?.audio === "string" ? new Blob([Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0))]).stream() : out;
+    if (sound instanceof ReadableStream) return sound;
+    throw new Error("not a sound");
+  } catch (e) {
+    throw new Refused2(502, /3036|daily free allocation/i.test(`${e?.code ?? ""} ${e?.message ?? e}`) ? "voice-used-up" : "voice-problem");
+  }
+}
+const jarvisStatus = (env) => ({ jarvis: env.ANTHROPIC_API_KEY ? "ready" : "no-key", voice: env.AI ? "ready" : "no-voice" });
 const CLIENT_ID = "285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com";
 const APP_URL = "https://cameronsuttoncca-creator.github.io/premium-planner/";
 const GOOGLE = "https://oauth2.googleapis.com/token";
-const VERSION$1 = 3;
+const VERSION$1 = 4;
 const MAX_BODY$1 = 8e3;
 const MAX_LIST_BODY = 4e5;
+const MAX_QUESTION = 3e5;
 const text$1 = new TextEncoder();
 const toBase64$1 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const fromBase64$1 = (s) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
@@ -152,6 +228,15 @@ async function send(phone, item, keys, env, fetcher, now) {
   }
   return "failed";
 }
+const REMEMBER_MS = 5 * 6e4;
+const known = /* @__PURE__ */ new Map();
+async function letIn(pass, env, fetcher) {
+  if (known.get(pass) > Date.now()) return;
+  await renew({ pass }, env, fetcher);
+  if (known.size > 20) known.clear();
+  known.set(pass, Date.now() + REMEMBER_MS);
+}
+const forJarvis = (action) => (asked, env, fetcher) => action(asked, env, fetcher, { Refused, letIn: (pass) => letIn(pass, env, fetcher) });
 async function owner(pass, env, fetcher) {
   if (!env.REMINDERS) throw new Refused(503, "no-storage");
   await renew({ pass }, env, fetcher);
@@ -237,7 +322,8 @@ async function remindersStatus(env) {
   if (!env.REMINDERS) return "no-storage";
   return await timerRuns(env.REMINDERS) ? "ready" : "no-timer";
 }
-const ACTIONS = { "/sign-in": signIn, "/renew": renew, "/reminders/key": remindersKey, "/reminders": saveReminders, "/reminders/test": testReminder, "/reminders/off": remindersOff };
+const ACTIONS = { "/sign-in": signIn, "/renew": renew, "/reminders/key": remindersKey, "/reminders": saveReminders, "/reminders/test": testReminder, "/reminders/off": remindersOff, "/jarvis/ask": forJarvis(ask), "/jarvis/speak": forJarvis(speak) };
+const MOST = { "/reminders": MAX_LIST_BODY, "/jarvis/ask": MAX_QUESTION };
 async function handle$1(request, env, fetcher = fetch) {
   const appOrigin = new URL(env.APP_URL ?? APP_URL).origin;
   const headers = {
@@ -254,13 +340,13 @@ async function handle$1(request, env, fetcher = fetch) {
   try {
     const { pathname } = new URL(request.url);
     const ready = Boolean(env.GOOGLE_CLIENT_SECRET && env.ALLOWED_EMAIL);
-    if (request.method === "GET" && pathname === "/") return reply(200, { service: "Premium Planner sign-in", version: VERSION$1, ready, reminders: await remindersStatus(env) });
+    if (request.method === "GET" && pathname === "/") return reply(200, { service: "Premium Planner sign-in", version: VERSION$1, ready, reminders: await remindersStatus(env), ...jarvisStatus(env) });
     if (request.headers.get("origin") !== appOrigin) throw new Refused(403, "not-the-planner");
     if (request.method === "OPTIONS") return reply(204, null);
     const action = Object.hasOwn(ACTIONS, pathname) ? ACTIONS[pathname] : null;
     if (request.method !== "POST" || !action) throw new Refused(404, "not-found");
     if (!ready) throw new Refused(503, "not-set-up");
-    const most = pathname === "/reminders" ? MAX_LIST_BODY : MAX_BODY$1;
+    const most = MOST[pathname] ?? MAX_BODY$1;
     if (Number(request.headers.get("content-length")) > most) throw new Refused(413, "too-big");
     const body = await request.text();
     if (body.length > most) throw new Refused(413, "too-big");
@@ -271,7 +357,9 @@ async function handle$1(request, env, fetcher = fetch) {
       asked = null;
     }
     if (!asked || typeof asked !== "object") throw new Refused(400, "bad-request");
-    return reply(200, await action(asked, env, fetcher));
+    const answer2 = await action(asked, env, fetcher);
+    if (answer2 instanceof ReadableStream) return new Response(answer2, { headers: { ...headers, "content-type": "audio/mpeg" } });
+    return reply(200, answer2);
   } catch (e) {
     return e instanceof Refused ? reply(e.status, { error: e.message }) : reply(500, { error: "problem" });
   }
@@ -1114,8 +1202,8 @@ async function runTool(name, given, store, { now = /* @__PURE__ */ new Date(), n
   if (wrong) throw new Refusal(`${wrong} Nothing was changed.`);
   const [window, notes] = await Promise.all([store.readWindow(), store.readNotes()]);
   if (!window) throw new Refusal("The planner isn’t sharing anything with Claude. The owner can switch it on in the planner, under Settings → Claude, and leave the planner open until it has synced.");
-  const known = new Set(window.fromClaude.map((c) => c.id));
-  const waiting = notes.filter((n) => !known.has(n.id));
+  const known2 = new Set(window.fromClaude.map((c) => c.id));
+  const waiting = notes.filter((n) => !known2.has(n.id));
   return tool.run({ store, now, newId, waiting, today: todayIn(window.zone, now), view: applyNotes(window, waiting) }, given);
 }
 const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
@@ -1323,7 +1411,7 @@ async function handle(request, env, { storeFor, fetcher = fetch, clock: clock2 =
     return json(500, { error: "problem" });
   }
 }
-const VERSION = 4;
+const VERSION = 5;
 const worker = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);

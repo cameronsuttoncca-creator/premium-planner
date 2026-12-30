@@ -3037,7 +3037,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 55)
+  assert.equal((await stored()).version, 56)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10233,7 +10233,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 55)
+  assert.equal((await stored()).version, 56)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10528,7 +10528,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 55)
+  assert.equal(saved.version, 56)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10605,7 +10605,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 55)
+  assert.equal(saved.version, 56)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -13464,8 +13464,9 @@ await step('Claude (Step 265): fits a phone and its page of the Heirloom, and ne
 
 // JARVIS (Step 268), with a pretend voice and a pretend microphone: what is said is kept in window.said, and
 // window.hear(text) is someone talking. `onDevice` is what the browser answers about doing it on the device.
-const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = false, look = 'wealth', reducedMotion = 'reduce', at = '10:00', open = '', tapped = true, more = {}, ...options } = {}) => {
+const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = false, look = 'wealth', reducedMotion = 'reduce', at = '10:00', open = '', tapped = true, more = {}, before = null, ...options } = {}) => {
   const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion, serviceWorkers: 'block', timezoneId: 'America/Chicago', ...options })
+  await before?.(own)
   await own.addInitScript(
     ({ onDevice, jarvis, journal, look, more, tapped }) => {
       const voices = [['Google UK English Male', 'en-GB', false], ['Daniel', 'en-GB', true], ['Samantha', 'en-US', true]].map(([name, lang, localService]) => ({ name, lang, localService, voiceURI: name }))
@@ -14307,6 +14308,196 @@ await step('JARVIS (Step 273): “Hey Jarvis” on a phone and in the book, aski
   await Promise.all([
     withJarvis((t) => hey(t, 'phone'), { jarvis: { wake: true }, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
     withJarvis((t) => hey(t, 'book'), { jarvis: { wake: true }, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
+})
+
+// Step 274: talking freely. The planner's real service, with a pretend Google, Claude and Draco behind it.
+// claude(question, n) gives Claude's answer to the n-th question. cloud.asked has all of them, cloud.voiced what was said.
+const useTool = (name, input) => ({ content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'tool_use', id: `u${Math.random()}`, name, input }], stop_reason: 'tool_use', usage: { input_tokens: 4000, output_tokens: 80 } })
+const claudeSays = (text) => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 4000, output_tokens: 80 } })
+const lastTool = (q) => JSON.parse(q.messages.at(-1).content[0].content)
+/** A fifth of a second of nothing, as a sound file. */
+const QUIET_WAV = (() => {
+  const b = Buffer.alloc(44 + 3200)
+  b.write('RIFF', 0); b.writeUInt32LE(36 + 3200, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(3200, 40)
+  return b
+})()
+const talkingFreely = async (claude, work, options = {}) => {
+  const cloud = { asked: [], voiced: [], voiceUp: false }
+  const who = Buffer.from(JSON.stringify({ aud: '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com', email: 'test@example.com', email_verified: true })).toString('base64url')
+  const env = { GOOGLE_CLIENT_SECRET: 'fake-secret', ALLOWED_EMAIL: 'test@example.com', APP_URL: URL, ANTHROPIC_API_KEY: 'fake-key', AI: { run: async (_, { text }) => {
+    if (cloud.voiceUp) throw new Error('3036: You have used up your daily free allocation of 10,000 neurons')
+    cloud.voiced.push(text)
+    return new Blob([QUIET_WAV]).stream()
+  } } }
+  const outside = async (to, init) => {
+    if (to.startsWith('https://oauth2.')) return new Response(JSON.stringify({ access_token: 'a', expires_in: 3600, refresh_token: 'r', id_token: `x.${who}.x` }))
+    const q = JSON.parse(init.body)
+    cloud.asked.push(q)
+    const answer = await claude(q, cloud.asked.length)
+    return new Response(JSON.stringify(answer), { status: answer.error ? 400 : 200 })
+  }
+  const { handle } = await import('../service/worker.js')
+  const serve = (request) => handle(request, env, outside)
+  const { pass } = await (await serve(new Request('https://sign-in.test/sign-in', { method: 'POST', headers: { origin: new globalThis.URL(URL).origin }, body: '{"code":"c","verifier":"v"}' }))).json()
+  await withJarvis((t) => work({ ...t, cloud }), {
+    ...options,
+    before: async (own) => {
+      await own.route('https://sign-in.test/**', async (route) => {
+        const q = route.request()
+        const res = await serve(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() ?? undefined }))
+        await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) })
+      })
+      await own.addInitScript((pass) => {
+        document.addEventListener('readystatechange', () => document.querySelector('meta[name="sign-in-service"]')?.setAttribute('content', 'https://sign-in.test/'), { once: true })
+        localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'a', expiresAt: Date.UTC(2027, 2, 9), scopes: ['x'], pass }))
+      }, pass)
+    },
+  })
+}
+const FREE = { free: true, voice: 'cloud:draco' }
+
+await step('JARVIS (Step 274): talking freely is off until it’s switched on; then Claude looks things up, offers changes, and the planner makes them after a yes', async () => {
+  await talkingFreely(
+    (q, n) => {
+      if (n === 1) return useTool('look_at_days', { from: '2027-03-03', to: '2027-03-04' })
+      if (n === 2) return useTool('propose_changes', { changes: [{ id: lastTool(q).days[0].plans.find((x) => x.title === 'Water the plants').id, day: '2027-03-04' }] })
+      if (n === 3) return claudeSays('That sounds like a long day. The plants can wait. Shall I move them?')
+      if (n === 4) return useTool('remember', { fact: 'Likes quiet evenings' })
+      return claudeSays('Noted.')
+    },
+    async ({ p, jarvis, is, type, said, gone, wake, cloud }) => {
+      await wake()
+      await is('ready')
+      await type('I am wiped, what can wait?')
+      await jarvis.getByTestId('jarvis-says').getByText('can’t').waitFor()
+      await is('ready')
+      assert.deepEqual(cloud.asked, [], 'nothing goes to Claude before it’s switched on')
+      await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+      await gone()
+      const row = (id) => p.getByTestId(`jarvis-${id}`)
+      await row('free').getByRole('switch').click()
+      await row('voice').getByText('Lifelike, and made online').waitFor() // the voice picked for it
+      assert.equal(await row('voice').getByRole('combobox').inputValue(), 'cloud:draco')
+      assert.equal(await row('free').getByRole('alert').count(), 0, 'all is ready')
+      assert.deepEqual([await row('free-money').getByRole('switch').isChecked(), await row('free-health').getByRole('switch').isChecked()], [false, false])
+      await p.screenshot({ path: `${OUT}/274-settings.png`, fullPage: true })
+      const spoken = (await said()).length
+
+      await wake()
+      await is('ready')
+      await type('I am wiped, what can wait?')
+      await jarvis.getByTestId('jarvis-panel').getByText('Water the plants is now tomorrow').waitFor()
+      await is('ready')
+      assert.equal((await planOf(p)).includes('"dueDate":"2027-03-04"'), false, 'nothing moves before a yes')
+      assert.deepEqual(cloud.voiced.slice(-3), ['That sounds like a long day.', 'The plants can wait.', 'Shall I move them?'])
+      assert.equal((await said()).length, spoken, 'Draco says it, not the browser')
+      assert.doesNotMatch(JSON.stringify(cloud.asked), /Pay Pat|Test|test@example/, 'no money, name or email')
+      await jarvis.getByText('What Claude was given').click()
+      await jarvis.getByTestId('jarvis-sent').getByText('Your days, 2027-03-03 to 2027-03-04').waitFor()
+      await p.screenshot({ path: `${OUT}/274-offer.png` })
+      await jarvis.getByRole('button', { name: 'Yes', exact: true }).click()
+      await p.waitForFunction(async () => (await window.premiumPlannerStore.getItem('premium-planner:data')).includes('"dueDate":"2027-03-04"'))
+      await is('ready')
+      assert.equal(cloud.asked.length, 3, 'a yes needs no Claude')
+      await jarvis.getByRole('button', { name: 'Undo' }).click()
+      await p.waitForFunction(async () => !(await window.premiumPlannerStore.getItem('premium-planner:data')).includes('"dueDate":"2027-03-04"'))
+      await is('ready')
+
+      await type('Remember that I like quiet evenings')
+      await jarvis.getByText('Noted.').waitFor()
+      await is('ready')
+      assert.match(JSON.stringify(cloud.asked[3].messages), /The last change is taken back/)
+      await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+      await gone()
+      await row('memory').getByText('Likes quiet evenings').waitFor()
+      await row('cost').getByText('Less than 1¢ on this device').waitFor()
+      await row('memory').getByRole('button', { name: 'Forget: Likes quiet evenings' }).click()
+      await row('memory').getByText('Nothing yet').waitFor()
+    },
+  )
+})
+
+await step('JARVIS (Step 274): money stays on the device, and when Claude or Draco can’t, the planner’s rules and the device’s voice take over', async () => {
+  await talkingFreely(
+    (q, n) => (n === 1 ? claudeSays('Good day, Sir.') : { error: { type: 'invalid_request_error', message: 'You have reached your specified API usage limits.' } }),
+    async ({ p, jarvis, is, type, said, wake, cloud }) => {
+      await wake()
+      await is('ready')
+      await type('What bills are coming up?')
+      await jarvis.locator('.jv-say').getByText(/Rent|bill/i).first().waitFor()
+      await is('ready')
+      assert.deepEqual(cloud.asked, [])
+      await type('How are you today?')
+      await jarvis.getByText('Good day, Sir.').waitFor()
+      await is('ready')
+      assert.doesNotMatch(JSON.stringify(cloud.asked[0].messages), /bill/i, 'and Claude isn’t told about it')
+      // The limit is reached: the planner's own rules answer, and it says why.
+      cloud.voiceUp = true
+      await type('so what is late then')
+      await jarvis.getByTestId('jarvis-note').getByText(/monthly limit for Claude is reached.*free part of the Draco voice is used up/).waitFor()
+      await is('ready')
+      await type('Tell me a story')
+      await jarvis.getByText('I am afraid that is beyond me without Claude.').waitFor()
+      await is('ready')
+      assert.equal(await p.evaluate(() => window.said.at(-1).voice), 'Google UK English Male')
+      assert.ok((await said()).some((s) => s.includes('beyond me')))
+      await p.screenshot({ path: `${OUT}/274-fallback.png` })
+    },
+    { jarvis: FREE, more: { bills: [{ id: 'b1', name: 'Rent', amount: 1200, dueDate: '2027-03-05', type: 'bill', createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }] } },
+  )
+})
+
+await step('JARVIS (Step 274): talking freely on a phone and in the book; stopping it changes nothing', async () => {
+  const free = async ({ p, jarvis, is, type, wake, cloud }, name) => {
+    if (name === 'book') await openBook(p)
+    await wake()
+    await is('ready')
+    await type('Put the haircut at one')
+    await jarvis.getByText('The haircut is now at 1 PM.').waitFor()
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/274-${name}.png` })
+    assert.equal(await jarvis.getByRole('button', { name: 'Undo' }).count(), 1)
+    await p.waitForFunction(async () => (await window.premiumPlannerStore.getItem('premium-planner:data')).includes('"13:00"'))
+    // Stopped while Claude is thinking: what it had begun is let go.
+    await type('No, put that back please')
+    await jarvis.getByText('It is back where it was.').waitFor()
+    await is('ready')
+    await p.waitForFunction(async () => (await window.premiumPlannerStore.getItem('premium-planner:data')).includes('"11:30"'))
+    const before = cloud.asked.length
+    await type('And at two')
+    await is('thinking')
+    for (let i = 0; i < 50 && cloud.asked.length === before; i++) await p.waitForTimeout(50)
+    await jarvis.getByRole('button', { name: 'Stop', exact: true }).first().click()
+    await is('ready')
+    await p.waitForTimeout(700)
+    assert.match(await planOf(p), /"11:30"/)
+    assert.doesNotMatch(await planOf(p), /"14:00"/)
+    await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+    await jarvis.waitFor({ state: 'detached' })
+    if (name === 'book') {
+      await p.getByTestId('jarvis-on').waitFor()
+      await p.screenshot({ path: `${OUT}/274-book-page.png` })
+      await p.getByRole('button', { name: /more settings/ }).click()
+    }
+    await p.getByTestId('jarvis-free').filter({ visible: true }).scrollIntoViewIfNeeded()
+    await p.waitForTimeout(400)
+    await p.screenshot({ path: `${OUT}/274-${name}-settings.png` })
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  const claude = async (q, n) => {
+    if (n === 1 || n === 6) return useTool('find', { words: 'haircut' })
+    if (n === 2) return useTool('change', { id: lastTool(q).found[0].id, time: '13:00' })
+    if (n === 3) return claudeSays('The haircut is now at 1 PM.')
+    if (n === 4) return useTool('undo_last', {})
+    if (n === 5) return claudeSays('It is back where it was.')
+    if (n === 7) return useTool('change', { id: lastTool(q).found[0].id, time: '14:00' })
+    await new Promise((r) => setTimeout(r, 400))
+    return claudeSays('Two it is.')
+  }
+  await Promise.all([
+    talkingFreely(claude, (t) => free(t, 'phone'), { jarvis: FREE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    talkingFreely(claude, (t) => free(t, 'book'), { jarvis: FREE, journal: true, viewport: { width: 1180, height: 820 } }),
   ])
 })
 

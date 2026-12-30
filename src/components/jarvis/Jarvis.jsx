@@ -3,9 +3,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBack } from '../../hooks/useBack'
+import { CloudFault, askClaude } from '../../lib/jarvis/cloud'
 import { COMMANDS, answer } from '../../lib/jarvis/commands'
+import { speakDraco } from '../../lib/jarvis/draco'
 import { EAR_PROBLEMS, canHear, fetchEars, hearsHere, listen } from '../../lib/jarvis/ears'
-import { setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
+import { retell, route, think } from '../../lib/jarvis/mind'
+import { DRACO, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
 import { allowVoice, followAlong, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
@@ -16,6 +19,10 @@ import { MicIcon } from './JarvisButton'
 const PHASES = { waking: 'Waking', ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', closing: 'Closing' }
 /** What to offer while it waits: the briefing before noon, the wrap-up from 5 PM. Never something that changes anything. */
 const tryNow = (hour) => [hour < 12 ? 'morning' : hour >= 17 ? 'evening' : null, 'next', 'left', hour < 16 ? 'study' : 'meal', 'help'].filter(Boolean).map((id) => COMMANDS.find((c) => c.id === id).examples[0])
+/** With Claude (Step 274), also something only it can answer. */
+const TRY_FREELY = ['How does my week look?', 'What can wait until tomorrow?']
+/** What the planner answered Claude, without the code's own marks. */
+const readable = (given) => given.replace(/[{}[\]"]+/g, ' ').replace(/ ?: ?(?=\D)/g, ': ').replace(/ ?, ?/g, ', ').replace(/ +/g, ' ').trim()
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 const stillHere = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const FOLLOW_MS = 8000 // how long it listens for a follow-up that doesn't come
@@ -42,11 +49,15 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const [drawn, setDrawn] = useState(true)
   const [typed, setTyped] = useState('')
   const [waiting, setWaiting] = useState(null) // `start`, when the browser wants a tap before it may speak
-  const [suggestions] = useState(() => tryNow(new Date().getHours()))
+  const [suggestions] = useState(() => { const all = tryNow(new Date().getHours()); return prefs.free ? [...all.slice(0, 2), ...TRY_FREELY] : all })
+  const [note, setNote] = useState('') // why it isn't Claude, or Draco, just now
 
   const box = useRef(null)
   const list = useRef(null)
-  const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook, silent }
+  const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook, silent, hidden }
+  const turns = useRef([]) // what Claude is told of the conversation so far: [{ said, reply, did }]
+  const told = useRef(null) // the last reason Draco couldn't be heard
+  const asking = useRef(null) // stops a question to Claude
   const last = useRef(null) // the last answer, for saying it again
   const holder = useRef(null)
   const target = useRef(null)
@@ -69,6 +80,8 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   /** Stop talking and listening. Returns the number of what comes next. */
   const quieten = useCallback(() => {
     job.current += 1
+    asking.current?.abort()
+    asking.current = null
     voice.current?.stop()
     voice.current = null
     ears.current?.cancel()
@@ -95,6 +108,13 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const closing = phase === 'closing'
   useBack(!closing, () => close())
 
+  /** Draco couldn't be heard. The same reason is only given once. */
+  const troubled = (why, mine) => {
+    if (mine !== job.current || told.current === why) return
+    told.current = why
+    setNote((was) => `${was} ${why} This device’s own voice took over.`.trim())
+  }
+
   /** Say it (or only show it), lighting each word as it's reached. False when something else took over. */
   const say = async ({ show, say: quietly, aloud }, mine) => {
     const p = now.current.prefs
@@ -102,16 +122,13 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     setSaying(show)
     setLit(-1)
     become('speaking')
-    const speaking = speak(said, {
-      voice: p.mute ? null : pickVoice(readVoices(), p.voice, navigator.onLine !== false),
-      rate: p.rate,
-      pitch: p.pitch,
-      onWord: (i) => {
-        if (mine !== job.current) return
-        setLit((was) => Math.max(was, wordAt(i)))
-        sphere.current?.word()
-      },
-    })
+    const device = { voice: p.mute ? null : pickVoice(readVoices(), p.voice, navigator.onLine !== false), rate: p.rate, pitch: p.pitch }
+    const onWord = (i) => {
+      if (mine !== job.current) return
+      setLit((was) => Math.max(was, wordAt(i)))
+      sphere.current?.word()
+    }
+    const speaking = p.voice === DRACO && !p.mute ? speakDraco(said, { rate: p.rate, onWord, device, onTrouble: (why) => troubled(why, mine) }) : speak(said, { ...device, onWord })
     voice.current = speaking
     await speaking.done
     if (mine !== job.current) return false
@@ -138,6 +155,38 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (mine === job.current) hear(on, 'again')
   }
 
+  /**
+   * With "Talk freely" on: the planner's rules first, for what's quick or stays private, and else Claude. When Claude
+   * can't be reached, the rules' own answer. Null when something else took over.
+   */
+  const freely = async (said, ctx, by, mine) => {
+    const { freeMoney: money, freeHealth: health } = now.current.prefs
+    const allow = { money, health }
+    const ruled = route(said, ctx, allow)
+    if (ruled.here) {
+      const reply = retell(said, ctx, allow, ruled)
+      if (reply) turns.current.push({ said, reply })
+      return { ...ruled.out, hidden: ruled.hidden }
+    }
+    const stopper = new AbortController()
+    asking.current = stopper
+    try {
+      const out = await think(said, { ctx, turns: turns.current, allow, overheard: by === 'again', ask: (q) => askClaude(q, stopper.signal) })
+      if (mine !== job.current) return null
+      if (!out.quiet) turns.current.push({ said, reply: out.show.join(' '), did: out.did })
+      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what you asked JARVIS to remember.']] }
+    } catch (e) {
+      if (mine !== job.current) return null
+      if (!(e instanceof CloudFault)) console.error(e)
+      setNote(`${e instanceof CloudFault ? e.message : 'Claude didn’t give an answer that can be used.'} These are the planner’s own answers.`)
+      if (ruled.out.id) return ruled.out
+      const sorry = ['I am afraid that is beyond me without Claude.']
+      return { ...ruled.out, say: sorry, show: sorry }
+    } finally {
+      if (asking.current === stopper) asking.current = null
+    }
+  }
+
   /** Answer something. pick: the choice that was tapped, when it was a button. by: see rest(). */
   const respond = async (said, pick = null, by = null) => {
     const mine = quieten()
@@ -147,23 +196,33 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     setWaiting(null)
     setProblem('')
     setAskEars(null)
+    setNote('')
     become('thinking')
     await wait(still ? 0 : 450)
     if (mine !== job.current) return
     let out
     try {
-      out = answer(said, { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, ...talk.current, pick })
+      const ctx = { ...now.current.read(), now: new Date(), parts: now.current.prefs.parts, ...talk.current, pick }
+      out = now.current.prefs.free ? await freely(said, ctx, by, mine) : answer(said, ctx)
+      if (!out || mine !== job.current) return
     } catch (e) {
       console.error(e)
       const sorry = ['I couldn’t work that one out, so I have changed nothing.']
       out = { say: sorry, show: sorry }
     }
+    if (out.quiet) {
+      setYou('')
+      return become('ready')
+    }
     if (out.aloud) return repeat(last.current, mine, by)
+    if (out.change && now.current.onChange(out.change, Boolean(out.hidden)) === false && out.id === 'mind') {
+      const sorry = ['Something there changed while I was thinking, so I have left it as it is.', 'Please ask me once more.']
+      out = { id: 'mind', say: sorry, show: sorry }
+    }
     last.current = out
     const { it, cook } = talk.current
     const silent = out.show.some((s, i) => s !== out.say[i]) ? out.show : null
-    talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook }
-    if (out.change) now.current.onChange(out.change)
+    talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook, hidden: Boolean(out.hidden) }
     if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
@@ -240,6 +299,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     }
     if (waiting) return begin()
     if (!canHear()) return input.current?.focus()
+    if (!prefs.mute) allowVoice()
     if (prefs.ears) return hear(prefs.ears)
     askFirst()
   }
@@ -367,7 +427,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     return () => document.removeEventListener('keydown', onKey)
   }, [close, closing])
 
-  const { panel, about, choices, lookUp, change } = shown ?? {}
+  const { panel, about, choices, lookUp, change, sent } = shown ?? {}
   const silent = shown && !prefs.mute && !prefs.amounts && shown.show.some((s, i) => s !== shown.say[i])
   // A briefing shows the sentence it's at, with its part of the list lit up beside it; the list has all of it.
   const ends = saying.reduce((all, s) => [...all, (all.at(-1) ?? 0) + s.split(/\s+/).length], [])
@@ -433,6 +493,11 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
             {problem}
           </p>
         )}
+        {note && phase !== 'thinking' && (
+          <p className="jv-note" data-testid="jarvis-note">
+            {note}
+          </p>
+        )}
         {askEars && (
           <div className="jv-ask" role="group" aria-label="Turn on the microphone" data-testid="jarvis-ears">
             <p>
@@ -493,6 +558,19 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
             Say the amounts
           </button>
         )}
+        {sent && phase === 'ready' && (
+          <details className="jv-sent" data-testid="jarvis-sent">
+            <summary>What Claude was given</summary>
+            <dl>
+              {sent.map(([what, given], i) => (
+                <div key={i}>
+                  <dt>{what}</dt>
+                  <dd>{readable(given)}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
         {phase === 'ready' && !words.length && !askEars && !problem && !waiting && (
           <div className="jv-choices" data-testid="jarvis-try">
             {suggestions.map((t) => (
@@ -511,10 +589,11 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
           const said = typed.trim()
           if (!said || closing || phase === 'waking') return
           setTyped('')
+          if (!prefs.mute) allowVoice()
           respond(said)
         }}
       >
-        <input ref={input} type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type to JARVIS" aria-label="Type to JARVIS" maxLength={200} autoComplete="off" enterKeyHint="send" />
+        <input ref={input} type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type to JARVIS" aria-label="Type to JARVIS" maxLength={prefs.free ? 1000 : 200} autoComplete="off" enterKeyHint="send" />
         {typed.trim() || !canHear() ? (
           <button type="submit" className="jv-icon" aria-label="Send">
             <ArrowIcon size={18} />

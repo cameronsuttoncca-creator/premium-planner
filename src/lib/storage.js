@@ -3,6 +3,7 @@
 
 import { fasterPace, withOldStudies } from './airforce'
 import { normalizeFromClaude } from './claudeNotes'
+import { normalizeMemory } from './jarvis/memory'
 import { normalizeReminders } from './reminders'
 import { normalizeTrash } from './trash'
 import { DARK_FROM, DARK_UNTIL, DEFAULT_LOOK, LOOKS, clockTime } from './look'
@@ -75,7 +76,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 53 = the Money Vault: older years of money, and the categories you changed there (moneyVault, Step 262).
 // 54 = the Job matcher's choices on the Air Force page (airforce.jobs, Step 263).
 // 55 = letting Claude use the planner: the switch and what it changed (settings.claude, fromClaude, Step 265).
-export const SCHEMA_VERSION = 55
+// 56 = what you asked JARVIS to remember (jarvisMemory, Step 274).
+export const SCHEMA_VERSION = 56
 
 export function emptyData() {
   return {
@@ -173,6 +175,7 @@ export function normalizeData(raw) {
   const calendar = normalizeCalendar(raw.calendar)
   const moneyVault = normalizeVault(raw.moneyVault)
   const fromClaude = normalizeFromClaude(raw.fromClaude, calendar)
+  const jarvisMemory = normalizeMemory(raw.jarvisMemory)
 
   return {
     version: SCHEMA_VERSION,
@@ -238,6 +241,7 @@ export function normalizeData(raw) {
     // Step 262: only there once older years are imported or a category is changed in the Vault.
     ...(moneyVault ? { moneyVault } : {}),
     ...(fromClaude ? { fromClaude } : {}),
+    ...(jarvisMemory ? { jarvisMemory } : {}),
     // Step 214: only there when something is in it.
     ...(trash.length ? { trash } : {}),
   }
