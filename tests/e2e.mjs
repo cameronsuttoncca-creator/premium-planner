@@ -983,7 +983,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   // Step 120: a list of sections on the left, each with its state; the chosen one opens on the right.
   await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
   const secs = page.getByTestId('settings-section')
-  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'Claude', 'Health', 'Backups', 'Trash', 'Import'])
+  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'JARVIS', 'Claude', 'Health', 'Backups', 'Trash', 'Import'])
   assert.match(await secs.filter({ hasText: 'Backups' }).innerText(), /No backup yet/)
   await secs.filter({ hasText: 'You' }).first().click()
   const you = page.getByTestId('settings-pane-you')
@@ -9763,7 +9763,7 @@ await step('Phone (Step 107): Habits & Routines has an Add routine button on the
 await step('Phone (Step 120): Settings is a list of sections that fits one screen; tapping opens one, ‹ All settings goes back', async () => {
   await phoneGo(mobile, 'Settings')
   const secs = mobile.getByTestId('settings-section')
-  assert.equal(await secs.count(), 9)
+  assert.equal(await secs.count(), 10)
   const last = await secs.last().boundingBox()
   assert.ok(last.y + last.height < (await mobile.evaluate(() => innerHeight)) - 60, 'every section is on the first screen')
   assert.equal(await mobile.getByLabel('Your name').isVisible(), false, 'no section is open at first')
@@ -13447,6 +13447,303 @@ await step('Claude (Step 265): fits a phone and its page of the Heirloom, and ne
     await p.screenshot({ path: `${OUT}/265-heirloom.png` })
     assert.equal(found.length, 0, `nothing scrolls (${found.slice(0, 4)})`)
   }, { claude: true, look: 'wealth' })
+})
+
+// JARVIS (Step 268), with a pretend voice and a pretend microphone: what is said is kept in window.said, and
+// window.hear(text) is someone talking. `onDevice` is what the browser answers about doing it on the device.
+const withJarvis = async (work, { onDevice = 'unavailable', jarvis, journal = false, look = 'wealth', reducedMotion = 'reduce', ...options } = {}) => {
+  const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion, serviceWorkers: 'block', timezoneId: 'America/Chicago', ...options })
+  await own.addInitScript(
+    ({ onDevice, jarvis, journal, look }) => {
+      const voices = [['Google UK English Male', 'en-GB', false], ['Daniel', 'en-GB', true], ['Samantha', 'en-US', true]].map(([name, lang, localService]) => ({ name, lang, localService, voiceURI: name }))
+      window.said = []
+      window.slow = false
+      const engine = new EventTarget()
+      let now = null
+      Object.assign(engine, {
+        getVoices: () => voices,
+        speak(u) {
+          if (!u.text) return
+          window.said.push({ text: u.text, voice: u.voice.name, rate: u.rate, pitch: u.pitch })
+          now = u
+          u.onstart()
+          if (!window.slow) Promise.resolve().then(() => now === u && u.onend())
+        },
+        cancel() {
+          const was = now
+          now = null
+          was?.onerror({ error: 'canceled' })
+        },
+      })
+      Object.defineProperty(window, 'speechSynthesis', { value: engine })
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text
+        }
+      }
+      window.ears = []
+      window.SpeechRecognition = class {
+        static available = async () => onDevice
+        static install = async () => true
+        start() {
+          window.ears.push({ here: this.processLocally === true })
+          window.hear = (text) => {
+            this.onresult({ results: [[{ transcript: text }]] })
+            this.onend()
+          }
+          window.earsFail = (error) => {
+            this.onerror({ error })
+            this.onend()
+          }
+        }
+        stop() {
+          this.onend()
+        }
+        abort() {
+          this.onend()
+        }
+      }
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      if (jarvis) localStorage.setItem('premium-planner:jarvis', JSON.stringify(jarvis))
+      if (journal) localStorage.setItem('premium-planner:journal-look', 'on')
+      const stamp = '2027-03-01T12:00:00.000Z'
+      const made = { createdAt: stamp, updatedAt: stamp }
+      localStorage.setItem(
+        'premium-planner:data',
+        JSON.stringify({
+          version: 55,
+          settings: { name: 'Test', backupAuto: false, look },
+          projects: [{ id: 'p1', name: 'Paint the shed', color: '#3b8a3f', ...made }, { id: 'p2', name: 'Paint the fence', color: '#2f6fd0', ...made }],
+          tasks: [
+            { id: 't1', title: 'Water the plants', dueDate: '2027-03-03', category: 'personal', ...made },
+            { id: 't2', title: 'Pay Pat $40', dueDate: '2027-03-03', time: '19:00', category: 'personal', ...made },
+          ],
+          calendar: { categories: [], events: [{ id: 'e1', title: 'Haircut', date: '2027-03-03', time: '11:30', ...made }], googleOff: true },
+        }),
+      )
+    },
+    { onDevice, jarvis, journal, look },
+  )
+  try {
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`jarvis: ${e.message}`))
+    await p.clock.setFixedTime(new Date('2027-03-03T10:00:00-06:00'))
+    await p.goto(URL)
+    const window_ = p.getByTestId('jarvis')
+    const is = (phase) => p.locator(`[data-testid="jarvis"][data-phase="${phase}"]`).waitFor()
+    const type = async (text) => {
+      await window_.getByRole('textbox').fill(text)
+      await window_.getByRole('textbox').press('Enter')
+    }
+    const said = () => p.evaluate(() => window.said.map((s) => s.text))
+    const gone = () => window_.waitFor({ state: 'detached' })
+    await work({ p, jarvis: window_, is, type, said, gone, wake: () => p.getByRole('button', { name: 'Wake JARVIS' }).click(), h1: (name) => p.getByRole('heading', { level: 1, name }).waitFor() })
+  } finally {
+    await own.close()
+  }
+}
+const planOf = (p) => p.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+
+await step('JARVIS (Step 268): J wakes it; it says what’s next in the picked voice, opens pages, asks when it could be several, and changes nothing', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, gone, wake, h1 }) => {
+    await p.locator('.sidenav').waitFor()
+    const before = await planOf(p)
+    await p.keyboard.press('j')
+    await is('ready')
+    assert.equal(await jarvis.getByRole('textbox').evaluate((el) => el === document.activeElement), true, 'ready to type')
+    await jarvis.getByTestId('jarvis-try').getByRole('button', { name: 'What’s next?' }).click()
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    assert.deepEqual(await said(), ['Next is Haircut, at 11:30 AM, Sir.', 'That leaves you 1 hour and 30 minutes.'])
+    assert.deepEqual(await p.evaluate(() => window.said[0]), { text: 'Next is Haircut, at 11:30 AM, Sir.', voice: 'Google UK English Male', rate: 1.1, pitch: 0.8 })
+    assert.deepEqual((await jarvis.getByTestId('jarvis-panel').locator('li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')), ['Haircut 11:30 AM', 'Pay Pat $40 7:00 PM', 'Water the plants today'])
+    assert.equal(await jarvis.locator('.jv-say span:not(.is-lit)').count(), 0, 'every word was reached')
+    await p.screenshot({ path: `${OUT}/268-jarvis.png` })
+    // Something it can't do: it says so, and offers a search.
+    await type('juggle')
+    await jarvis.getByRole('button', { name: 'Search for “juggle”' }).waitFor()
+    // Two projects start with Paint: one question, then the one you pick.
+    await type('open paint')
+    await jarvis.getByRole('button', { name: 'Paint the fence' }).click()
+    await gone()
+    await h1(/Paint the fence/)
+    // The keys of the page rest while it's open, and Escape closes it, back to where you were.
+    await wake()
+    await is('ready')
+    await jarvis.getByRole('textbox').blur()
+    await p.keyboard.press('n')
+    assert.equal(await p.getByRole('menu').count(), 0)
+    await p.keyboard.press('Escape')
+    await gone()
+    assert.equal(await p.getByRole('button', { name: 'Wake JARVIS' }).evaluate((el) => el === document.activeElement), true)
+    await wake()
+    await is('ready')
+    await type('Jarvis, open my budget please')
+    await gone()
+    await h1(/Budget/)
+    await wake()
+    await is('ready')
+    await type('find plants')
+    await gone()
+    await p.getByText('Water the plants').first().waitFor()
+    await wake()
+    await is('ready')
+    await type('thank you')
+    await gone()
+    assert.equal((await said()).at(-1), 'You are most welcome, Sir.')
+    assert.equal(await planOf(p), before, 'nothing in the planner changed')
+  })
+})
+
+await step('JARVIS (Step 268): the microphone stays off until you say yes, after it says where your voice goes; talking over it stops it', async () => {
+  await withJarvis(async ({ p, jarvis, is, said, gone, wake, h1 }) => {
+    const heard = () => p.evaluate(() => window.ears)
+    const sphere = jarvis.locator('.jv-sphere')
+    await wake()
+    await is('ready')
+    await sphere.click()
+    await jarvis.getByTestId('jarvis-ears').getByText('this browser sends what you say to its maker').waitFor()
+    assert.deepEqual(await heard(), [], 'nothing listens yet')
+    await jarvis.getByRole('button', { name: 'I’ll type' }).click()
+    assert.equal(await jarvis.getByTestId('jarvis-ears').count(), 0)
+    await sphere.click()
+    await jarvis.getByRole('button', { name: 'Turn on the microphone' }).click()
+    await is('listening')
+    assert.deepEqual(await heard(), [{ here: false }])
+    await p.evaluate(() => (window.slow = true))
+    await p.evaluate(() => window.hear("what's next"))
+    await is('speaking')
+    await sphere.click() // stops it mid-sentence
+    await is('ready')
+    assert.equal((await said()).length, 1)
+    await p.evaluate(() => (window.slow = false))
+    await sphere.click()
+    await is('listening')
+    await p.evaluate(() => window.hear('open notes'))
+    await gone()
+    await h1(/Notes/)
+    // From now on it listens as soon as it's woken; leaving the page ends that at once.
+    await wake()
+    await is('listening')
+    await p.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await is('ready')
+    await sphere.click()
+    await is('listening')
+    await p.evaluate(() => window.earsFail('not-allowed'))
+    await jarvis.getByText('The microphone is blocked for this page.').waitFor()
+    await p.keyboard.press('Escape')
+    await gone()
+    await wake()
+    await is('ready') // not tried by itself again
+  })
+  await withJarvis(async ({ p, jarvis, is, wake }) => {
+    await wake()
+    await is('ready')
+    await jarvis.locator('.jv-sphere').click()
+    await jarvis.getByTestId('jarvis-ears').getByText('on this device, so what you say isn’t sent anywhere').waitFor()
+    await jarvis.getByRole('button', { name: 'Turn on the microphone' }).click()
+    await is('listening')
+    assert.deepEqual(await p.evaluate(() => window.ears), [{ here: true }])
+    // It turns out it can't: it asks again, rather than sending your voice out.
+    await p.evaluate(() => window.earsFail('service-not-allowed'))
+    await jarvis.getByTestId('jarvis-ears').getByText('sends what you say to its maker').waitFor()
+    assert.equal(await p.evaluate(() => window.ears.length), 1)
+  }, { onDevice: 'downloadable' })
+})
+
+await step('JARVIS (Step 268): Settings choose how it looks, sounds and what it calls you, and can hide it', async () => {
+  await withJarvis(async ({ p, jarvis, is, type, said, gone, wake }) => {
+    await wake()
+    await is('ready')
+    await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+    await gone()
+    const pane = p.getByTestId('settings-pane-jarvis')
+    await pane.getByText('This voice is made online').waitFor()
+    await pane.getByLabel('Voice', { exact: true }).selectOption({ label: 'Daniel (British man · no internet needed)' })
+    await pane.getByText('This voice is on your device, so nothing it says is sent anywhere.').waitFor()
+    await pane.getByText('Mind', { exact: true }).click()
+    await pane.getByText('Ice blue', { exact: true }).click()
+    await pane.getByLabel('What it calls you').selectOption('By name')
+    await pane.getByRole('button', { name: 'Test' }).click()
+    await p.waitForFunction(() => window.said.length === 2)
+    assert.deepEqual(await p.evaluate(() => window.said.map((s) => [s.text, s.voice])), [['Good day, Test.', 'Daniel'], ['Everything is in order, and I am at your service.', 'Daniel']])
+    await p.screenshot({ path: `${OUT}/268-settings.png` })
+    await p.reload()
+    await wake()
+    await is('ready')
+    assert.match(await jarvis.getAttribute('class'), /is-ice/)
+    await p.keyboard.press('Escape')
+    await gone()
+    // Without its voice the answers are only shown.
+    await openSettings('JARVIS', p)
+    await pane.getByRole('switch', { name: 'Speak out loud' }).click()
+    await wake()
+    await is('ready')
+    await type('what day is it')
+    await jarvis.getByText('It is Wednesday, March 3, Test.').waitFor()
+    await is('ready')
+    assert.deepEqual(await said(), [])
+    await p.keyboard.press('Escape')
+    await gone()
+    await pane.getByRole('switch', { name: 'JARVIS button' }).click()
+    assert.equal(await p.getByRole('button', { name: 'Wake JARVIS' }).count(), 0)
+    await pane.getByRole('heading', { name: 'JARVIS button' }).click()
+    await p.keyboard.press('j')
+    assert.equal(await jarvis.count(), 0)
+  })
+})
+
+await step('JARVIS (Step 268): on a phone it’s one tap from every page, fits, and Back closes it; in the Heirloom it sits at the foot of the book', async () => {
+  const phone = withJarvis(async ({ p, jarvis, is, type, gone, wake }) => {
+    await phoneGo(p, 'Notes')
+    const button = await p.getByRole('button', { name: 'Wake JARVIS' }).boundingBox()
+    const bar = await p.locator('.tab-bar').boundingBox()
+    assert.ok(button.width >= 44 && button.y + button.height <= bar.y, 'big enough to tap, and clear of the bottom bar')
+    await wake()
+    await is('ready')
+    await type('what is next')
+    await jarvis.getByTestId('jarvis-panel').waitFor()
+    await is('ready')
+    const fits = await p.evaluate(() => {
+      const box = document.querySelector('.jv-type').getBoundingClientRect()
+      return document.documentElement.scrollWidth <= innerWidth && box.bottom <= innerHeight && document.querySelector('.jv-sphere').getBoundingClientRect().height > 100
+    })
+    assert.ok(fits)
+    await p.screenshot({ path: `${OUT}/268-phone.png` })
+    await p.goBack()
+    await gone()
+    await p.locator('.top-title').getByText('Planner').waitFor() // still on Notes, not a page further back
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, look: 'schedule' })
+  const book = withJarvis(async ({ p, jarvis, is, type, gone }) => {
+    await openBook(p)
+    await p.locator('.hb-tools').getByRole('button', { name: 'Wake JARVIS' }).click()
+    await is('ready')
+    await type('open settings')
+    await gone()
+    await p.locator('.main:not(.is-picture)').getByRole('heading', { name: 'Settings', level: 1 }).waitFor()
+    await openSettings('JARVIS', p)
+    await p.locator('.main:not(.is-picture)').getByTestId('jarvis-on').waitFor()
+    let found
+    for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+    await p.screenshot({ path: `${OUT}/268-heirloom.png` })
+    assert.equal(found.length, 0, `nothing scrolls (${found.slice(0, 4)})`)
+    assert.equal(await jarvis.count(), 0)
+    const foot = await p.evaluate(() => [...document.querySelectorAll('.hb-tools > *, .hb-ribbon')].filter((el) => el.checkVisibility()).every((el) => el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0))
+    assert.ok(foot, 'the foot of the book still fits')
+  }, { journal: true })
+  await Promise.all([phone, book])
+  // With movement on, it wakes and closes too.
+  await withJarvis(async ({ p, is, gone, wake }) => {
+    await wake()
+    await is('ready')
+    await p.keyboard.press('Escape')
+    await gone()
+  }, { reducedMotion: 'no-preference' })
 })
 
 await step('No errors in the browser console', async () => {

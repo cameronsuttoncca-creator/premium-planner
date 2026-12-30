@@ -7,6 +7,11 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { billFromFound, chargeAlerts } from './lib/chargeAlerts'
 import { trashName } from './lib/trash'
 import { ClaudeRows } from './components/Claude'
+import { JarvisButton } from './components/jarvis/JarvisButton'
+import { JarvisRows } from './components/jarvis/JarvisSettings'
+import { PAGES } from './components/pages'
+import { callName, useJarvisPrefs } from './lib/jarvis/prefs'
+import { allowVoice } from './lib/jarvis/voice'
 import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
 import { REMINDER_PAGES, takeLaunch, takeOpen } from './lib/launch'
@@ -102,6 +107,8 @@ const BudgetView = lazyPage(() => import('./components/Budget'), 'BudgetView')
 const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView')
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 const VaultView = lazyPage(() => import('./components/Vault'), 'VaultView')
+// Step 268: only read in when it's first opened.
+const Jarvis = lazy(() => import('./components/jarvis/Jarvis').then((m) => ({ default: m.Jarvis })))
 // A second after the app opens, the other pages are fetched quietly so opening one later is instant.
 if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((load) => load()), 1000)
 
@@ -174,8 +181,17 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', journal ? (wide ? '#3f2616' : '#ebe0c8') : wide ? (look === 'navy' ? '#08101e' : '#14213d') : look === 'navy' ? '#0c1424' : '#f7f3ea') // a phone's header is the page's own colour
   }, [look, wide, journal])
 
+  // Step 268: JARVIS, over whatever page you're on.
+  const jarvis = useJarvisPrefs()
+  const [jarvisOpen, setJarvisOpen] = useState(false)
+  const jarvisOn = useRef(jarvis.on)
+  useEffect(() => {
+    jarvisOn.current = jarvis.on
+  }, [jarvis.on])
+  const jarvisButton = (kind) => <JarvisButton kind={kind} open={jarvisOpen} onOpen={() => setJarvisOpen(true)} />
+
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";
-  // "N" opens the + New menu, where one more letter picks what to add. Computer only.
+  // "N" opens the + New menu, where one more letter picks what to add; "J" wakes JARVIS. Computer only.
   useEffect(() => {
     const onKey = (e) => {
       const ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k'
@@ -187,13 +203,18 @@ export default function App() {
       }
       const slash = e.key === '/'
       const n = e.key === 'n' || e.key === 'N'
-      if ((!slash && !n) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      const j = e.key === 'j' || e.key === 'J' // Step 268
+      if ((!slash && !n && !j) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
       const el = e.target
       const typing = el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
       if (typing || document.querySelector('[role="dialog"], [role="menu"]')) return
-      if (n && !wideScreen()) return
+      if (!slash && !wideScreen()) return
+      if (j && !jarvisOn.current) return
       e.preventDefault()
-      if (slash) openDeskSearchRef.current()
+      if (j) {
+        allowVoice()
+        setJarvisOpen(true)
+      } else if (slash) openDeskSearchRef.current()
       else setNewOpen(true)
     }
     window.addEventListener('keydown', onKey)
@@ -510,8 +531,26 @@ export default function App() {
             closePalette()
             setPaying(null)
             setQuickAdd(false)
+            setJarvisOpen(false)
           }}
         >
+        {jarvisOpen && (
+          <Suspense fallback={null}>
+            <Jarvis
+              read={() => ({
+                data: { ...data, dates: datesShown },
+                places: [...PAGES, ...data.projects.map((p) => ({ view: `project:${p.id}`, label: p.name, crumb: 'Projects', words: `${p.name} project` }))],
+                name: callName(jarvis.call, data.settings.name),
+              })}
+              onGo={selectView}
+              onSearch={(words) => {
+                setQuery(words)
+                selectView('search')
+              }}
+              onClose={() => setJarvisOpen(false)}
+            />
+          </Suspense>
+        )}
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         {paletteOpen && (
           <CommandPalette
@@ -586,6 +625,7 @@ export default function App() {
             onNew={() => setNewOpen((o) => !o)}
             newOpen={newOpen}
             onSearch={openDeskSearch}
+            jarvis={jarvisButton('book')}
             syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
           />
         ) : (
@@ -600,9 +640,11 @@ export default function App() {
             onNewProject={() => setProjectForm({})}
             syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
             search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
+            jarvis={jarvisButton('side')}
           />
         )}
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
+        {!wide && !phoneSearch && jarvisButton('float')}
 
         <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && (['today', 'planner', 'budget', 'habits'].includes(shownView) || scrapAt(shownView, openPage)) ? 'is-book' : ''} ${inBook && scrapAt(shownView, openPage) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
@@ -1171,6 +1213,8 @@ export default function App() {
               reminders={reminders}
               claudeRows={(onMessage) => <ClaudeRows data={data} claude={claude} now={now} onMessage={onMessage} />}
               claudeOn={claude.on}
+              jarvisRows={<JarvisRows name={data.settings.name} />}
+              jarvisOn={jarvis.on}
               workoutCard={
                 <WorkoutSettingsCard
                   workout={data.health.workout}

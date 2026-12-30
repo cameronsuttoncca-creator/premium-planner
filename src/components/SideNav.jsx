@@ -48,7 +48,7 @@ function ProjectButton({ project, view, count, onSelect, done }) {
 
 const HOME_ITEM = { id: 'home', label: 'Home', Icon: HomeIcon }
 
-export function SideNav({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, newOpen = false, syncStatus, search }) {
+export function SideNav({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, newOpen = false, syncStatus, search, jarvis }) {
   const [showDone, setShowDone] = useState(false)
   const current = navItemOf(view)
   const inProjects = current?.id === 'projects'
@@ -66,6 +66,7 @@ export function SideNav({ view, onSelect, counts, projects, projectCounts, onNew
 
       <div className="sidenav-tools">
         {search}
+        {jarvis}
         {onNew && (
           <button type="button" className={`nav-new ${newOpen ? 'is-open' : ''}`} onClick={onNew} aria-haspopup="menu" aria-expanded={newOpen}>
             <PlusIcon size={13} /> New

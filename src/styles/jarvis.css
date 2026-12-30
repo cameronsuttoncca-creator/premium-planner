@@ -1,0 +1,413 @@
+/* JARVIS (Step 268): the button that wakes it, the hologram over the page, and its settings.
+   It has its own colours, the same over every look and in light and dark. */
+
+.jv,
+.jv-open {
+  --jv: 255, 176, 72;
+  --jv-text: #ffe9c4;
+}
+.jv.is-ice,
+.jv-open.is-ice {
+  --jv: 92, 186, 255;
+  --jv-text: #dff3ff;
+}
+
+/* ---- The button ---- */
+.jv-open {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 13px/1 var(--font);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+.jv-open i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 12%, rgb(var(--jv)) 34%, rgba(var(--jv), 0.25) 62%, transparent 72%);
+  box-shadow: 0 0 0 1px rgba(var(--jv), 0.75), 0 0 10px rgba(var(--jv), 0.75);
+}
+.jv-open.is-side {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(var(--jv), 0.5);
+  border-radius: var(--radius-sm);
+  background: #0b1530;
+  color: var(--jv-text);
+}
+.jv-open.is-side .search-key {
+  margin-left: auto;
+  letter-spacing: 0;
+  color: inherit;
+}
+.jv-open.is-side:hover {
+  border-color: rgb(var(--jv));
+}
+.jv-open.is-book {
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  text-shadow: inherit;
+  font-size: 13.5px;
+}
+.jv-open.is-book i {
+  width: 14px;
+  height: 14px;
+}
+.jv-open.is-book:hover {
+  background: rgba(40, 18, 4, 0.45);
+}
+.jv-open.is-float {
+  position: fixed;
+  right: 12px;
+  /* In the strip every page leaves free above the bottom bar, so nothing at a page's end is covered. */
+  bottom: calc(var(--tab-space, 64px) + 2px);
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(var(--jv), 0.6);
+  border-radius: 50%;
+  background: #0b1530;
+  box-shadow: 0 4px 14px rgba(4, 9, 24, 0.4), 0 0 14px rgba(var(--jv), 0.35);
+}
+.jv-open.is-float i {
+  width: 24px;
+  height: 24px;
+}
+.jv-open:focus-visible,
+.jv button:focus-visible {
+  outline: 2px solid rgb(var(--jv));
+  outline-offset: 2px;
+}
+
+/* ---- Over the page ---- */
+.jv {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+  outline: none;
+  background: radial-gradient(circle at 50% 38%, rgba(8, 18, 44, 0.93), rgba(3, 7, 18, 0.97) 75%);
+  color: var(--jv-text);
+  font: 400 17px/1.5 var(--font);
+  color-scheme: dark;
+  animation: jv-in 0.35s ease-out;
+}
+.jv.is-closing {
+  opacity: 0;
+  transition: opacity 0.35s ease-in 0.2s;
+}
+@keyframes jv-in {
+  from {
+    opacity: 0;
+  }
+}
+.jv button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.jv-canvas,
+.jv-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.jv-top,
+.jv-stage,
+.jv-talk,
+.jv-type {
+  position: relative;
+}
+.jv-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 16px 0 22px;
+}
+.jv-phase {
+  margin-right: auto;
+  color: rgb(var(--jv));
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.jv-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.jv-icon:hover {
+  background: rgba(var(--jv), 0.14);
+}
+
+.jv-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  min-height: 0;
+  padding: 0 24px;
+}
+.jv-sphere {
+  flex: 0 1 min(58vh, 620px);
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+}
+/* This browser can't draw the hologram: a plain ring of light instead. */
+.jv.is-plain .jv-sphere {
+  background: radial-gradient(circle, #fff 0 2%, rgba(var(--jv), 0.8) 5%, rgba(var(--jv), 0.12) 22%, transparent 23% 27%, rgba(var(--jv), 0.75) 27.4% 28%, transparent 28.6% 32%, rgba(var(--jv), 0.35) 32.4% 34%, transparent 34.6%);
+}
+.jv-panel {
+  flex: 0 1 380px;
+  order: 1;
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 20px;
+  border: 1px solid rgba(var(--jv), 0.45);
+  border-radius: 4px;
+  background: rgba(var(--jv), 0.06);
+  box-shadow: 0 0 24px rgba(var(--jv), 0.12), inset 0 0 24px rgba(var(--jv), 0.05);
+  animation: jv-in 0.4s ease-out;
+}
+.jv-panel h2 {
+  margin: 0 0 8px;
+  color: rgb(var(--jv));
+  font: 600 13px/1.4 var(--font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.jv-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jv-panel li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(var(--jv), 0.18);
+  font-size: 16px;
+}
+.jv-panel li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jv-panel li b {
+  flex: none;
+  color: rgb(var(--jv));
+  font-weight: 500;
+}
+
+.jv-talk {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  min-height: 158px;
+  max-height: 46vh;
+  margin: 0 auto;
+  padding: 8px 24px;
+  overflow-y: auto;
+  text-align: center;
+}
+.jv-talk p {
+  margin: 0 0 10px;
+}
+.jv-you {
+  color: rgba(var(--jv), 0.95);
+  font-size: 16px;
+}
+.jv-say {
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.jv-say span {
+  opacity: 0.38;
+  transition: opacity 0.18s;
+}
+.jv-say span.is-lit {
+  opacity: 1;
+}
+.jv-problem {
+  font-size: 16px;
+}
+.jv-ask {
+  max-width: 560px;
+  margin: 0 auto;
+  font-size: 16px;
+}
+.jv-choices,
+.jv-ask div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.jv-choices button,
+.jv-ask button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid rgba(var(--jv), 0.5);
+  border-radius: 999px;
+  background: rgba(var(--jv), 0.07);
+  font-size: 16px;
+}
+.jv-choices button:hover,
+.jv-ask button:hover {
+  background: rgba(var(--jv), 0.18);
+}
+.jv .jv-main {
+  border-color: transparent;
+  background: rgb(var(--jv));
+  color: #101a33;
+  font-weight: 600;
+}
+.jv .jv-main:hover {
+  background: var(--jv-text);
+}
+
+.jv-type {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: 560px;
+  margin: 6px auto 22px;
+  padding: 3px 4px 3px 20px;
+  border: 1px solid rgba(var(--jv), 0.45);
+  border-radius: 999px;
+  background: rgba(4, 9, 24, 0.7);
+}
+.jv-type:focus-within {
+  border-color: rgb(var(--jv));
+}
+.jv-type input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: 400 17px var(--font);
+}
+.jv-type input::placeholder {
+  color: var(--jv-text);
+  opacity: 0.65;
+}
+.jv .jv-mic.is-on {
+  background: rgb(var(--jv));
+  color: #101a33;
+}
+
+@media (max-width: 760px) {
+  .jv-top {
+    padding: 8px 8px 0 18px;
+  }
+  .jv-stage {
+    flex-direction: column;
+    gap: 0;
+    padding: 0 16px;
+  }
+  .jv-sphere {
+    flex: 1 1 200px;
+    min-height: 120px;
+  }
+  .jv-panel {
+    flex: 0 1 auto;
+    width: 100%;
+    max-height: 48%;
+    padding: 12px 16px;
+  }
+  .jv-talk {
+    padding: 8px 18px;
+  }
+  .jv-say {
+    font-size: 20px;
+  }
+  .jv-type {
+    margin-bottom: 14px;
+  }
+}
+/* A phone on its side. */
+@media (max-height: 480px) {
+  .jv-talk {
+    min-height: 60px;
+  }
+  .jv-type {
+    margin-bottom: 8px;
+  }
+  .jv-top {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jv,
+  .jv-panel {
+    animation: none;
+  }
+  .jv.is-closing,
+  .jv-say span {
+    transition: none;
+  }
+}
+
+/* ---- Settings ---- */
+.jv-set-looks,
+.jv-set-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.jv-set-voice select {
+  max-width: 100%;
+}
+.jv-set-voice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.jv-set-voice input[type='range'] {
+  width: 120px;
+  accent-color: var(--accent);
+}

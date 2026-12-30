@@ -285,7 +285,7 @@ function Cover({ state, end, last, onOpen, onToday, onLast, onFront, onDone }) {
 
 // ---------- The book ----------
 
-export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, syncStatus }) {
+export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, syncStatus, jarvis }) {
   const pages = useMemo(() => bookPages(projects), [projects])
   const page = pageAt(pages, place)
   const chapter = chapterOf(page)
@@ -521,6 +521,7 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
           <button type="button" className="hb-tool" onClick={onSearch} title="Look anything up (or press “/”)">
             Search
           </button>
+          {jarvis}
           <button type="button" className="hb-tool" onClick={() => go(pageAt(pages, 'settings'))} aria-current={place === 'settings' ? 'page' : undefined}>
             Settings
           </button>

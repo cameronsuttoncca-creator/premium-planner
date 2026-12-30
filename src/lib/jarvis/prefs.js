@@ -1,0 +1,72 @@
+// How JARVIS looks and sounds (Step 268, Settings → JARVIS). Kept on each device, like the phone size: every
+// device has its own voices and its own microphone. Nothing here is in your saved data, so it doesn't sync.
+
+import { useSyncExternalStore } from 'react'
+
+export const JARVIS_KEY = 'premium-planner:jarvis'
+export const SPHERES = [
+  { id: 'globe', label: 'Globe' },
+  { id: 'mind', label: 'Mind' },
+]
+export const COLOURS = [
+  { id: 'gold', label: 'Gold' },
+  { id: 'ice', label: 'Ice blue' },
+]
+export const CALLS = ['Sir', 'Ma’am', 'Boss', 'By name', 'Nothing']
+export const RATE = { min: 0.75, max: 1.3, step: 0.05 }
+export const PITCH = { min: 0.6, max: 1.2, step: 0.05 }
+
+/**
+ * ears: null = not turned on yet, 'device' = speech becomes text on this device, 'online' = the browser's maker
+ * does it. voice: a voice's own id, null = the best British one here. mute: answers are only shown.
+ */
+export const DEFAULTS = { on: true, sphere: 'globe', colour: 'gold', call: 'Sir', voice: null, rate: 1.1, pitch: 0.8, sounds: true, mute: false, ears: null }
+
+const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback)
+const within = (v, { min, max }, fallback) => (typeof v === 'number' && v >= min && v <= max ? v : fallback)
+
+export function cleanPrefs(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {}
+  return {
+    on: p.on !== false,
+    sphere: oneOf(SPHERES.map((s) => s.id), p.sphere, DEFAULTS.sphere),
+    colour: oneOf(COLOURS.map((c) => c.id), p.colour, DEFAULTS.colour),
+    call: oneOf(CALLS, p.call, DEFAULTS.call),
+    voice: typeof p.voice === 'string' && p.voice ? p.voice.slice(0, 300) : null,
+    rate: within(p.rate, RATE, DEFAULTS.rate),
+    pitch: within(p.pitch, PITCH, DEFAULTS.pitch),
+    sounds: p.sounds !== false,
+    mute: p.mute === true,
+    ears: oneOf(['device', 'online'], p.ears, null),
+  }
+}
+
+export function readPrefs(storage) {
+  try {
+    return cleanPrefs(JSON.parse((storage ?? globalThis.localStorage)?.getItem(JARVIS_KEY) ?? 'null'))
+  } catch {
+    return cleanPrefs(null) // a window that blocks storage, or something unreadable
+  }
+}
+
+let prefs = readPrefs()
+const listeners = new Set()
+
+export function setPrefs(changes, storage) {
+  prefs = cleanPrefs({ ...prefs, ...changes })
+  try {
+    ;(storage ?? globalThis.localStorage)?.setItem(JARVIS_KEY, JSON.stringify(prefs))
+  } catch {
+    // Private windows can block storage; it still applies until the app is closed.
+  }
+  listeners.forEach((l) => l())
+}
+
+const subscribe = (l) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+export const useJarvisPrefs = () => useSyncExternalStore(subscribe, () => prefs)
+
+/** What it calls you: "Sir", your first name, or ''. */
+export const callName = (call, name = '') => (call === 'Nothing' ? '' : call === 'By name' ? name.trim() : call)
