@@ -10,11 +10,11 @@ import { wideScreen } from '../hooks/useNarrowScreen'
  * paid and the account are filled in and can be changed. Less than what's due is a part payment:
  * its transaction is added, and the bill stays due for the rest.
  */
-export function PayBillPanel({ bill, accounts = [], today, onPay, onClose }) {
+export function PayBillPanel({ bill, accounts = [], today, day = null, onPay, onClose }) {
   const due = amountDue(bill)
   const paidSoFar = bill.amount != null && due != null ? Math.round((bill.amount - due) * 100) / 100 : 0
   const [amount, setAmount] = useState(due != null ? due.toFixed(2) : '')
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(day ?? today) // (Step 284: a payment asked about later was most likely made on its day)
   const [account, setAccount] = useState(lastPayAccount(bill))
   const value = parseAmount(amount)
   const ok = value != null && value > 0

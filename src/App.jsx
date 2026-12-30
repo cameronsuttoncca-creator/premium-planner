@@ -110,6 +110,7 @@ const BudgetView = lazyPage(() => import('./components/Budget'), 'BudgetView')
 const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView')
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 const VaultView = lazyPage(() => import('./components/Vault'), 'VaultView')
+const MonthCloseView = lazyPage(() => import('./components/MonthClose'), 'MonthCloseView')
 // Step 268: only read in when it's first opened.
 const JarvisNudge = lazy(() => import('./components/jarvis/JarvisNudge').then((m) => ({ default: m.JarvisNudge })))
 const Jarvis = lazy(() => import('./components/jarvis/Jarvis').then((m) => ({ default: m.Jarvis })))
@@ -458,12 +459,12 @@ export default function App() {
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
   // date and account first; the spreadsheet way stays one tap.
   const [paying, setPaying] = useState(null)
-  const payBill = (id) => {
+  const payBill = (id, day = null) => {
     const bill = data.bills.find((b) => b.id === id)
-    if (data.settings.moneySource === 'app' && bill?.amount > 0) return setPaying(id)
-    planner.payBill(id)
+    if (data.settings.moneySource === 'app' && bill?.amount > 0) return setPaying({ id, day })
+    planner.payBill(id, day ? { date: day } : {})
   }
-  const payingBill = paying ? data.bills.find((b) => b.id === paying) : null
+  const payingBill = paying ? data.bills.find((b) => b.id === paying.id) : null
   const confirmPay = (pay) => {
     const bill = payingBill
     setPaying(null)
@@ -625,7 +626,7 @@ export default function App() {
             }}
           />
         )}
-        {payingBill && <PayBillPanel bill={payingBill} accounts={accountChoices(data.budget)} today={today} onPay={confirmPay} onClose={() => setPaying(null)} />}
+        {payingBill && <PayBillPanel bill={payingBill} accounts={accountChoices(data.budget)} today={today} day={paying.day} onPay={confirmPay} onClose={() => setPaying(null)} />}
         {quickAdd && (
           <TransactionForm
             budget={data.budget}
@@ -1199,6 +1200,22 @@ export default function App() {
           )}
           {shownView === 'vault' && (
             <VaultView vault={data.moneyVault} transactions={data.budget.transactions} today={today} onImport={() => selectView('settings:import')} onSetCategory={planner.setVaultCategory} />
+          )}
+          {shownView === 'close' && (
+            <MonthCloseView
+              data={data}
+              today={today}
+              onChange={planner.changeForClose}
+              onPay={payBill}
+              onEdit={{ save: planner.editTransaction, remove: planner.deleteTransaction, undoBill: planner.undoBillPayment }}
+              onSee={alertActions.see}
+              onCategory={(month, category) => {
+                selectView('transactions')
+                setTxToOpen({ budget: { month, category }, n: Date.now() })
+              }}
+              onTransactions={() => selectView('transactions')}
+              onToast={setToast}
+            />
           )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />

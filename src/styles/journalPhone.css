@@ -232,7 +232,7 @@
       }
 
       /* Words written straight on the folder, not on a paper in it, take the folder's ink. */
-      & > .view :where(:is(.phone-group-title, .phone-group-head, .phone-line > *, .phone-note, .nb-top h2, .phone-foot, .phone-more, .phone-empty, .day-panel-head, .section-title, .view-header, .page-head, .nw-head, .pn-phone-head, .tx-day-head, .tx-month-nav, .itin-phone-links, .itin-back, .pj-back, .pj-phone-progress, .gcal-button, .pay-dist-note, .log-phone-figures, .card-text, .field-hint, .phone-agenda-date, .bl-section-head, .countdown-group > .text-button, .segment, .lt-empty):not(:is(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month, .button, .view-switch, .yr-band-ph) *, .modal *, .segmented *)),
+      & > .view :where(:is(.phone-group-title, .phone-group-head, .phone-line > *, .phone-note, .nb-top h2, .phone-foot, .phone-more, .phone-empty, .day-panel-head, .section-title, .view-header, .page-head, .nw-head, .pn-phone-head, .tx-day-head, .tx-month-nav, .mc-months, .itin-phone-links, .itin-back, .pj-back, .pj-phone-progress, .gcal-button, .pay-dist-note, .log-phone-figures, .card-text, .field-hint, .phone-agenda-date, .bl-section-head, .countdown-group > .text-button, .segment, .lt-empty):not(:is(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month, .button, .view-switch, .yr-band-ph) *, .modal *, .segmented *)),
       & > .page-loading {
         --text: var(--folder-ink);
         --text-muted: var(--folder-soft);
@@ -246,6 +246,11 @@
         --d-pos: var(--folder-good);
         --d-neg: var(--folder-bad);
         color: var(--text);
+      }
+      & > .view .mc-tools > .button {
+        border-color: #fffdf7;
+        background: #fffdf7;
+        color: #33261d;
       }
       & > .view .nb-ways button {
         border-color: var(--folder-soft);

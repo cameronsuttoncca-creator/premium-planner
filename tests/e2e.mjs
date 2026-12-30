@@ -136,7 +136,7 @@ const NAV_ROUTES = {
   Investments: ['Net worth', 'Investments'],
   'Card Guide': ['Cards'],
   'Monthly Report': ['Reports'],
-  'Money Vault': ['Reports', 'Money Vault'],
+  'Money Vault': ['Reports', 'Money Vault'], 'Month close': ['Reports', 'Month close'],
   Today: ['Today', 'To do'],
   Completed: ['Today', 'Done'],
   Planner: ['Calendar', 'Calendar'],
@@ -147,7 +147,7 @@ const NAV_ROUTES = {
   'Bucket List': ['Travel', 'Someday'],
 }
 // In the Heirloom (Step 242) there is no sidebar: a page is opened by its number.
-const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
+const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, 'Month close': 315, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
 async function openBook(pg = page) {
   await pg.locator('.hb-jump').waitFor({ state: 'attached' }) // hidden while the cover is shut
   if (await pg.getByTestId('heirloom-cover').count()) await pg.getByTestId('heirloom-cover').click()
@@ -556,7 +556,7 @@ await step('Delete from inside the edit form', async () => {
 // title, then (for pages kept together) its tab. Settings is the gear on Home.
 const PHONE_PAGE = {
   'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
-  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'], 'Money Vault': ['Wealth', 'Reports', 'Money Vault'],
+  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'], 'Money Vault': ['Wealth', 'Reports', 'Money Vault'], 'Month close': ['Wealth', 'Reports', 'Month close'],
   Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Calendar', null, 'Calendar'], Upcoming: ['Calendar', null, 'Agenda'], 'Important Dates': ['Calendar', null, 'Dates'],
   Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
   Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Air Force': ['Life', 'Air Force'], 'Year in review': ['Life', 'Year'],
@@ -3052,7 +3052,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 58)
+  assert.equal((await stored()).version, 59)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10251,7 +10251,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 58)
+  assert.equal((await stored()).version, 59)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10546,7 +10546,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 58)
+  assert.equal(saved.version, 59)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10623,7 +10623,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 58)
+  assert.equal(saved.version, 59)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12633,7 +12633,7 @@ await step('The Heirloom (Step 259): on an iPad every tab is there, names and am
       for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
       assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
     }
-    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 615]) {
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 315, 615]) {
       await bookPage(page, p)
       await p.waitForTimeout(300)
       assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
@@ -13100,6 +13100,210 @@ await step('Money Vault (Step 262): page 313 of the Heirloom, with nothing to sc
       }
     }
     await p.screenshot({ path: `${OUT}/262-heirloom.png` })
+  } finally {
+    await own.close()
+  }
+})
+
+// Month close (Step 284), with made-up records.
+const closeWindow = async (options = {}, look = 'schedule', more = {}) => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 860 }, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`close: ${e.message}`))
+  await p.clock.setFixedTime(new Date('2028-02-02T12:00:00'))
+  const row = (id, date, description, amount, category, x = {}) => ({ id, date, description, amount, category, account: 'Test Card', type: 'expense', notes: '', ...x })
+  const income = { type: 'income', account: 'Test Checking' }
+  const check = (id, date, projected, actual) => ({ id, name: `Paycheck ${id.slice(1)}`, projected, actual, date, lines: [] })
+  const account = (id, name, group, balance) => ({ id, name, group, type: group === 'cards' ? 'Credit card' : 'Cash or savings', balance, updatedOn: '2028-01-10', start: { balance, on: '2028-01-10', seen: [] } })
+  const data = {
+    version: 59, settings: { name: 'Test Personwithalongername', backupAuto: false, look, moneySource: 'app' }, tasks: [], projects: [],
+    bills: [{ id: 'b1', name: 'Test Internet', amount: 60, dueDate: '2028-01-20', repeat: { unit: 'month', every: 1 }, payments: [] }],
+    paychecks: { months: { '2028-01': { checks: [check('c1', '2028-01-14', 900, 900), check('c2', '2028-01-28', 910, 0)] } } },
+    budget: {
+      transactions: [
+        row('o1', '2027-12-05', 'Test Market', -100, 'Food'),
+        row('p1', '2028-01-14', 'Test Works', 900, 'Paycheck', income),
+        row('m1', '2028-01-12', 'Test Shop', -75, 'Miscellaneous'),
+        row('f1', '2028-01-16', 'Test Market', -140, 'Food'),
+        row('d1', '2028-01-18', 'Test Diner', -31, 'Food'),
+        row('d2', '2028-01-18', 'Test Diner', -31, 'Food'),
+      ],
+      accounts: { totals: [], cardOfMonth: null, list: [account('a1', 'Test Checking', 'cash', 100), account('a2', 'Test Card', 'cards', 0)] },
+      ...more,
+    },
+  }
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify(data))
+  await p.goto(URL)
+  return {
+    own, p,
+    headline: (text) => p.getByTestId('close-headline').getByText(text, { exact: true }).waitFor(),
+    press: (name, exact = true) => p.locator('.mc, .modal').getByRole('button', { name, exact }).click(),
+    asked: () => p.getByTestId('close-question').locator('h2').allTextContents(),
+    saved: async () => (await p.waitForTimeout(350), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+  }
+}
+
+await step('Month close (Step 284): each question is settled where it is asked, the month is closed, and a later change is told', async () => {
+  const { own, p, headline, press, asked, saved, fits } = await closeWindow()
+  try {
+    await nav('Month close', p)
+    await headline('January has five things for you')
+    assert.deepEqual(await asked(), ['Did your second paycheck come in?', 'Was Test Internet paid?', 'Was this charged twice?', 'What was this?', 'Do these match your bank?'])
+    assert.ok(await p.getByRole('button', { name: 'Close January' }).isDisabled())
+    assert.match(await p.getByTestId('close-changed').textContent(), /You spent \$277\.00, about \$180 more than your December total\. Food and Miscellaneous account for all of that\./)
+    await fits()
+    await p.screenshot({ path: `${OUT}/284-computer.png`, fullPage: true })
+
+    // The paycheck: what came in goes to Paychecks and Transactions, and Undo takes it back.
+    await press('It came in')
+    const form = p.getByTestId('close-pay-form')
+    await form.getByLabel('Amount that came in').fill('905')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await headline('January has four things for you')
+    let now = await saved()
+    assert.deepEqual([now.paychecks.months['2028-01'].checks[1].actual, now.budget.transactions.at(-1).amount, now.budget.transactions.at(-1).account], [905, 905, 'Test Checking'])
+    await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+    await headline('January has five things for you')
+    now = await saved()
+    assert.deepEqual([now.paychecks.months['2028-01'].checks[1].actual, now.budget.transactions.length], [0, 6])
+    await press('It came in')
+    await form.getByRole('button', { name: 'Save' }).click()
+
+    // The bill, on the day it was due.
+    await press('Mark it paid')
+    const paying = p.getByTestId('pay-bill-form')
+    assert.equal(await paying.getByLabel('Paid on').inputValue(), '2028-01-20')
+    await paying.getByLabel('Paid from').fill('Test Checking')
+    await paying.getByRole('button', { name: 'Record $60.00' }).click()
+
+    // The charges can be looked at, and are both right.
+    await press('See both')
+    await p.getByText('Test Diner').first().waitFor()
+    await nav('Month close', p)
+    await press('Both are right')
+
+    // A purchase gets its note.
+    await press('Sort Test Shop, January 12')
+    await p.getByRole('dialog').getByLabel('Note').fill('A lamp')
+    await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click()
+    await headline('January has one thing for you')
+
+    // The balances: one matches, one doesn't, and the page says where to look.
+    const bank = async (name, amount) => {
+      await p.getByLabel(`What your bank shows for ${name}`).fill(amount)
+      await press(`Check ${name}`)
+    }
+    await bank('Test Checking', '1,850.00')
+    await p.getByText('Matches', { exact: true }).waitFor()
+    await bank('Test Card', '137')
+    assert.match(await p.getByTestId('close-gap').textContent(), /^\$140\.00 apart\. Test Market on January 16 is that amount\./)
+    await press('Type it again')
+    await bank('Test Card', '280')
+    await press('Use my bank’s $280.00')
+    await headline('January adds up')
+    assert.equal(await p.getByTestId('close-changed').isVisible(), true)
+    await press('Close January')
+    await headline('January is closed')
+    now = await saved()
+    assert.deepEqual([now.budget.closes['2028-01'].closed.out, now.budget.closes['2028-01'].closed.count, now.budget.accounts.list[1].balance], [337, 7, 280])
+
+    // Something in it changes: the page says what, and it can be closed again.
+    await p.reload()
+    await nav('Month close', p)
+    await headline('January is closed')
+    await press('Food')
+    await p.getByRole('button', { name: 'Change Test Market' }).click()
+    await p.getByRole('dialog').getByLabel('Amount').first().fill('145')
+    await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click()
+    await nav('Month close', p)
+    await headline('January changed after you closed it')
+    await p.getByTestId('close-since').getByText('Changed: Test Market, January 16, $145.00. $140.00 is now $145.00.').waitFor()
+    await press('Close January again')
+    await headline('January is closed')
+
+    // Other months: this one can't be closed yet, and an answer to leave something can be taken back.
+    await press('The month after')
+    await headline('Nothing in February yet')
+    await press('The month before')
+    await press('Open it again')
+    await headline('January adds up')
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Month close (Step 284): on a phone, the longer questions open in a window of their own, and nothing is sideways', async () => {
+  const { own, p, headline, press, saved, fits } = await closeWindow({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  try {
+    // A long name in the greeting doesn't make Home wider than the screen.
+    await p.locator('h1.top-title').waitFor()
+    await fits()
+    await phoneGo(p, 'Month close')
+    await headline('Five things for you')
+    await fits()
+    await p.screenshot({ path: `${OUT}/284-phone.png`, fullPage: true })
+    await press('It comes in February')
+    await press('Not this month')
+    await headline('Three things for you')
+    await press('Ask again: Was Test Internet paid?')
+    await headline('Four things for you')
+    await press('Not this month')
+    await press('Both are right')
+    await press('Sort it')
+    await p.getByRole('dialog', { name: 'What was this?' }).getByRole('button', { name: 'Leave it as it is' }).click()
+    await headline('One thing for you')
+    await press('Check them')
+    const box = p.getByRole('dialog', { name: 'Do these match your bank?' })
+    await box.getByTestId('close-balance').nth(1).waitFor()
+    await fits()
+    await box.getByLabel('What your bank shows for Test Card').fill('100')
+    await box.getByRole('button', { name: 'Check Test Card' }).click()
+    await box.getByTestId('close-gap').waitFor()
+    await fits()
+    await p.screenshot({ path: `${OUT}/284-phone-bank.png` })
+    await box.getByRole('button', { name: 'Skip this' }).click()
+    await headline('January adds up')
+    await press('Close January')
+    await headline('January is closed')
+    const { closes } = (await saved()).budget
+    assert.equal(closes['2028-01'].ok.length, 4)
+    assert.equal(closes['2028-01'].balances.a2.bank, 100)
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Month close (Step 284): page 315 of the Heirloom, with nothing to scroll', async () => {
+  const { own, p, headline, press } = await closeWindow({}, 'wealth')
+  try {
+    await p.evaluate(() => localStorage.setItem('premium-planner:journal-look', 'on'))
+    await p.reload()
+    await bookPage(315, p)
+    await headline('Five things for you')
+    const still = async (what) => {
+      let found
+      for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+      assert.equal(found.length, 0, `${what}: nothing scrolls (${found.slice(0, 4)})`)
+    }
+    for (const size of [{ width: 1180, height: 820 }, { width: 1280, height: 820 }]) {
+      await p.setViewportSize(size)
+      await still(`five questions at ${size.width}`)
+      assert.ok(await p.locator('.main:not(.is-picture)').getByRole('button', { name: 'It came in' }).isVisible(), 'the first question is on the page')
+    }
+    await p.screenshot({ path: `${OUT}/284-heirloom.png` })
+    await press('It comes in February')
+    await press('Not this month')
+    await press('Both are right')
+    await headline('Two things for you')
+    await press('Check them')
+    await p.getByRole('dialog', { name: 'Do these match your bank?' }).getByRole('button', { name: 'Skip this' }).click()
+    await headline('One thing for you')
+    await still('one question')
   } finally {
     await own.close()
   }

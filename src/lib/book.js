@@ -40,6 +40,7 @@ export const CHAPTERS = [
       { place: 'whichcard', n: 310, label: 'Cards' },
       { place: 'report', n: 311, label: 'Reports' },
       { place: 'vault', n: 313, label: 'Vault' },
+      { place: 'close', n: 315, label: 'Month close' },
     ],
   },
   {

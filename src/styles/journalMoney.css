@@ -1078,6 +1078,39 @@
       font-size: 34px;
     }
 
+    /* ---------- 315: the Month close, on the same ledger paper ---------- */
+    & > .view:has(.jm-close) {
+      --left: repeating-linear-gradient(transparent 0 27px, rgba(60, 100, 70, 0.16) 27px 28px), var(--paper) #e6ecd6;
+      --right: var(--left);
+    }
+    & > .view:has(.jm-close) > .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > .view:has(.jm-close) > .jm-spread {
+      display: contents;
+    }
+    & .jm-close > .jm-page:first-child {
+      grid-column: 1;
+    }
+    & .jm-close .mc-q > h2,
+    & .jm-close .mc-amount {
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    & .jm-close .mc-q.is-done > h2 {
+      font-size: 16px;
+    }
+    & .jm-close .mc-q {
+      padding: 13px 18px;
+    }
+    & .jm-close > .jm-page:last-child {
+      grid-row: 1 / span 9;
+      grid-column: 2;
+    }
+
     /* ---------- 311: the newspaper, and the year on squared paper ---------- */
     & > .view:has(.jm-report) {
       --left: var(--paper) #f3e8cf;

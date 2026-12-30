@@ -43,6 +43,16 @@
     white-space: nowrap;
   }
 
+  /* Step 284: a greeting with a longer name goes onto a second line, and never makes the page wider than the screen. */
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h1.top-title {
+    line-height: 1.1;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
   .top-bar .icon-button {
     flex: none;
     width: 44px;
