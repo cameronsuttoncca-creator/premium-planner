@@ -14,7 +14,7 @@ import { isValidTime } from './time'
 import { weekdayIndex } from './routines'
 
 export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const MAX_NOTES = 2000
+export const MAX_NOTES = 2000
 const MAX_TEXT = 200
 const MAX_EXERCISES = 40
 

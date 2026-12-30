@@ -200,3 +200,33 @@ export function unsureDay(words, now = new Date()) {
   const soon = nextWeekday(weekdayOf(m[1]), today)
   return daysBetween(today, soon) <= 6 - fromDateKey(today).getDay() ? { match: m[0], days: [soon, addDays(soon, 7)] } : null
 }
+
+// ---------- Days gone by ----------
+
+const LONG_DAY = '(?:sun|mon|tues|wednes|thurs|fri|satur)day'
+const daysBack = (n, today) => (fromDateKey(today).getDay() - n + 7) % 7
+const PAST_WORDS = [
+  [`(?:the )?night before last`, (_, today) => ({ day: addDays(today, -2), night: true })],
+  [`last night`, (_, today) => ({ day: addDays(today, -1), night: true })],
+  [`(?:the )?day before yesterday`, (_, today) => ({ day: addDays(today, -2) })],
+  [`yesterday(?:'s)?(?: (${PART}))?`, ([part], today) => ({ day: addDays(today, -1), night: /night/i.test(part ?? '') })],
+  [`today(?:'s)?|tonight|this ${PART}`, (_, today) => ({ day: today })],
+  [`(${NUMBER}) (days?|weeks?) ago`, ([n, unit], today) => ({ day: addDays(today, -numberOf(n) * (/^week/i.test(unit) ? 7 : 1)) })],
+  [`(last |this |this past )?(${LONG_DAY})(?:'s)?(?: (${PART}))?`, ([which, d, part], today) => ({ day: addDays(today, -(daysBack(weekdayOf(d), today) || (/last/i.test(which ?? '') ? 7 : 0))), night: /night/i.test(part ?? '') })],
+  [`(${MONTH})\\.? (\\d{1,2})(?:st|nd|rd|th)?`, ([m, d], today) => ({ day: gone(`${pad(monthOf(m) + 1)}-${pad(Number(d))}`, today) })],
+  [`the (\\d{1,2})(?:st|nd|rd|th)`, ([d], today) => ({ day: [0, -1, -2].map((n) => `${addMonths(`${today.slice(0, 8)}01`, n).slice(0, 8)}${pad(Number(d))}`).find((k) => isValidDateKey(k) && k <= today) })],
+].map(([w, read]) => [new RegExp(`(?:^|[\\s,]+)(?:on |for |from )?(?:${w})(?=$|[\\s,:])`, 'i'), read])
+const gone = (monthDay, today) => [0, 1].map((n) => `${Number(today.slice(0, 4)) - n}-${monthDay}`).find((k) => isValidDateKey(k) && k <= today)
+
+/**
+ * The day something was done, wherever it's said: { day, night, rest }, or null. A weekday is the last one that was
+ * ("Monday", or today when it is one). night: it's the night that began that day.
+ */
+export function pastDay(words, today) {
+  for (const [re, read] of PAST_WORDS) {
+    const m = words.match(re)
+    const found = m && read(m.slice(1), today)
+    if (found?.day) return { day: found.day, night: found.night === true, rest: `${words.slice(0, m.index)}${words.slice(m.index + m[0].length)}`.trim() }
+  }
+  return null
+}

@@ -3,13 +3,14 @@
 
 import { normalizeBooks, noteReadingDay, updateBook } from '../books'
 import { addDays, daysBetween, fromDateKey, todayKey } from '../dates'
-import { entryFor, entryHighlights, formatHours, formatRunTime, healthSummary, normalizeHealth, parseRunTime, saveEntry, sleepHours } from '../health'
+import { entryFor, entryHighlights, formatHours, healthSummary, normalizeHealth } from '../health'
 import { DAYS, MEALS, addGroceryItem, addToGrocery, cellLabel, groceryGroups, isHeading, minutesText, normalizeRecipes, setPlanCell } from '../recipes'
 import { weekdayIndex } from '../routines'
 import { nextTrip } from '../travel'
 import { dayPlan, dayState, isAtSea, isUnderWay, openingDay, shipNow, showTime } from '../voyage'
+import { BODY } from './body'
 import { listed, plural, sayDay, sayMinutes, someOf } from './next'
-import { lengthOf, minutesOf, numberOf, readWhen } from './when'
+import { numberOf, readWhen } from './when'
 import { asTitle, matching, plainWords, withOne, yesOrNo } from './words'
 
 // ---------- Food ----------
@@ -150,67 +151,6 @@ function withRecipe(words, { data, now, cook }, run) {
 }
 
 // ---------- Health ----------
-
-/** What was said about the body: { fields, told } for today's health log, or null. */
-function readHealth(t, said) {
-  const fields = {}
-  const told = []
-  const add = (k, v, words) => {
-    fields[k] = v
-    told.push(words)
-  }
-  const num = (re) => {
-    const m = said.match(re)
-    return m ? Number(m[1]) : null
-  }
-  const weight = num(/^(?:i (?:weigh|weighed)(?: in at)?|(?:log |set |record )?my weight(?: is| was| at| as| to)?|(?:log|record) (?:a )?weight(?: of)?|weight) (\d{2,3}(?:\.\d)?)(?: ?(?:pounds|lbs?))?(?: (?:today|this morning))?$/i)
-  if (weight >= 50 && weight <= 700) add('weight', weight, `${weight} pounds`)
-  const energy = num(/^(?:log |set |record )?(?:my |an? )?energy(?: level)?(?: is| was| at| of| to)? (?:an? )?(\d{1,2})(?: out of (?:10|ten))?(?: today)?$/i)
-  if (energy >= 1 && energy <= 10) add('energy', energy, `energy ${energy}`)
-  const ran = said.match(/^(?:i |log |record )?(?:just )?(?:ran|jogged|a run of|run|a) ?(\d+(?:\.\d+)?|one|two|three|four|five|six|a) ?(?:-| )?(?:miles?|mi)\b(?: run)?(?: (?:in|at) (.+?))?(?: today| this morning)?$/i)
-  if (ran && /ran|jog|run/i.test(said)) {
-    const miles = numberOf(ran[1])
-    add('runMiles', miles, `${plural(miles, 'mile')}`)
-    const minutes = ran[2] && lengthOf(ran[2])
-    const seconds = ran[2] ? (minutes ? minutes * 60 : parseRunTime(ran[2].replace(/ minutes?(?: and)? (\d+) seconds?/i, ':$1'))) : null
-    if (ran[2] && !seconds) return null
-    if (seconds) add('runSeconds', seconds, `in ${formatRunTime(seconds)}`)
-  }
-  for (const [k, re, name] of [['pushups', 'push ?ups?', 'push-ups'], ['situps', 'sit ?ups?', 'sit-ups']]) {
-    const m = t.match(new RegExp(`^(?:i |log |record )?(?:just )?(?:did |got |managed )?(?:.* and )?(\\d{1,4}) ${re}\\b`))
-    if (m) add(k, Number(m[1]), `${m[1]} ${name}`)
-  }
-  const plank = t.match(/^(?:i |log |record )?(?:just )?(?:held |did )?(?:an? )?(?:plank (?:for|of) )?(\d{1,3}) (second|minute)s? ?(?:plank)?$/)
-  if (plank && /plank/.test(t)) add('plankSeconds', Number(plank[1]) * (plank[2] === 'minute' ? 60 : 1), `a ${plank[1]}-${plank[2]} plank`)
-  return told.length ? { fields, told } : null
-}
-
-const nightTime = (h, m, half) => clockOf(Number(h), Number(m ?? 0), half ?? (Number(h) === 12 || Number(h) < 5 ? 'a' : 'p'))
-const clockOf = (h, m, half) => (h > 23 || m > 59 ? null : `${String(h > 12 ? h : (h % 12) + (half?.toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-const NIGHT = /(\d{1,2})(?:[: ](\d\d))?(?: ?([ap])m)?/
-/** "I slept from 11 to 6:30", "went to bed at 11 and woke up at 7". */
-function readSleep(said) {
-  const both = said.match(new RegExp(`^(?:i )?(?:slept|was asleep|log (?:my )?sleep|went to (?:bed|sleep)|sleep|got to bed)(?: last night)?(?: from| at)? ${NIGHT.source}(?: (?:to|until|till|and (?:woke(?: up)?|got up|was up)(?: at)?),?| ?-) ?${NIGHT.source}(?: (?:last night|today|this morning))?$`, 'i'))
-  if (both) {
-    const bedtime = nightTime(both[1], both[2], both[3])
-    const wake = clockOf(Number(both[4]), Number(both[5] ?? 0), both[6] ?? 'a')
-    return bedtime && wake ? { bedtime, wake } : null
-  }
-  const long = said.match(/^i (?:slept|got)(?: for)? (.+?)(?: of sleep)?(?: last night)?$/i)
-  const minutes = long && /slept|sleep/i.test(said) ? lengthOf(long[1]) : null
-  return minutes >= 60 && minutes <= 1080 ? { minutes } : null
-}
-
-function logHealth(fields, told, { data, now }) {
-  const today = todayKey(now)
-  const was = entryFor((data.health ?? normalizeHealth(null)).entries, today)
-  const changed = Object.keys(fields).filter((k) => was?.[k] != null && was[k] !== fields[k])
-  return {
-    say: ['Noted.', `${cap(told.join(' '))} in today’s health log.`, ...(changed.length ? ['That takes the place of what was there.'] : [])],
-    change: { make: (d) => ({ ...d, health: { ...(d.health ?? normalizeHealth(null)), entries: saveEntry((d.health ?? normalizeHealth(null)).entries, today, { ...entryFor((d.health ?? normalizeHealth(null)).entries, today), ...fields }, now) } }), back: 'Today’s health log is as it was.' },
-  }
-}
-const logSleep = (bedtime, wake, ctx) => logHealth({ bedtime, wake }, [`${sayMinutes(Math.round(sleepHours({ bedtime, wake }) * 60))} of sleep`], ctx)
 
 // ---------- Books ----------
 
@@ -433,34 +373,7 @@ export const LIFE = [
     },
     run: ({ words }, ctx) => withRecipe(words, ctx, startCooking),
   },
-  {
-    id: 'sleep',
-    group: 'Life',
-    examples: ['I slept from 11 to 6:30'],
-    changes: true,
-    hear: (_, { said }) => readSleep(said),
-    run: ({ bedtime, wake, minutes }, ctx) => {
-      if (!minutes) return logSleep(bedtime, wake, ctx)
-      return {
-        say: ['What time did you wake up?'],
-        reply: (_, next) => {
-          const m = next.said.match(new RegExp(`^(?:i woke up |i got up |at |around |about )*${NIGHT.source}$`, 'i'))
-          const up = m && clockOf(Number(m[1]), Number(m[2] ?? 0), m[3] ?? 'a')
-          if (!up) return null
-          const bed = (minutesOf(up) - minutes + 1440) % 1440
-          return logSleep(`${String(Math.floor(bed / 60)).padStart(2, '0')}:${String(bed % 60).padStart(2, '0')}`, up, next)
-        },
-      }
-    },
-  },
-  {
-    id: 'health-log',
-    group: 'Life',
-    examples: ['I ran 2 miles in 19:40', 'I did 40 push-ups', 'My energy is 7'],
-    changes: true,
-    hear: (t, { said }) => readHealth(t, said),
-    run: ({ fields, told }, ctx) => logHealth(fields, told, ctx),
-  },
+  ...BODY,
   {
     id: 'health',
     group: 'Life',

@@ -14559,6 +14559,47 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
 
 const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freeWeb: true, freeCalendar: true, freeDelete: true }
 
+await step('JARVIS (Step 280): the health log for any day, with effort and a note: on the device while health is off, and in your own words once it’s on', async () => {
+  const entries = async (p) => JSON.parse(await planOf(p)).health?.entries ?? []
+  const saved = (p, n) => p.waitForFunction(async (n) => (JSON.parse(await window.premiumPlannerStore.getItem('premium-planner:data')).health?.entries.length ?? 0) === n, n)
+  await talkingFreely(
+    (q, n) => (n === 1 ? useTool('log_health', { day: '2027-03-01', bedtime: '00:15', woke: '05:00', energy: 3, note: 'Rough night' }) : claudeSays(`That is ${lastTool(q).in.replace('’s health log', '')} written down. Go gently, Sir.`)),
+    async ({ p, jarvis, is, type, wake, cloud, gone }) => {
+      const log = async () => {
+        await wake()
+        await is('ready')
+        await type('Yesterday I ran 3 miles in 27:30, effort 8, and my knee was sore')
+        await jarvis.getByText('3 miles in 27:30, effort 8 and the note “My knee was sore” are in yesterday’s health log.').waitFor()
+        await saved(p, 1)
+        await is('ready')
+      }
+      await log()
+      assert.deepEqual(cloud.asked, [], 'health is off, so Claude never hears of it')
+      const [e] = await entries(p)
+      assert.deepEqual([e.date, e.runMiles, e.runSeconds, e.effort, e.notes], ['2027-03-02', 3, 1650, 8, 'My knee was sore'])
+      await p.screenshot({ path: `${OUT}/280-log.png` })
+      await jarvis.getByRole('button', { name: 'Undo' }).click()
+      await saved(p, 0)
+      await is('ready')
+      await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+      await gone()
+      await p.getByTestId('jarvis-free-health').getByRole('switch').click()
+      await wake()
+      await is('ready')
+      await type('Sunday was a rough night, in bed past midnight and up at 5')
+      await jarvis.getByText('That is Monday written down.').waitFor()
+      await saved(p, 1)
+      const [night] = await entries(p)
+      assert.deepEqual([night.date, night.bedtime, night.wake, night.energy, night.notes], ['2027-03-01', '00:15', '05:00', 3, 'Rough night'])
+      await is('ready')
+      await type('Open health')
+      await gone()
+      await p.getByText('Rough night').filter({ visible: true }).first().waitFor()
+    },
+    { jarvis: FREE },
+  )
+})
+
 await step('JARVIS (Step 277): with full access it reads notes and spending, looks on the web, and deletes into the Trash after a yes', async () => {
   const stamp = { createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }
   const more = { notes: [{ id: 'n1', title: 'Car', body: 'New brakes by May.', ...stamp }], bills: [{ id: 'b1', name: 'Rent', amount: 1200, dueDate: '2027-03-05', type: 'bill', ...stamp }] }
