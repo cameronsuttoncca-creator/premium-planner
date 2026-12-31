@@ -1,7 +1,7 @@
 {
   "name": "premium-planner",
   "private": true,
-  "version": "0.270.0",
+  "version": "0.271.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,6 +28,7 @@
     "d3-geo": "3.1.1",
     "onnxruntime-web": "1.31.1",
     "openwakeword-wasm-browser": "0.1.1",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "topojson-client": "3.1.0"

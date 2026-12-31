@@ -13,6 +13,8 @@ import { fillPause, readyFillers } from '../../lib/jarvis/filler'
 import { retell, route, think } from '../../lib/jarvis/mind'
 import { askedByName, modelName, modelOf } from '../../lib/jarvis/models'
 import { headsUp, markTold } from '../../lib/jarvis/nudges'
+import { withPapers } from '../../lib/jarvis/papers/answer'
+import { papersNow, readShelf, searchPapers } from '../../lib/jarvis/papers/shelf'
 import { doorsIn, goesOn, keepTurn, takeFresh, wipeTalk } from '../../lib/jarvis/talk'
 import { DRACO, allowedBy, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
@@ -213,7 +215,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, onForg
       await filler?.over()
       if (mine !== job.current) return null
       if (who !== model && !out.quiet) setNote(`${modelName(who)} answered this one. For ${modelName(model)}, the service in Cloudflare needs its newest code first. The set-up steps say how.`)
-      if (!out.quiet) keep({ said, reply: out.show.join(' '), did: out.did, claude: true, ...(out.sources ? { web: true } : {}) }, allow)
+      if (!out.quiet) keep({ said, reply: out.show.join(' '), did: out.did, claude: true, ...(out.sources ? { web: true } : {}), ...(out.read ? { papers: true } : {}) }, allow)
       return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what JARVIS remembers.']], claude, who, once: model !== p.model && (out.choices || out.reply || /\?[”"]?$/.test(out.show.at(-1) ?? '')) ? model : null }
     } catch (e) {
       if (mine !== job.current) return null
@@ -249,10 +251,13 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, onForg
     let out
     try {
       const { free, learn, model, parts, wit } = now.current.prefs
-      const ctx = { ...now.current.read(), now: new Date(), parts, free, learn, model, wit, ...talk.current, pick }
+      const papers = { ...papersNow(), search: searchPapers }
+      const ctx = { ...now.current.read(), now: new Date(), parts, free, learn, model, wit, papers, ...talk.current, pick }
       const named = free && !pick ? askedByName(said, turns.current.at(-1)?.said) : null
       out = !free ? answer(said, ctx) : named?.words ? await freely(named.words, { ...ctx, choices: null, reply: null }, by, mine, beat, named.model) : await freely(said, ctx, by, mine, beat)
       if (!out || mine !== job.current) return
+      out = await withPapers(out, said, { papers, name: ctx.name, search: searchPapers })
+      if (mine !== job.current) return
       // What it has just told you, it doesn't bring up again by itself.
       if (['heads-up', 'morning'].includes(out.id)) markTold(headsUp(ctx.data, ctx.now, parts), todayKey(ctx.now))
       out = flavour(out, wit)
@@ -437,6 +442,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, onForg
     holder.current.append(canvas)
     const { sphere: kind, colour, free, voice: picked, fill, mute } = now.current.prefs
     setPicked(takeFresh(now.current.read().data))
+    if (now.current.prefs.papers) readShelf()
     if (free || picked === DRACO) warmUp()
     if (free && picked === DRACO && fill && !mute) readyFillers(now.current.read().name)
     sphere.current = createSphere(canvas, target.current, { sphere: kind, colour, still })
@@ -523,7 +529,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, onForg
 
       <div className="jv-stage">
         {panel && (
-          <section ref={list} className="jv-panel" aria-label={panel.title} tabIndex={0} data-testid="jarvis-panel">
+          <section ref={list} className={`jv-panel ${panel.papers ? 'is-papers' : ''}`} aria-label={panel.title} tabIndex={0} data-testid="jarvis-panel">
             {(panel.groups ?? [{ id: 'all', title: panel.title, rows: panel.rows }]).map((g) => (
               <div key={g.id} className={lighting === g.id ? 'is-lit' : ''} data-group={g.id}>
                 <h2>{g.title}</h2>

@@ -29,6 +29,11 @@ const DOORS = {
     on: 'On. Sleep, weight, your health log and workouts are sent when a question needs them.',
     off: 'Off. The planner’s own rules answer about sleep, your health log and workouts, on this device.',
   },
+  freePapers: {
+    title: 'Claude may read your papers',
+    on: 'On. When a question needs them, the few passages that fit best are sent, not the whole paper. They show next to the answer.',
+    off: 'Off. JARVIS shows you the passage that fits best, on this device, and Claude isn’t told what’s in it.',
+  },
   freeWeb: {
     title: 'Claude may search the web',
     on: 'On. For weather, opening hours, news and prices. About 1¢ a search. What it searches for goes out; its sources show under the answer.',
@@ -60,7 +65,7 @@ export function FreeRows({ prefs, status, memory, talks, calendar, onForget, onS
   const spent = useSpent()
   const open = REACH.filter((r) => prefs[r.id]).length
   const everything = open === REACH.length
-  const warning = { freeWeb: status?.web === 'not-found' && !status.talk && 'Not ready: the service in Cloudflare needs its newest code. Part 2 of the set-up steps says how.', freeCalendar: CALENDAR_WHY[calendar] }
+  const warning = { freePapers: !prefs.papers && 'Switch on “Reads your papers” below first, and add some.', freeWeb: status?.web === 'not-found' && !status.talk && 'Not ready: the service in Cloudflare needs its newest code. Part 2 of the set-up steps says how.', freeCalendar: CALENDAR_WHY[calendar] }
   return (
     <>
       <SettingsRow
@@ -84,7 +89,7 @@ export function FreeRows({ prefs, status, memory, talks, calendar, onForget, onS
             <b>Sent to Claude:</b> what you say, the conversation so far, what JARVIS remembers, and the parts of your planner a question needs. Every answer can show you what was given.
           </p>
           <p>
-            <b>Always kept out:</b> the sound of your voice, and your email. Notes, money and health are kept out too, until you switch them on here. Your own words are sent as you say them.
+            <b>Always kept out:</b> the sound of your voice, and your email. Notes, money, health and your papers are kept out too, until you switch them on here. Your own words are sent as you say them.
           </p>
         </div>
         <a href={SETUP} target="_blank" rel="noreferrer">
@@ -114,7 +119,7 @@ export function FreeRows({ prefs, status, memory, talks, calendar, onForget, onS
           <SettingsRow
             title="Everything"
             testId="jarvis-everything"
-            note={everything ? 'On. All of the switches below are on.' : `${open ? `${open} of ${REACH.length} are on.` : 'Off.'} Switches on all of these at once: notes and journal, money, health, the web, Google Calendar, and deleting.`}
+            note={everything ? 'On. All of the switches below are on.' : `${open ? `${open} of ${REACH.length} are on.` : 'Off.'} Switches on all of these at once: notes and journal, money, health, your papers, the web, Google Calendar, and deleting.`}
             control={<Switch on={everything} label="Everything" onChange={(on) => setPrefs(Object.fromEntries(REACH.map((r) => [r.id, on])))} />}
           />
           {REACH.map(({ id }) => (

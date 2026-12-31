@@ -11,6 +11,7 @@ import { allowVoice, isBritish, isHere, isMan, pickVoice, rankVoices, readVoices
 import { canWake, clearWake, isApple, useWakeState } from '../../lib/jarvis/wake'
 import { SettingsGroup, SettingsRow } from '../SettingsCard'
 import { FreeRows, Switch } from './JarvisFree'
+import { PapersRow } from './JarvisPapers'
 import { Pills } from './Pills'
 
 let known = []
@@ -192,6 +193,7 @@ export function JarvisRows({ name = '', memory = [], talks = [], calendar = 'no'
         </SettingsRow>
       )}
       <FreeRows prefs={p} status={status} memory={memory} talks={talks} calendar={calendar} onForget={onForget} onSwitch={switchFree} />
+      <PapersRow on={p.papers} />
       <SettingsRow title="Briefing and wrap-up" testId="jarvis-parts" note="What it tells you. Say “Good morning” or “Wrap up my day”.">
         <div className="look-pills jv-set-parts" role="group" aria-label="What it tells you">
           {PARTS.map(({ id, label }) => {

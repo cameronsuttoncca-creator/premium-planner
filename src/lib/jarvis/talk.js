@@ -1,9 +1,10 @@
 // The conversation, kept on this device so it goes on where it was after his window closes (Step 285), and the notes
 // that are made of it once it's over: a sentence or two on what it was about, and what's worth knowing next time.
 //
-//   turns: [{ said, reply, did, at, claude, web, doors }]
+//   turns: [{ said, reply, did, at, claude, web, papers, doors }]
 //     claude  Claude answered it (the planner's own answers alone aren't worth a note)
 //     web     it was answered from the web: no note is made of what a page said
+//     papers  it was answered from your papers: no note is made of what they say
 //     doors   what was switched on for Claude then. Once one of those is off again, the turn isn't used any more
 //   noted     how many turns have been made into notes; made: the ids of those notes, so they can go too
 
@@ -17,7 +18,7 @@ import { allowed, forget, memoryOf, remember, talksOf } from './memory'
 export const TALK_KEY = 'premium-planner:jarvis-talk'
 const GOES_ON_MS = 12 * 3600_000
 const KEPT = 40
-const DOORS = ['notes', 'money', 'health', 'calendar']
+const DOORS = ['notes', 'money', 'health', 'calendar', 'papers']
 const NONE = { turns: [], noted: 0, made: [], fresh: [] }
 
 export const doorsIn = (allow) => DOORS.filter((d) => allow[d])
@@ -130,7 +131,7 @@ const NOTHING = { summary: '', about: [], facts: [] }
 /** Asks Claude for the notes: { summary, about, facts: [{ text, about, replaces: id }] }. */
 export async function makeNotes({ turns, noted }, { data, allow, ask }) {
   const usable = open(allow)
-  const line = (t) => `They: ${t.said}\nJARVIS: ${t.web ? '(answered from the web)' : t.reply}${t.did?.length ? `\n(Changed in the planner: ${t.did.join('; ')}.)` : ''}`
+  const line = (t) => `They: ${t.said}\nJARVIS: ${t.papers ? '(answered from their papers)' : t.web ? '(answered from the web)' : t.reply}${t.did?.length ? `\n(Changed in the planner: ${t.did.join('; ')}.)` : ''}`
   const [before, fresh] = [turns.slice(0, noted), turns.slice(noted)].map((part) => part.filter(usable))
   if (!fresh.some((t) => t.claude)) return NOTHING
   const known = allowed(memoryOf(data), allow)

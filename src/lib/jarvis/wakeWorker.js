@@ -7,26 +7,13 @@ import melUrl from 'openwakeword-wasm-browser/models/melspectrogram.onnx?url'
 import lookUrl from 'openwakeword-wasm-browser/models/embedding_model.onnx?url'
 import wordUrl from 'openwakeword-wasm-browser/models/hey_jarvis_v0.1.onnx?url'
 import { SURE, createChunker, createSpotter } from './spotter'
+import { readKept } from './keptFiles'
 import { KEPT } from './wakeKept'
 
 const BEHIND = 25 // chunks: a device that can't keep up skips sound instead of falling further back
 
-const FILES = [engineUrl, melUrl, lookUrl, wordUrl].map((f) => new URL(f, self.location.href).href)
-
-/** Read a file from the copy kept on the device, or fetch it once and keep it. */
-async function read(cache, url) {
-  const kept = await cache?.match(url)
-  if (kept) return new Uint8Array(await kept.arrayBuffer())
-  const got = await fetch(url)
-  if (!got.ok) throw new Error(`${got.status} for ${url}`)
-  await cache?.put(url, got.clone()).catch(() => {})
-  return new Uint8Array(await got.arrayBuffer())
-}
-
 async function load() {
-  const cache = await self.caches?.open(KEPT).catch(() => null)
-  const [engine, ...models] = await Promise.all(FILES.map((f) => read(cache, f)))
-  for (const old of (await cache?.keys()) ?? []) if (!FILES.includes(old.url)) await cache.delete(old)
+  const [engine, ...models] = await readKept(KEPT, [engineUrl, melUrl, lookUrl, wordUrl])
   ort.env.wasm.numThreads = 1
   ort.env.wasm.wasmBinary = engine
   const [mel, look, word] = await Promise.all(

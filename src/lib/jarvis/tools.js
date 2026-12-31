@@ -7,7 +7,7 @@
 //                       nothing has happened. When the answer is ready, all of them are made at once, with one Undo
 //
 // More than two changes, moving something that repeats, or deleting (Step 277, only when it's switched on, and into the
-// Trash) waits for a yes; so does money. So does any change after looking at the web, whose pages anyone can write.
+// Trash) waits for a yes; so does money. So does any change after looking at the web or in their papers, which others wrote.
 // Everything besides tasks and events is added in adding.js (Step 287).
 
 import { BILLS_CATEGORY_ID } from '../categories'
@@ -47,6 +47,7 @@ import { asTitle, matching, yesOrNo } from './words'
 const MOST_DAYS = 14
 const MOST_FOUND = 15
 const MOST_LISTED = 150
+const PASSAGES = 5 // of their papers, for one look
 const MOST_DIRECT = 2
 const MOST_TOLD = 4
 const BODY_NUMBERS = [['energy', 'energy', 1, 10], ['effort', 'effort', 1, 10], ['pounds', 'weight', 50, 700], ['run_miles', 'runMiles', 0.01, 200], ['pushups', 'pushups', 0, 1000], ['situps', 'situps', 0, 1000], ['plank_seconds', 'plankSeconds', 0, 10800]]
@@ -93,7 +94,7 @@ const NOT_ALONE = ['spend-fix', 'money-again', 'money-other', 'bill-pay', ...ADD
 const WORKOUT = /\b(work ?outs?|working out|worked out|training|exercis\w+)\b/i
 const isMoney = (id) => COMMANDS.find((c) => c.id === id)?.group === 'Money'
 /** Is this one about something that's switched off, so it stays on the device? */
-export const isPrivate = (id, said, allow) => (!allow.money && isMoney(id)) || (!allow.health && (HEALTH.includes(id) || (id === 'finish' && WORKOUT.test(said))))
+export const isPrivate = (id, said, allow) => (!allow.papers && id === 'papers') || (!allow.money && isMoney(id)) || (!allow.health && (HEALTH.includes(id) || (id === 'finish' && WORKOUT.test(said))))
 const BY_TOOL = ['sleep', 'health-log'] // log_health takes any wording
 const usable = (allow) => COMMANDS.filter((c) => !BY_TOOL.includes(c.id)).filter((c) => PLAIN.includes(c.id) || (allow.health && HEALTH.includes(c.id)) || (allow.money && c.group === 'Money' && !NOT_ALONE.includes(c.id)))
 
@@ -307,14 +308,14 @@ const shape = (properties = {}, required = []) => ({ type: 'object', properties,
  * overheard: said while it kept listening. readGoogle(from, to): what's in Google Calendar, { events, why }.
  * Returns { tools: [{ name, description, input_schema }], run(name, input) → { text, wrong }, fromWeb(), result() }.
  */
-export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false, readGoogle = null, learn = false }) {
+export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false, readGoogle = null, learn = false, papers = null }) {
   const today = todayKey(now)
   let copy = data // the planner with this question's changes in it
   let direct = 0
   const did = [] // what was changed, in words
   const sent = [] // what Claude was given: [what it looked at, the text]
   const out = { offer: null, cook: undefined, go: null, undo: false, quiet: false }
-  let web = false // it has read something on the web for this question
+  let outside = false // it has read the web or their papers for this question, and others may have written those
   // Google's events are looked at like your own, but have no id, so nothing can be tried on them.
   let theirs = []
   let noGoogle = null
@@ -361,10 +362,12 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     did.push(words)
   }
   const oneMore = ({ harmless = false } = {}) => {
-    if (web && !harmless) throw new Problem('After looking at the web, nothing is changed without their yes. For tasks and events use propose_changes, and save_item, save_recipe and save_trip ask by themselves; for anything else, ask them to say it to you by itself.')
+    if (outside && !harmless) throw new Problem('After looking at the web or in their papers, nothing is changed without their yes. For tasks and events use propose_changes, and save_item, save_recipe and save_trip ask by themselves; for anything else, ask them to say it to you by itself.')
     if (direct >= MOST_DIRECT) throw new Problem('That would be a third change at once. Use propose_changes for the rest, so they can say yes first.')
     direct++
   }
+
+  const read = new Map() // mark → the passage of a paper it was given
 
   // What waits for a yes, by which tool: offering the same again takes the place of it. { lines, apply(data) → data }
   const waiting = new Map()
@@ -373,7 +376,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     waiting.set(key, { lines, said, apply })
     return { shown: lines, saved: false, next: 'It waits for their yes. Now ask them in your own words, and stop.' }
   }
-  /** Save one thing: at once, or after a yes when it brings a lot, comes from the web, or is one too many. */
+  /** Save one thing: at once, or after a yes when it brings a lot, comes from the web or their papers, or is one too many. */
   const keep = (kind, input) => {
     const id = given(input.id) ? find(input.id) : null
     if (id && !SAVED_KINDS.includes(id.kind)) throw new Problem('That id is of something else. For tasks and events use change.')
@@ -381,7 +384,7 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     if (id && (kind === 'recipe' || kind === 'trip' || as === 'recipe' || as === 'trip') && kind !== as) throw new Problem(`That is a ${as}.`)
     const how = { id: id?.id ?? null, now, today }
     const done = saveThing(copy, as, input, how)
-    if (web || direct >= MOST_DIRECT || done.more > MOST_DIRECT) return wait(`${as} ${given(input.id) ?? simplify(String(input.name ?? input.about ?? ''))}`, [done.words], (d) => saveThing(d, as, input, how).data)
+    if (outside || direct >= MOST_DIRECT || done.more > MOST_DIRECT) return wait(`${as} ${given(input.id) ?? simplify(String(input.name ?? input.about ?? ''))}`, [done.words], (d) => saveThing(d, as, input, how).data)
     direct++
     make(done.data, done.words)
     const newId = SAVED_KINDS.includes(done.item.kind) || allow.notes ? idOf(done.item.kind, done.item.id) : null
@@ -749,6 +752,29 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
         },
       },
     }),
+    ...(allow.papers &&
+      papers?.list.length > 0 && {
+        read_papers: {
+          label: ({ about, paper }) => `Your papers${paper ? `, ${paper}` : ''}: “${about}”`,
+          description: 'Finds what their papers say: documents they added on this device, like a lease or an insurance policy (your instructions name them). Give the words that the paper itself would use: “at-will employment, termination” finds more than “can they fire me”. You get the closest passages, each with a mark, and they may still not answer it. If they don’t, try once more with other words, and then say that you didn’t find it.',
+          input_schema: shape({ about: text('What to look for, in a few words or a sentence'), paper: text('The name of one paper, to look only in that one') }, ['about']),
+          async run({ about, paper }) {
+            const words = String(about ?? '').trim().slice(0, 500)
+            if (!words) throw new Problem('about is empty.')
+            const which = given(paper) ? matching(String(paper), papers.list) : []
+            if (given(paper) && which.length !== 1) throw new Problem(`Which one? They have: ${papers.list.map((p) => p.name).join(', ')}. Or leave paper out.`)
+            outside = true
+            const found = await papers.search(words, { only: which[0]?.id ?? null, most: PASSAGES })
+            const passages = found.map((p) => {
+              const same = [...read].find(([, r]) => r.text === p.text && r.paper === p.paper && r.page === p.page)?.[0]
+              const mark = same ?? `P${read.size + 1}`
+              read.set(mark, p)
+              return { mark, paper: p.paper, ...(p.page ? { page: p.page } : {}), text: p.text }
+            })
+            return passages.length ? { passages } : { passages: [], note: 'Nothing in them is close to that.' }
+          },
+        },
+      }),
     open_page: {
       label: ({ page }) => `Opening ${page}`,
       description: 'Opens a page of the planner after your answer, and JARVIS closes. Only when they ask to see or go somewhere.',
@@ -875,16 +901,17 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     },
     /** Claude has read web pages for this question. words: what it looked for. */
     fromWeb(words) {
-      web = true
+      outside = true
       sent.push(['Looked up on the web', words])
     },
-    /** What all of it comes to: { did, sent, change, offer, cook, go, undo, quiet }. */
+    /** What all of it comes to: { did, sent, read, change, offer, cook, go, undo, quiet }. */
     result() {
       const changes = changesBetween(data, copy)
       return {
         ...out,
         did,
         sent,
+        read,
         change: changes.length ? { make: (d) => makeChanges(d, changes), back: 'That is all back as it was.' } : null,
         ...(waiting.size && { offer: offered() }),
       }
