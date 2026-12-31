@@ -125,7 +125,7 @@ describe('character', () => {
     expect([hello('proper', NOW, 'Sir'), hello('dry', NOW, 'Sir', takingTurns())]).toEqual(['', 'Good morning, Sir. The day awaits, and so do I.'])
   })
   it('is told to Claude, with where it ends', () => {
-    const rules = (wit) => rulesFor({ now: NOW, name: 'Sir', allow: {}, memory: [], wit })
+    const rules = (wit) => rulesFor({ now: NOW, name: 'Sir', allow: {}, wit })
     expect(rules('proper')).not.toContain('Who you are')
     for (const wit of ['dry', 'cheeky']) expect(rules(wit)).toMatch(/Who you are[^]*never touches bad news/)
     expect(characterFor('nonsense')).toBe('')

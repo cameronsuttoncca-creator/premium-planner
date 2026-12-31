@@ -51,6 +51,7 @@ const KEYS = {
   trash: never,
   fromClaude: never,
   jarvisMemory: (x) => low(x.text),
+  jarvisTalks: (x) => low(x.date, x.text),
   "fromClaude[].undo.tasks": never,
   "fromClaude[].undo.events": never,
   "trash[].items": never,

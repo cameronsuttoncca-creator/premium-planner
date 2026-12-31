@@ -272,7 +272,7 @@ describe('full access (Step 277), each part with its own switch', () => {
     expect(d.result().sent).toContainEqual(['Looked up on the web', 'weather friday'])
   })
   it('writes the rules for what’s on', () => {
-    const rules = (allow) => rulesFor({ now: NOW, name: '', allow, memory: [] })
+    const rules = (allow) => rulesFor({ now: NOW, name: '', allow })
     expect(rules(OFF)).toMatch(/can't search the web[^]*can't delete[^]*Not in what you can see: their notes and journal, events that are only in Google Calendar and their email/)
     expect(rules(ALL)).toMatch(/web_search[^]*delete: true[^]*Not in what you can see: their email\./)
   })
@@ -369,12 +369,11 @@ describe('a question to Claude', () => {
 })
 
 describe('the small parts', () => {
-  it('writes the rules without anything personal but the name and what to remember', () => {
-    const rules = rulesFor({ now: NOW, name: 'Sir', allow: OFF, memory: [{ text: 'Hates early mornings' }] })
+  it('writes the rules without anything personal but the name', () => {
+    const rules = rulesFor({ now: NOW, name: 'Sir', allow: OFF })
     expect(rules).toContain('Wednesday, March 3, 2027')
-    expect(rules).toContain('Hates early mornings')
     expect(rules).toContain('Money and Health are switched off')
-    expect(rulesFor({ now: NOW, name: '', allow: ON, memory: [] })).not.toMatch(/switched off/)
+    expect(rulesFor({ now: NOW, name: '', allow: ON })).not.toMatch(/switched off/)
   })
   it('sends the last twelve turns, with what was changed', () => {
     const turns = Array.from({ length: 15 }, (_, i) => ({ said: `s${i}`, reply: `r${i}`, did: i === 14 ? ['Moved it'] : [] }))

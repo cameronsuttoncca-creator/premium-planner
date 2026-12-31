@@ -14579,7 +14579,84 @@ const talkingFreely = async (claude, work, options = {}) => {
     },
   })
 }
-const FREE = { free: true, voice: 'cloud:draco' }
+const FREE = { free: true, voice: 'cloud:draco', learn: false } // (learn: a question of its own after each conversation, Step 285)
+
+await step('JARVIS (Step 285): a conversation goes on after his window closes and after a reload, a note is made of it, and all of it can be seen and forgotten', async () => {
+  await Promise.all(
+    [{ name: 'computer' }, { name: 'phone', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }].map(({ name, ...size }) =>
+      talkingFreely(
+        (q) => {
+          if (q.tools[0].name === 'write_notes') return useTool('write_notes', { summary: 'You planned the spring trip and chose Lisbon over Porto. The dates are still open.', facts: [{ fact: 'Your sister is called Dana.' }] })
+          const said = q.messages.at(-1).content
+          if (/^Where were we/.test(said)) return claudeSays('Choosing a city for your trip, and leaning toward Lisbon.')
+          return claudeSays(/surprise/.test(said) ? 'Your secret is safe with me.' : 'Lisbon, I would say, for the light.')
+        },
+        async ({ p, jarvis, is, type, gone, wake, cloud }) => {
+          const kept = async () => (await planOf(p)) && JSON.parse(await planOf(p))
+          const noted = () => cloud.asked.filter((q) => q.tools[0].name === 'write_notes')
+          await wake()
+          await is('ready')
+          await type('Lisbon or Porto for the trip with my sister Dana?')
+          await jarvis.getByText('Lisbon, I would say, for the light.').waitFor()
+          await is('ready')
+          await p.keyboard.press('Escape')
+          await gone()
+          // Straight back: it goes on.
+          await p.reload()
+          await wake()
+          await is('ready')
+          assert.equal(noted().length, 0, 'not while it may still go on')
+          await jarvis.getByRole('button', { name: 'Where were we?' }).click()
+          await jarvis.getByText('leaning toward Lisbon').waitFor()
+          assert.match(cloud.asked.at(-1).messages[0].content, /^Lisbon or Porto.*\n\n\(Said on Wednesday, March 3, 2027, at 10:00 AM\.\)$/)
+          await is('ready')
+          await p.keyboard.press('Escape')
+          await gone()
+          // Over: the note is made by itself.
+          for (let i = 0; i < 60 && !(await kept()).jarvisTalks; i++) await p.waitForTimeout(400)
+          const data = await kept()
+          assert.deepEqual([data.jarvisTalks.map((t) => [t.date, t.text]), data.jarvisMemory.map((m) => [m.text, m.learned])], [[['2027-03-03', 'You planned the spring trip and chose Lisbon over Porto. The dates are still open.']], [['Your sister is called Dana.', true]]])
+          assert.equal(noted()[0].model, 'claude-haiku-5-5')
+          await wake()
+          await is('ready')
+          await jarvis.getByTestId('jarvis-picked').getByText('From last time, I noted: “Your sister is called Dana”.').waitFor()
+          await p.screenshot({ path: `${OUT}/285-${name}-back.png` })
+          await type('What do you know about me?')
+          await jarvis.getByTestId('jarvis-panel').getByText('Your sister is called Dana.').waitFor()
+          await is('ready')
+          await p.screenshot({ path: `${OUT}/285-${name}-known.png` })
+          await type('Help me plan a surprise for Dana')
+          await jarvis.getByText('Your secret is safe with me.').waitFor()
+          assert.match(cloud.asked.at(-1).messages.at(-1).content, /What you remember\.[^]*Dana[^]*chose Lisbon/)
+          await is('ready')
+          if (name === 'computer') {
+            // Nothing is kept of this one, not even what was already noted of it.
+            await type('Forget this conversation')
+            await jarvis.getByText('I keep nothing of this conversation.').waitFor()
+            await is('ready')
+            const after = await kept()
+            assert.deepEqual([after.jarvisTalks, after.jarvisMemory], [undefined, undefined])
+            assert.equal(await p.evaluate(() => localStorage.getItem('premium-planner:jarvis-talk')), null)
+            return
+          }
+          await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+          await gone()
+          const row = (id) => p.getByTestId(`jarvis-${id}`)
+          await row('memory').getByText('Picked up').waitFor()
+          await row('talks').scrollIntoViewIfNeeded()
+          await p.screenshot({ path: `${OUT}/285-${name}-settings.png` })
+          await row('memory').getByRole('button', { name: 'Forget: Your sister is called Dana.' }).click()
+          await row('memory').getByText('Nothing yet').waitFor()
+          await row('talks').getByRole('button', { name: /^Forget: You planned/ }).click()
+          await row('learn').getByRole('switch').click()
+          await row('learn').getByText('Each conversation is forgotten').waitFor()
+          assert.equal(await p.evaluate(() => localStorage.getItem('premium-planner:jarvis-talk')), null)
+        },
+        { ...size, jarvis: { ...FREE, learn: true } },
+      ),
+    ),
+  )
+})
 
 await step('JARVIS (Step 279): Claude gets the days a question is about at once, “One moment” fills a long wait, and the first sentence’s voice isn’t held up by the rest', async () => {
   await talkingFreely(
