@@ -2519,7 +2519,10 @@ await step('Planner (Step 76): tabs Hours · Week · Month; category chips and c
   assert.match(await panel.getByTestId('day-panel-anytime').textContent(), /Any time/)
   assert.match(await panel.getByTestId('day-panel-timed').textContent(), /With a time/)
   // Long names wrap instead of being cut off with "…", unless the day is too full for that (Step 231).
+  // (In a taller window: at the end of a month, everything above can be on one crowded day.)
+  await page.setViewportSize({ width: 1280, height: 1300 })
   assert.equal(await page.locator('.month-cell:not(.is-tight) .month-chip .plan-text').first().evaluate((el) => getComputedStyle(el).whiteSpace), 'normal')
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 // ---------- Times & duration ----------
@@ -3052,7 +3055,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 59)
+  assert.equal((await stored()).version, 60)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10251,7 +10254,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 59)
+  assert.equal((await stored()).version, 60)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10546,7 +10549,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 59)
+  assert.equal(saved.version, 60)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10623,7 +10626,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 59)
+  assert.equal(saved.version, 60)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
