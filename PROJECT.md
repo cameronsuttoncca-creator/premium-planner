@@ -1255,6 +1255,20 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 22. *(built Dec 6, 2026 as Step 46)* **Customisable desktop Dashboard:** on a computer, hide tiles you don't want, move tiles around and resize them.
 23. **Transactions list** *(built Dec 6, 2026 as Step 45)*: on a phone and a computer, see the actual transactions (the ones the Budget already reads from the spreadsheet's Transactions tab or a CSV import) as a list, not only as category totals. Note: today the app doesn't keep each transaction's notes or account, so showing those would need a change.
 
+*Added by Cameron on Dec 31, 2026 (to discuss; nothing here is approved or scheduled). Most would be separate tools rather than pages in the planner:*
+
+24. **Android companion app:** an installed app beside the web planner, with home-screen widgets, quick spending entry, a Share button and health data.
+25. **Year book and film:** a year of the planner as a print-ready book and a short narrated film.
+26. **Credential navigator:** a route map for a long credential application: what can start now, what waits on something else, what expires. A separate tool; the checklist inside the planner stays denied (item 18).
+27. **Career radar:** checks job listings, removes poor matches, and drafts a tailored resume for the best ones. Never applies by itself.
+28. **Travel intelligence desk:** watches prices, weather and crowds for wished-for trips, and speaks up when it's a good time to book.
+29. **Second brain with real recall:** one private search over documents, notes and books that finds things by meaning.
+30. **Course studio:** turns a book, manual or topic into a full course. Stands alone; Learning stays out of the planner.
+31. **Mailbox excavator:** sorts old email and pulls out a history of trips, purchases and accounts. Nothing is changed without approval.
+32. **Drive librarian:** a regular review of Google Drive for duplicates, leftovers and misplaced files.
+33. **Shift and life scheduler:** a suggested week around work, sleep, study, training and free time.
+34. **Voice assistant that stays home:** a speaker that answers from the planner and turns speech into text on the device itself. Needs hardware.
+
 *Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (No live bank connection: see D305.)
 
 **Denied (Dec 30, 2026):** a live bank connection (D305).
