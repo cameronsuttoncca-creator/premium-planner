@@ -47,8 +47,8 @@ const NUDGE_NOTES = {
   aloud: `A small card, said out loud from 7 AM to 10 PM, while the planner is open: ${BRINGS_UP} Bills and sleep are said without the details. Each thing comes up once on each device.`,
 }
 
-/** calendar: whether Google Calendar can be read (calendarReach). memory: what JARVIS was asked to remember. onForget(ids) takes some of it away. */
-export function JarvisRows({ name = '', memory = [], calendar = 'no', onForget }) {
+/** calendar: whether Google Calendar can be read (calendarReach). memory, talks: what JARVIS remembers (memory.js). onForget(ids) takes some of it away. */
+export function JarvisRows({ name = '', memory = [], talks = [], calendar = 'no', onForget }) {
   const p = useJarvisPrefs()
   const draco = p.voice === DRACO
   // What's ready in Cloudflare. Only looked up when something here uses it.
@@ -191,7 +191,7 @@ export function JarvisRows({ name = '', memory = [], calendar = 'no', onForget }
           )}
         </SettingsRow>
       )}
-      <FreeRows prefs={p} status={status} memory={memory} calendar={calendar} onForget={onForget} onSwitch={switchFree} />
+      <FreeRows prefs={p} status={status} memory={memory} talks={talks} calendar={calendar} onForget={onForget} onSwitch={switchFree} />
       <SettingsRow title="Briefing and wrap-up" testId="jarvis-parts" note="What it tells you. Say “Good morning” or “Wrap up my day”.">
         <div className="look-pills jv-set-parts" role="group" aria-label="What it tells you">
           {PARTS.map(({ id, label }) => {

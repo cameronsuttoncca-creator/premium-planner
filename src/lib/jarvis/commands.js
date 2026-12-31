@@ -28,6 +28,7 @@ import { LIFE } from './life'
 import { MODEL } from './models'
 import { MONEY } from './money'
 import { quiet, sayDay, whatsNext } from './next'
+import { RECALL } from './memory'
 import { HEADS_UP } from './nudges'
 import { PLAN } from './plan'
 import { unsureDay } from './when'
@@ -106,6 +107,7 @@ export const COMMANDS = [
     hear: (t) => (/^(undo( (that|it|this|the last (one|change)))?|take (that|it) back|put (that|it|them) back|change (it|that|them) back)$/.test(t) ? {} : null),
     run: (_, { last }) => (last ? { say: ['As you were.', last.back, ...(last.part ? ['Some of it was changed since, so I left that alone.'] : [])], undo: true, it: null } : { say: ['There is nothing of mine to undo.'] }),
   },
+  ...RECALL,
   HEADS_UP,
   CHARACTER,
   MODEL,

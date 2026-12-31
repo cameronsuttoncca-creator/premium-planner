@@ -3,7 +3,7 @@
 
 import { fasterPace, withOldStudies } from './airforce'
 import { normalizeFromClaude } from './claudeNotes'
-import { normalizeMemory } from './jarvis/memory'
+import { normalizeMemory, normalizeTalks } from './jarvis/memory'
 import { normalizeReminders } from './reminders'
 import { normalizeTrash } from './trash'
 import { DARK_FROM, DARK_UNTIL, DEFAULT_LOOK, LOOKS, clockTime } from './look'
@@ -80,7 +80,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 57 = nothing of its own. A page since removed (Step 278) used it, and saved data must never go back a number.
 // 58 = a book's genre and length, and the ones you don't want suggested (books.items[].genre, pages, skip, Step 282).
 // 59 = closing a month: your answers, your bank's balances and the month as it was (budget.closes, Step 284).
-export const SCHEMA_VERSION = 59
+// 60 = what JARVIS picked up by himself, and what you talked about (jarvisMemory[].learned and about, jarvisTalks, Step 285).
+export const SCHEMA_VERSION = 60
 
 export function emptyData() {
   return {
@@ -179,6 +180,7 @@ export function normalizeData(raw) {
   const moneyVault = normalizeVault(raw.moneyVault)
   const fromClaude = normalizeFromClaude(raw.fromClaude, calendar)
   const jarvisMemory = normalizeMemory(raw.jarvisMemory)
+  const jarvisTalks = normalizeTalks(raw.jarvisTalks)
 
   return {
     version: SCHEMA_VERSION,
@@ -245,6 +247,7 @@ export function normalizeData(raw) {
     ...(moneyVault ? { moneyVault } : {}),
     ...(fromClaude ? { fromClaude } : {}),
     ...(jarvisMemory ? { jarvisMemory } : {}),
+    ...(jarvisTalks ? { jarvisTalks } : {}),
     // Step 214: only there when something is in it.
     ...(trash.length ? { trash } : {}),
   }

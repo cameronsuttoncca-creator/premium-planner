@@ -13,6 +13,7 @@ import { fillPause, readyFillers } from '../../lib/jarvis/filler'
 import { retell, route, think } from '../../lib/jarvis/mind'
 import { askedByName, modelName, modelOf } from '../../lib/jarvis/models'
 import { headsUp, markTold } from '../../lib/jarvis/nudges'
+import { doorsIn, goesOn, keepTurn, takeFresh, wipeTalk } from '../../lib/jarvis/talk'
 import { DRACO, allowedBy, setPrefs, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { createSphere } from '../../lib/jarvis/sphere'
@@ -40,7 +41,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]
  * start: something to answer as soon as it wakes ("Good morning", from the morning reminder), or null.
  * byVoice: woken by "Hey Jarvis" (Step 273), so it listens at once.
  */
-export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start = null, byVoice = false }) {
+export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, onForget, start = null, byVoice = false }) {
   const prefs = useJarvisPrefs()
   const wakeState = useWakeState()
   const [still] = useState(stillHere)
@@ -55,14 +56,16 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const [greeting] = useState(() => hello(prefs.wit, new Date(), read().name))
   const [typed, setTyped] = useState('')
   const [waiting, setWaiting] = useState(null) // `start`, when the browser wants a tap before it may speak
-  const [suggestions] = useState(() => { const all = tryNow(new Date().getHours()); return prefs.free ? [...all.slice(0, 2), ...TRY_FREELY] : all })
+  const [before] = useState(() => (prefs.free && prefs.learn ? goesOn(allowedBy(prefs)) : [])) // the conversation it goes on with
+  const [suggestions] = useState(() => { const all = tryNow(new Date().getHours()); return prefs.free ? [...(before.length ? ['Where were we?'] : []), ...all.slice(0, 2), ...TRY_FREELY] : all })
   const [took, setTook] = useState('') // how long the last answer took, for "What Claude was given"
   const [note, setNote] = useState('') // why it isn't Claude, or Draco, just now
 
   const box = useRef(null)
   const list = useRef(null)
   const talk = useRef({}) // what the last answer asked, and what "it" and "next" mean: { choices, reply, it, cook, silent, hidden }
-  const turns = useRef([]) // what Claude is told of the conversation so far: [{ said, reply, did }]
+  const turns = useRef([...before]) // what Claude is told of the conversation so far: [{ said, reply, did, at }]
+  const [picked, setPicked] = useState([]) // what it learned from the last one
   const told = useRef(null) // the last reason Draco couldn't be heard
   const asking = useRef(null) // stops a question to Claude
   const last = useRef(null) // the last answer, for saying it again
@@ -74,9 +77,9 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
   const ears = useRef(null) // what's being heard
   const job = useRef(0) // goes up when something new starts, so what was going on knows to stop
   const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
-  const now = useRef({ prefs, read, onGo, onSearch, onClose, onChange, onUndo, start, byVoice })
+  const now = useRef({ prefs, read, onGo, onSearch, onClose, onChange, onUndo, onForget, start, byVoice })
   useEffect(() => {
-    now.current = { prefs, read, onGo, onSearch, onClose, onChange, onUndo, start, byVoice }
+    now.current = { prefs, read, onGo, onSearch, onClose, onChange, onUndo, onForget, start, byVoice }
   })
 
   const become = useCallback((next) => {
@@ -167,6 +170,13 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (mine === job.current) hear(on, 'again')
   }
 
+  /** One more turn, also for after his window closes. */
+  const keep = (turn, allow) => {
+    const t = { ...turn, at: Date.now(), doors: doorsIn(allow) }
+    turns.current.push(t)
+    if (now.current.prefs.learn) keepTurn(t)
+  }
+
   /**
    * With "Talk freely" on: the planner's rules first, for what's quick or stays private, and else Claude. When Claude
    * can't be reached, the rules' own answer. Null when something else took over.
@@ -178,7 +188,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     // Asked for by name, it's Claude who answers, unless it's about something Claude isn't told.
     if (named ? ruled.hidden : ruled.here) {
       const reply = retell(said, ctx, allow, ruled)
-      if (reply) turns.current.push({ said, reply })
+      if (reply) keep({ said, reply }, allow)
       await beat
       return { ...ruled.out, hidden: ruled.hidden }
     }
@@ -203,8 +213,8 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
       await filler?.over()
       if (mine !== job.current) return null
       if (who !== model && !out.quiet) setNote(`${modelName(who)} answered this one. For ${modelName(model)}, the service in Cloudflare needs its newest code first. The set-up steps say how.`)
-      if (!out.quiet) turns.current.push({ said, reply: out.show.join(' '), did: out.did })
-      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what you asked JARVIS to remember.']], claude, who, once: model !== p.model && (out.choices || out.reply || /\?[”"]?$/.test(out.show.at(-1) ?? '')) ? model : null }
+      if (!out.quiet) keep({ said, reply: out.show.join(' '), did: out.did, claude: true, ...(out.sources ? { web: true } : {}) }, allow)
+      return { ...out, sent: [['What you said', said], ...out.sent, ['With every question', 'The time, the conversation so far, and what JARVIS remembers.']], claude, who, once: model !== p.model && (out.choices || out.reply || /\?[”"]?$/.test(out.show.at(-1) ?? '')) ? model : null }
     } catch (e) {
       if (mine !== job.current) return null
       if (!(e instanceof CloudFault)) console.error(e)
@@ -238,8 +248,8 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     if (mine !== job.current) return
     let out
     try {
-      const { free, model, parts, wit } = now.current.prefs
-      const ctx = { ...now.current.read(), now: new Date(), parts, free, model, wit, ...talk.current, pick }
+      const { free, learn, model, parts, wit } = now.current.prefs
+      const ctx = { ...now.current.read(), now: new Date(), parts, free, learn, model, wit, ...talk.current, pick }
       const named = free && !pick ? askedByName(said, turns.current.at(-1)?.said) : null
       out = !free ? answer(said, ctx) : named?.words ? await freely(named.words, { ...ctx, choices: null, reply: null }, by, mine, beat, named.model) : await freely(said, ctx, by, mine, beat)
       if (!out || mine !== job.current) return
@@ -266,6 +276,11 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     talk.current = { silent, choices: out.choices ?? null, reply: out.reply ?? null, it: out.it === undefined ? it : out.it, cook: out.cook === undefined ? cook : out.cook, hidden: Boolean(out.hidden), once: out.once ?? null }
     if (out.model) setPrefs({ model: out.model })
     if (out.set) setPrefs(out.set)
+    if (out.wipe) {
+      turns.current = []
+      const made = wipeTalk()
+      if (made.length) now.current.onForget(made)
+    }
     if (out.undo) now.current.onUndo()
     sound('ok')
     setShown(out)
@@ -421,6 +436,7 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
     const canvas = document.createElement('canvas')
     holder.current.append(canvas)
     const { sphere: kind, colour, free, voice: picked, fill, mute } = now.current.prefs
+    setPicked(takeFresh(now.current.read().data))
     if (free || picked === DRACO) warmUp()
     if (free && picked === DRACO && fill && !mute) readyFillers(now.current.read().name)
     sphere.current = createSphere(canvas, target.current, { sphere: kind, colour, still })
@@ -629,6 +645,11 @@ export function Jarvis({ read, onGo, onSearch, onClose, onChange, onUndo, start 
           </details>
         )}
         {phase === 'ready' && !words.length && !askEars && !problem && !waiting && greeting && <p className="jv-hello">{greeting}</p>}
+        {phase === 'ready' && !words.length && !askEars && !problem && !waiting && picked.length > 0 && (
+          <p className="jv-note" data-testid="jarvis-picked">
+            From last time, I noted: {picked.map((t) => `“${t.replace(/[.]$/, '')}”`).join(', ')}. “What do you know about me?” shows it all.
+          </p>
+        )}
         {phase === 'ready' && !words.length && !askEars && !problem && !waiting && (
           <div className="jv-choices" data-testid="jarvis-try">
             {suggestions.map((t) => (

@@ -36,7 +36,7 @@ import { logBody, runTime } from './body'
 import { changesBetween, makeChanges } from './changes'
 import { COMMANDS, answer, findPage } from './commands'
 import { filled, readHealth, readMoney, readNotes, readSpending, tripFor, wrongDays } from './details'
-import { forget, memoryOf, remember } from './memory'
+import { allowed, forget, lookBack, memoryOf, remember, talksOf } from './memory'
 import { sayDay, sayTime } from './next'
 import { asTitle, matching, yesOrNo } from './words'
 
@@ -218,7 +218,7 @@ const shape = (properties = {}, required = []) => ({ type: 'object', properties,
  * overheard: said while it kept listening. readGoogle(from, to): what's in Google Calendar, { events, why }.
  * Returns { tools: [{ name, description, input_schema }], run(name, input) → { text, wrong }, fromWeb(), result() }.
  */
-export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false, readGoogle = null }) {
+export function makeDesk({ data, now, places = [], last = null, allow = {}, overheard = false, readGoogle = null, learn = false }) {
   const today = todayKey(now)
   let copy = data // the planner with this question's changes in it
   let direct = 0
@@ -579,27 +579,40 @@ export function makeDesk({ data, now, places = [], last = null, allow = {}, over
     remember: {
       label: () => 'Something to remember',
       description: 'Keeps one short fact or wish they asked you to remember. You get it with every later question. Only when they ask, or say yes to your offer. Never passwords, card numbers or anything else that should stay secret.',
-      input_schema: shape({ fact: text() }, ['fact']),
-      run({ fact }) {
+      input_schema: shape({ fact: text(), about: { type: 'array', items: { type: 'string', enum: ['money', 'health'] }, description: 'If it touches either of these' } }, ['fact']),
+      run({ fact, about }) {
         const f = String(fact ?? '').trim()
         if (!f) throw new Problem('fact is empty.')
         oneMore()
-        make(remember(copy, f, now), `Will remember: ${f}`)
+        make(remember(copy, f, now, { about }), `Will remember: ${f}`)
         return { remembered: f }
       },
     },
     forget: {
       label: () => 'Something to forget',
-      description: 'Takes one thing off what you were asked to remember.',
+      description: 'Takes one thing you remember away: a fact, or the note of an earlier conversation. Only when they ask.',
       input_schema: shape({ fact: text('Its words, as you were given them') }, ['fact']),
       run({ fact }) {
-        const found = matching(String(fact ?? ''), memoryOf(copy), (m) => m.text)
-        if (found.length !== 1) throw new Problem('That doesn’t match exactly one of the things you remember.')
+        const all = [...allowed(memoryOf(copy), allow), ...(learn ? allowed(talksOf(copy), allow) : [])]
+        const found = matching(String(fact ?? ''), all, (m) => m.text)
+        if (found.length !== 1) throw new Problem(found.length ? `That could be any of these: ${found.slice(0, 5).map((m) => m.text).join(' / ')}. Give the whole text of the one they mean.` : 'Nothing you remember matches that.')
         oneMore()
         make(forget(copy, [found[0].id]), `Forgot: ${found[0].text}`)
         return { forgotten: found[0].text }
       },
     },
+    ...(learn && {
+      look_back: {
+        label: ({ about, from }) => `Earlier conversations${about ? ` about “${about}”` : from ? ` from ${from}` : ''}`,
+        description: 'Finds your notes of earlier conversations with them, by a word or two or by day. For “what did we decide about …?” or “what did we talk about on Tuesday?”.',
+        input_schema: shape({ about: text('One to three words'), from: text('A day, like 2027-03-05'), to: text('A day') }),
+        run({ about, from, to }) {
+          for (const d of [from, to]) if (given(d) && !isValidDateKey(d)) throw new Problem('from and to must be real dates, like 2027-03-05.')
+          const { found, more } = lookBack(copy, { about: String(about ?? ''), from: given(from), to: given(to) }, allow)
+          return found.length ? { conversations: found, ...(more ? { more_not_shown: more } : {}) } : { conversations: [], note: 'You have no note of that.' }
+        },
+      },
+    }),
     ...(overheard && {
       stay_quiet: {
         label: () => 'Nothing',

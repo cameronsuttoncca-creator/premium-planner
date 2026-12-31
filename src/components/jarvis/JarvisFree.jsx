@@ -1,10 +1,12 @@
 // Settings → JARVIS, the part about talking freely (Step 274): the switch, what Claude may know, what it cost,
 // and what JARVIS was asked to remember.
 
+import { useState } from 'react'
 import { WHY, useSpent } from '../../lib/jarvis/cloud'
 import { MODELS } from '../../lib/jarvis/models'
 import { REACH, setPrefs } from '../../lib/jarvis/prefs'
-import { timeAgo } from '../../lib/dates'
+import { wipeTalk } from '../../lib/jarvis/talk'
+import { fromDateKey, timeAgo } from '../../lib/dates'
 import { SettingsRow } from '../SettingsCard'
 import { Pills } from './Pills'
 
@@ -54,7 +56,7 @@ const cents = (n) => (n < 0.005 ? 'under 1¢' : n < 0.995 ? `${Math.round(n * 10
 const dollars = (n) => (n < 0.01 ? 'Less than 1¢' : `About ${cents(n)}`)
 
 /** calendar: see JarvisRows. status: what's ready in Cloudflare (readStatus), or null while that isn't known. onSwitch(on): the main switch. */
-export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }) {
+export function FreeRows({ prefs, status, memory, talks, calendar, onForget, onSwitch }) {
   const spent = useSpent()
   const open = REACH.filter((r) => prefs[r.id]).length
   const everything = open === REACH.length
@@ -79,7 +81,7 @@ export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }
         {/* (Not lists: in the Heirloom, the settings themselves are the list that is shortened to fit the page.) */}
         <div className="jv-set-sent">
           <p>
-            <b>Sent to Claude:</b> what you say, the conversation so far, what you asked JARVIS to remember, and the parts of your planner a question needs. Every answer can show you what was given.
+            <b>Sent to Claude:</b> what you say, the conversation so far, what JARVIS remembers, and the parts of your planner a question needs. Every answer can show you what was given.
           </p>
           <p>
             <b>Always kept out:</b> the sound of your voice, and your email. Notes, money and health are kept out too, until you switch them on here. Your own words are sent as you say them.
@@ -126,35 +128,72 @@ export function FreeRows({ prefs, status, memory, calendar, onForget, onSwitch }
           <SettingsRow title="Cost this month" testId="jarvis-cost" note={spent.asks ? `${dollars(spent.cost)} on this device${spent.sonnet ? ` (Haiku ${cents(spent.cost - spent.sonnet)}, Sonnet ${cents(spent.sonnet)})` : ''}, worked out from what Claude read and wrote. The Claude Console has the exact bill.` : 'Nothing yet on this device.'} />
         </>
       )}
-      {(prefs.free || memory.length > 0) && (
+      {prefs.free && (
         <SettingsRow
-          title="What JARVIS remembers"
-          testId="jarvis-memory"
-          note={memory.length ? 'On all your devices. Claude gets this list with every question.' : 'Nothing yet. Say “Remember that …”.'}
-          control={
-            memory.length > 1 && (
-              <button type="button" className="button button-ghost button-small" onClick={() => onForget(memory.map((m) => m.id))}>
-                Forget all
-              </button>
-            )
+          title="Remembers your conversations"
+          testId="jarvis-learn"
+          note={
+            prefs.learn
+              ? 'On. A conversation goes on where it was for 12 hours, on this device. When it’s over, Haiku makes a short note of it, and picks up what’s worth knowing about you. That costs a small part of a cent. Say “forget this conversation” to keep nothing of one.'
+              : 'Off. Each conversation is forgotten when his window closes. JARVIS only remembers what you ask him to.'
           }
-        >
-          {memory.length > 0 && (
-            <div className="jv-set-memory" role="list">
-              {memory.map((m) => (
-                <p key={m.id} role="listitem">
-                  <span>
-                    {m.text} <small>{m.createdAt && timeAgo(m.createdAt, new Date())}</small>
-                  </span>
-                  <button type="button" className="button button-ghost button-small" aria-label={`Forget: ${m.text}`} onClick={() => onForget([m.id])}>
-                    Forget
-                  </button>
-                </p>
-              ))}
-            </div>
-          )}
-        </SettingsRow>
+          control={
+            <Switch
+              on={prefs.learn}
+              label="Remembers your conversations"
+              onChange={(learn) => {
+                if (!learn) wipeTalk()
+                setPrefs({ learn })
+              }}
+            />
+          }
+        />
       )}
+      {(prefs.free || memory.length > 0) && (
+        <Kept title="What JARVIS remembers" testId="jarvis-memory" note={memory.length ? 'On all your devices. Claude gets this list with every question, without what’s about money or health while that is off.' : 'Nothing yet. Say “Remember that …”.'} items={[...memory].reverse()} detail={(m) => `${m.learned ? 'Picked up' : 'You asked'}${m.createdAt ? `, ${timeAgo(m.createdAt, new Date())}` : ''}`} onForget={onForget} />
+      )}
+      {talks.length > 0 && <Kept title="Past conversations" testId="jarvis-talks" note="Short notes, on all your devices. Claude gets the last few with a question, and can look for older ones." items={[...talks].reverse()} detail={(t) => fromDateKey(t.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} onForget={onForget} />}
     </>
+  )
+}
+
+const SHOWN = 5
+/** A list of what's remembered, the newest first, each with a way to take it off. */
+function Kept({ title, testId, note, items, detail, onForget }) {
+  const [all, setAll] = useState(false)
+  const [sure, setSure] = useState(false)
+  return (
+    <SettingsRow
+      title={title}
+      testId={testId}
+      note={note}
+      control={
+        items.length > 1 && (
+          <button type="button" className={`button button-small ${sure ? 'button-danger' : 'button-ghost'}`} onBlur={() => setSure(false)} onClick={() => (sure ? (setSure(false), onForget(items.map((m) => m.id))) : setSure(true))}>
+            {sure ? `Forget all ${items.length}?` : 'Forget all'}
+          </button>
+        )
+      }
+    >
+      {items.length > 0 && (
+        <div className="jv-set-memory" role="list">
+          {(all ? items : items.slice(0, SHOWN)).map((m) => (
+            <p key={m.id} role="listitem">
+              <span>
+                {m.text} <small>{detail(m)}</small>
+              </span>
+              <button type="button" className="button button-ghost button-small" aria-label={`Forget: ${m.text}`} onClick={() => onForget([m.id])}>
+                Forget
+              </button>
+            </p>
+          ))}
+        </div>
+      )}
+      {items.length > SHOWN && (
+        <button type="button" className="button button-ghost button-small" onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show all ${items.length}`}
+        </button>
+      )}
+    </SettingsRow>
   )
 }

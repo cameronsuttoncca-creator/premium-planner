@@ -2519,7 +2519,10 @@ await step('Planner (Step 76): tabs Hours · Week · Month; category chips and c
   assert.match(await panel.getByTestId('day-panel-anytime').textContent(), /Any time/)
   assert.match(await panel.getByTestId('day-panel-timed').textContent(), /With a time/)
   // Long names wrap instead of being cut off with "…", unless the day is too full for that (Step 231).
+  // (In a taller window: at the end of a month, everything above can be on one crowded day.)
+  await page.setViewportSize({ width: 1280, height: 1300 })
   assert.equal(await page.locator('.month-cell:not(.is-tight) .month-chip .plan-text').first().evaluate((el) => getComputedStyle(el).whiteSpace), 'normal')
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 // ---------- Times & duration ----------
@@ -3052,7 +3055,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 59)
+  assert.equal((await stored()).version, 60)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10251,7 +10254,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 59)
+  assert.equal((await stored()).version, 60)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10546,7 +10549,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 59)
+  assert.equal(saved.version, 60)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10623,7 +10626,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 59)
+  assert.equal(saved.version, 60)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -14579,7 +14582,84 @@ const talkingFreely = async (claude, work, options = {}) => {
     },
   })
 }
-const FREE = { free: true, voice: 'cloud:draco' }
+const FREE = { free: true, voice: 'cloud:draco', learn: false } // (learn: a question of its own after each conversation, Step 285)
+
+await step('JARVIS (Step 285): a conversation goes on after his window closes and after a reload, a note is made of it, and all of it can be seen and forgotten', async () => {
+  await Promise.all(
+    [{ name: 'computer' }, { name: 'phone', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }].map(({ name, ...size }) =>
+      talkingFreely(
+        (q) => {
+          if (q.tools[0].name === 'write_notes') return useTool('write_notes', { summary: 'You planned the spring trip and chose Lisbon over Porto. The dates are still open.', facts: [{ fact: 'Your sister is called Dana.' }] })
+          const said = q.messages.at(-1).content
+          if (/^Where were we/.test(said)) return claudeSays('Choosing a city for your trip, and leaning toward Lisbon.')
+          return claudeSays(/surprise/.test(said) ? 'Your secret is safe with me.' : 'Lisbon, I would say, for the light.')
+        },
+        async ({ p, jarvis, is, type, gone, wake, cloud }) => {
+          const kept = async () => (await planOf(p)) && JSON.parse(await planOf(p))
+          const noted = () => cloud.asked.filter((q) => q.tools[0].name === 'write_notes')
+          await wake()
+          await is('ready')
+          await type('Lisbon or Porto for the trip with my sister Dana?')
+          await jarvis.getByText('Lisbon, I would say, for the light.').waitFor()
+          await is('ready')
+          await p.keyboard.press('Escape')
+          await gone()
+          // Straight back: it goes on.
+          await p.reload()
+          await wake()
+          await is('ready')
+          assert.equal(noted().length, 0, 'not while it may still go on')
+          await jarvis.getByRole('button', { name: 'Where were we?' }).click()
+          await jarvis.getByText('leaning toward Lisbon').waitFor()
+          assert.match(cloud.asked.at(-1).messages[0].content, /^Lisbon or Porto.*\n\n\(Said on Wednesday, March 3, 2027, at 10:00 AM\.\)$/)
+          await is('ready')
+          await p.keyboard.press('Escape')
+          await gone()
+          // Over: the note is made by itself.
+          for (let i = 0; i < 60 && !(await kept()).jarvisTalks; i++) await p.waitForTimeout(400)
+          const data = await kept()
+          assert.deepEqual([data.jarvisTalks.map((t) => [t.date, t.text]), data.jarvisMemory.map((m) => [m.text, m.learned])], [[['2027-03-03', 'You planned the spring trip and chose Lisbon over Porto. The dates are still open.']], [['Your sister is called Dana.', true]]])
+          assert.equal(noted()[0].model, 'claude-haiku-5-5')
+          await wake()
+          await is('ready')
+          await jarvis.getByTestId('jarvis-picked').getByText('From last time, I noted: “Your sister is called Dana”.').waitFor()
+          await p.screenshot({ path: `${OUT}/285-${name}-back.png` })
+          await type('What do you know about me?')
+          await jarvis.getByTestId('jarvis-panel').getByText('Your sister is called Dana.').waitFor()
+          await is('ready')
+          await p.screenshot({ path: `${OUT}/285-${name}-known.png` })
+          await type('Help me plan a surprise for Dana')
+          await jarvis.getByText('Your secret is safe with me.').waitFor()
+          assert.match(cloud.asked.at(-1).messages.at(-1).content, /What you remember\.[^]*Dana[^]*chose Lisbon/)
+          await is('ready')
+          if (name === 'computer') {
+            // Nothing is kept of this one, not even what was already noted of it.
+            await type('Forget this conversation')
+            await jarvis.getByText('I keep nothing of this conversation.').waitFor()
+            await is('ready')
+            const after = await kept()
+            assert.deepEqual([after.jarvisTalks, after.jarvisMemory], [undefined, undefined])
+            assert.equal(await p.evaluate(() => localStorage.getItem('premium-planner:jarvis-talk')), null)
+            return
+          }
+          await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+          await gone()
+          const row = (id) => p.getByTestId(`jarvis-${id}`)
+          await row('memory').getByText('Picked up').waitFor()
+          await row('talks').scrollIntoViewIfNeeded()
+          await p.screenshot({ path: `${OUT}/285-${name}-settings.png` })
+          await row('memory').getByRole('button', { name: 'Forget: Your sister is called Dana.' }).click()
+          await row('memory').getByText('Nothing yet').waitFor()
+          await row('talks').getByRole('button', { name: /^Forget: You planned/ }).click()
+          await row('learn').getByRole('switch').click()
+          await row('learn').getByText('Each conversation is forgotten').waitFor()
+          assert.equal(await p.evaluate(() => localStorage.getItem('premium-planner:jarvis-talk')), null)
+        },
+        { ...size, jarvis: { ...FREE, learn: true } },
+      ),
+    ),
+  )
+})
 
 await step('JARVIS (Step 279): Claude gets the days a question is about at once, “One moment” fills a long wait, and the first sentence’s voice isn’t held up by the rest', async () => {
   await talkingFreely(

@@ -11,6 +11,7 @@ import { JarvisButton, WakeSign } from './components/jarvis/JarvisButton'
 import { JarvisRows } from './components/jarvis/JarvisSettings'
 import { PAGES } from './components/pages'
 import { callName, useJarvisPrefs } from './lib/jarvis/prefs'
+import { useJarvisNotes } from './hooks/useJarvisNotes'
 import { useHeyJarvis } from './hooks/useHeyJarvis'
 import { changesBetween, makeChanges, takeBack } from './lib/jarvis/changes'
 import { forget } from './lib/jarvis/memory'
@@ -191,6 +192,7 @@ export default function App() {
   const [jarvisOpen, setJarvisOpen] = useState(null) // null, or { start: what to answer first }
   const jarvisDid = useRef([]) // Step 270: what it changed, newest last: { changes, back }, so "undo that" works after it's closed too
   const jarvisOn = useRef(jarvis.on)
+  useJarvisNotes({ open: Boolean(jarvisOpen), data, change: planner.changeForJarvis })
   useEffect(() => {
     jarvisOn.current = jarvis.on
   }, [jarvis.on])
@@ -600,6 +602,7 @@ export default function App() {
                 const { changes } = jarvisDid.current.pop() ?? { changes: [] }
                 planner.changeForJarvis((d) => makeChanges(d, takeBack(d, changes)))
               }}
+              onForget={(ids) => planner.changeForJarvis((d) => forget(d, ids))}
               start={jarvisOpen.start}
               byVoice={jarvisOpen.byVoice}
               onClose={() => setJarvisOpen(null)}
@@ -1285,7 +1288,7 @@ export default function App() {
               reminders={reminders}
               claudeRows={(onMessage) => <ClaudeRows data={data} claude={claude} now={now} onMessage={onMessage} />}
               claudeOn={claude.on}
-              jarvisRows={<JarvisRows name={data.settings.name} memory={data.jarvisMemory ?? []} calendar={calendarReach(google, data.calendar)} onForget={(ids) => planner.changeForJarvis((d) => forget(d, ids))} />}
+              jarvisRows={<JarvisRows name={data.settings.name} memory={data.jarvisMemory ?? []} talks={data.jarvisTalks ?? []} calendar={calendarReach(google, data.calendar)} onForget={(ids) => planner.changeForJarvis((d) => forget(d, ids))} />}
               jarvisOn={jarvis.on}
               workoutCard={
                 <WorkoutSettingsCard
