@@ -436,7 +436,7 @@ function sayPast(got) {
 
 // ---------- Adding spending ----------
 
-const AMT = '\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?! ?(?:%|percent|am\\b|pm\\b|miles|minutes|hours|pages|push|sit))(?: ?(?:dollars?|bucks|usd))?(?: and (\\d{1,2}) cents)?'
+export const AMT = '\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?! ?(?:%|percent|am\\b|pm\\b|miles|minutes|hours|pages|push|sit))(?: ?(?:dollars?|bucks|usd))?(?: and (\\d{1,2}) cents)?'
 const ONES = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
 const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')
 const NUMBER = `(?:${[...ONES, ...TENS].join('|')}|hundred|thousand)`
@@ -453,13 +453,13 @@ function readNumber(words) {
   return all + n || 1
 }
 /** Amounts said in words, as numbers. */
-const digits = (s) => s.replace(WORDY, (w) => String(readNumber(w)))
-const amountOf = (n, cents) => {
+export const digits = (s) => s.replace(WORDY, (w) => String(readNumber(w)))
+export const amountOf = (n, cents) => {
   const v = Number(n.replace(/,/g, '')) + (cents ? Number(cents) / 100 : 0)
   return v > 0 && v < 1e7 ? Math.round(v * 100) / 100 : null
 }
 /** Just an amount: "15", "it was $15.50", "make it 20 bucks". */
-function onlyAmount(said) {
+export function onlyAmount(said) {
   const m = digits(said).match(new RegExp(`^(?:no,? |actually,? )*(?:(?:make|change) the (?:amount|price|total|cost)(?: to)?|make it|make that|it was|it's|it is|that was|change it to|about|should be)? ?${AMT}$`, 'i'))
   return m ? amountOf(m[1], m[2]) : null
 }
@@ -527,7 +527,7 @@ function payingWith(words, budget) {
 }
 
 /** The day and the card in the words, wherever they come: { date, accounts, rest }. */
-function readDetails(words, budget, now) {
+export function readDetails(words, budget, now) {
   const got = {}
   const kept = []
   for (const part of words.trim().split(/\s+(?=(?:at|on|for|from|with|using|off|through)\s)/i)) {
@@ -743,7 +743,6 @@ export const MONEY = [
     examples: [],
     changes: false,
     hear: (_, { said, data, now }) => {
-      if (/^(?:add|log|record|enter|new|create) (?:an? |my )?(?:new )?(bill|subscription)\b/i.test(said)) return { label: 'Bills', view: 'bills' }
       if (/^(?:add|log|record|enter|new|create) (?:an? |my )?(?:new )?paycheck\b/i.test(said)) return { label: 'Paychecks', view: 'paychecks' }
       // Paying a card or a loan is a move between accounts, not spending.
       const paid = said.match(/^(?:i |we )?(?:just |already )?paid (?:off |down )?(?:my |the )?(.+?)(?: \$?\d[\d,.]*(?: dollars?)?)?$/i)?.[1]
@@ -753,7 +752,7 @@ export const MONEY = [
       if (n && (/\bpaid (?:me|us)\b|^i (?:just )?(?:got|was) (?:paid|refunded)|^i (?:just )?(?:received|earned|deposited|made)\b|\brefund\b|^i got .* back\b/i.test(said) || /^(?:i |we |i've )?(?:just )?(?:moved?|transfer(?:red)?|sen[dt]|put) .*\$? ?\d.* (?:to|into|from) /i.test(said))) return { label: 'Transactions', view: 'transactions' }
       return null
     },
-    run: ({ label, view }) => ({ say: [view === 'transactions' ? 'Spending is all I enter, so money in and moves go on their page.' : `Those are added on the ${label} page.`, 'I have saved nothing.'], choices: [page(label, view)] }),
+    run: ({ label, view }) => ({ say: [view === 'transactions' ? 'I can’t quite place that one, and its page can.' : `Those are added on the ${label} page.`, 'I have saved nothing.'], choices: [page(label, view)] }),
   },
   {
     id: 'spend',

@@ -1,7 +1,7 @@
 // What JARVIS understands (Steps 268 and 270). Fixed rules, not AI, like the Money Vault's questions: the same words
 // always do the same thing, and nothing is sent anywhere to be understood.
 //
-// Every ability is one entry in COMMANDS; the ones about your days are in plan.js, money in money.js, the Air Force
+// Every ability is one entry in COMMANDS; the ones about your days are in plan.js, money in money.js, adding in adds.js, the Air Force
 // page in force.js, and food, health, books and trips in life.js:
 //   id, group, examples   what to say to get it, and its heading under "What can you do?"
 //   changes        whether it can change anything in the planner. If so its answer has a `change` (below)
@@ -30,6 +30,7 @@ import { MONEY } from './money'
 import { quiet, sayDay, whatsNext } from './next'
 import { RECALL } from './memory'
 import { HEADS_UP } from './nudges'
+import { ADDS, ADD_MONEY } from './adds'
 import { PLAN } from './plan'
 import { unsureDay } from './when'
 import { chosen, plainWords, tidy } from './words'
@@ -129,6 +130,8 @@ export const COMMANDS = [
     },
     run: ({ words }) => ({ say: ['I leave deleting to you.', 'I can find it, and you can delete it yourself.'], lookUp: isSearchable(words) ? words : null }),
   },
+  ...ADDS,
+  ...ADD_MONEY,
   ...MONEY,
   {
     id: 'morning',

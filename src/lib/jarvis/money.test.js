@@ -37,7 +37,14 @@ describe('JARVIS and money (Step 271): what’s understood', () => {
       spent: ['what did I spend today', 'what did I spend on gas last month', 'biggest purchase this month', 'how often did I buy gas'],
       spend: ['I spent $14 at Joe’s Diner', 'add $20 for gas', 'log lunch $12', 'charge $20 to my gold card at Corner Market', 'add an expense', 'I bought a $25 book at Page One'],
       'bill-paid': ['I paid the rent', 'rent is paid', 'mark the electric bill paid', 'I paid $1,200 for rent'],
-      'money-other': ['I got paid $900', 'move $50 from checking to savings', 'add a bill', 'I paid the car loan', 'add $15 to my savings'],
+      'money-other': ['I paid the car loan', 'I got a refund of $20'],
+      'add-bill': ['add a bill', 'New bill: water, $40, due on the 5th', 'add a subscription: Music, $11 a month'],
+      'add-income': ['I got paid $900', 'I got $50 from Pat', 'Pat paid me back $20'],
+      'add-move': ['move $50 from checking to savings', 'add $15 to my savings', 'I paid $100 on my Blue card'],
+      'add-goal': ['new savings goal: laptop', 'I want to save $600 for a bike by June'],
+      'add-to-goal': ['put $50 toward the beach trip', 'save $50 for the beach trip'],
+      'set-budget': ['set my dining budget to $150', 'budget $80 a month for pets'],
+      'set-balance': ['my checking balance is $1,200', 'I owe $310 on my Blue card'],
     }
     for (const [id, list] of Object.entries(asked)) for (const said of list) expect([said, ask(said).id]).toEqual([said, id])
   })
@@ -147,8 +154,8 @@ describe('Adding spending', () => {
     expect(newest(talk([...said, 'yes', 'undo that']).data).amount).toBe(-14)
   })
 
-  it('money in, and moves between accounts, are left to their page', () => {
-    for (const said of ['I got paid $900', 'I transferred $200 to savings', 'I got a refund of $20', 'I got $20 back from Pat', 'I paid my blue card']) expect(talk([said], start)).toMatchObject({ out: { choices: [{ view: 'transactions' }] }, data: start })
+  it('money back, and paying a card without an amount, are left to their page', () => {
+    for (const said of ['I got a refund of $20', 'I got $20 back from Pat', 'I paid my blue card']) expect(talk([said], start)).toMatchObject({ out: { choices: [{ view: 'transactions' }] }, data: start })
   })
 })
 
