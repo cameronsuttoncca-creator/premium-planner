@@ -1,9 +1,10 @@
 // Step 106 (design BK1): backup files in Google Drive. "Back up now" asks Google for the
 // "files this app creates" permission the first time; after that
-// a backup is saved by itself once a month when the app opens (only if that permission is already
+// a backup is saved by itself once a week when the app opens (only if that permission is already
 // there — it never opens a sign-in window by itself).
 // Step 260: a planner with nothing in it is never backed up, and never restored. A new device signs in
 // before your data reaches it, and its blank backups would take the places of real ones.
+// Step 288: with sync on, a backup waits until this device has caught up, so it never holds old data.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isBlankPlanner } from '../lib/backupHealth'
@@ -13,7 +14,8 @@ import { parseBackupText, toBackupText } from '../lib/storage'
 
 const NOTHING_HERE = 'There’s nothing in the planner on this device yet, so nothing was backed up. If your planner is on another device, turn on sync first.'
 
-export function useDriveBackup(data, google, onUpdateSettings) {
+/** `behind`: this device is still finding out whether another one has newer data. */
+export function useDriveBackup(data, google, onUpdateSettings, behind = false) {
   const [state, setState] = useState({ busy: false, error: '' })
   const latest = useRef(data)
   latest.current = data
@@ -86,17 +88,17 @@ export function useDriveBackup(data, google, onUpdateSettings) {
     [token],
   )
 
-  // Once a month, by itself (Step 207: wherever money comes from; the rest of the planner matters too).
+  // Once a week, by itself (Step 207: wherever money comes from; the rest of the planner matters too).
   const auth = google?.auth
   useEffect(() => {
     const s = data.settings
-    if (tried.current || !backupDue(s)) return
+    if (tried.current || behind || !backupDue(s)) return
     const t = google?.getToken(FILE_SCOPE)
     // A blank planner waits: once your data arrives, this runs again.
     if (!t || isBlankPlanner(latest.current)) return
     tried.current = true
     save(t).catch(() => {}) // tried again the next time the app opens
-  }, [data.settings, google, auth, save])
+  }, [data.settings, google, auth, save, behind])
 
   return { ...state, backupNow, list, read, friendly }
 }

@@ -145,7 +145,7 @@ export default function App() {
     [connectSheet, importTransactions, disconnectSheet, reconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied],
   )
   const sheets = useSheets(data.budget, sheetActions, google, { appMode: data.settings.moneySource === 'app' })
-  const driveBackup = useDriveBackup(data, google, planner.updateSettings)
+  const driveBackup = useDriveBackup(data, google, planner.updateSettings, sync.enabled && ['syncing', 'choice'].includes(sync.status))
   const today = todayKey(now)
   // Step 212: charges worth a look, and subscriptions that aren't on your list.
   const charges = useMemo(() => chargeAlerts(data.budget, data.bills, today), [data.budget, data.bills, today])

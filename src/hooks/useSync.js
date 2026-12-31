@@ -1,6 +1,7 @@
 // Keeps this device and your Google Drive copy in step.
 // Uploads a few seconds after each change; checks Drive when the app opens, when you
-// come back to it, and when the internet comes back. Rules are in lib/sync.js.
+// come back to it, and when the internet comes back. Step 288: while it's open and in sight it also looks
+// every half minute, but not while you're typing or a window is open. Rules are in lib/sync.js.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { keepMergeCopy, parseBackupText, toBackupText } from '../lib/storage'
@@ -10,7 +11,9 @@ import { todayKey } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import * as drive from '../lib/drive'
 import { DRIVE_SCOPE, SignInNeeded } from '../lib/googleApi'
+import { isInUse } from '../lib/inUse'
 import {
+  LOOK_EVERY_MS,
   NO_LAST_SYNC,
   UPLOAD_DELAY_MS,
   compareStamp,
@@ -215,6 +218,29 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
       window.removeEventListener('offline', onOffline)
     }
   }, [runSync])
+
+  // Step 288: look for another device's changes while the planner is open. A look only asks Drive when the file
+  // last changed, and says nothing: a full sync starts only if that is news. A look that fails is forgotten.
+  useEffect(() => {
+    if (!stateRef.current.enabled || choice) return
+    const settled = () => !busy.current && stateRef.current.enabled && Boolean(stateRef.current.lastPrint) && document.visibilityState === 'visible' && isOnline() && !isInUse()
+    let looking = false
+    const look = async () => {
+      const token = settled() && !looking && google.getToken(DRIVE_SCOPE)
+      if (!token) return
+      looking = true
+      try {
+        const remote = await drive.findFile(token)
+        if (remote && settled() && remote.modifiedTime !== stateRef.current.remoteModified) runSync()
+      } catch (e) {
+        if (e instanceof SignInNeeded) runSync() // it says what to do
+      } finally {
+        looking = false
+      }
+    }
+    const timer = setInterval(look, LOOK_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [status, choice, google, runSync])
 
   /** Turn sync on (or sign in again). Must be started by a click: Google opens a window. */
   const signIn = useCallback(async () => {

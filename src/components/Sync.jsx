@@ -76,7 +76,7 @@ export function SyncCard({ sync, now }) {
       note={
         sync.enabled ? (
           <>
-            <span>On: changes go to your Google Drive in seconds; other devices pick them up when they open.</span>{' '}
+            <span>On: changes go to your Google Drive in seconds; other open devices show them within about half a minute, the rest when you open them.</span>{' '}
             <span data-testid="sync-card-status">{statusText(sync.status, sync.lastSyncedAt, now)}</span>
             {sync.staysSignedIn && <span data-testid="stays-signed-in"> · This device stays signed in to Google.</span>}
             {sync.lastMerge && (

@@ -7,7 +7,7 @@ import { emptyData, normalizeData, parseBackupText } from './storage'
 import { stableStringify } from './sync'
 
 const DAY = 24 * 60 * 60 * 1000
-/** A monthly backup waits for the app to be opened, so it gets a week longer before it counts as late. */
+/** A weekly backup waits for the app to be opened, so it gets a week longer before it counts as late. */
 export const LATE_AFTER_DAYS = BACKUP_EVERY_DAYS + 7
 
 const undated = ({ createdAt, updatedAt, ...p }) => stableStringify(p) // eslint-disable-line no-unused-vars

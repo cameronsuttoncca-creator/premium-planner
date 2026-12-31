@@ -37,7 +37,7 @@ describe('looking over the backups (Step 260)', () => {
 
   it('finds blank backups newer than the last full one, as happened on Dec 27', () => {
     const r = checkBackups([file('2026-12-14', withTasks(14)), file('2026-12-27', emptyData()), file('2026-12-28', emptyData())], NOW)
-    expect(r.problems).toEqual(['2 blank backups are newer than the last full one, which is 15 days old.'])
+    expect(r.problems).toEqual(['The newest full backup is 15 days old.', '2 blank backups are newer than the last full one, which is 15 days old.'])
   })
 
   it('once a full one is saved after them, blank ones are only a note', () => {

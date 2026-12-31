@@ -7766,7 +7766,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
   }
 })
 
-await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first, then App only; Back up now keeps the newest 12; restore from Drive; remove the old numbers; Link again', async () => {
+await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first, then App only; Back up now removes the oldest; restore from Drive; remove the old numbers; Link again', async () => {
   await openSettings('Money')
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
@@ -7817,21 +7817,23 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     assert.equal(await page.getByTestId('report-check').count(), 0)
     assert.equal(await page.getByTestId('report-check-other').count(), 0)
 
-    // Back up now, with 12 older backups already there: only the newest 12 are kept.
+    // Back up now, with 24 older backups already there: the newest 12 are kept, and one for each month before
+    // (Step 288). Two of the old ones share a month, so the earlier of them goes.
+    for (let i = 1; i <= 12; i++) fakeBackups.files.unshift({ id: `day-${i}`, name: 'Premium Planner backup 2026-01-05.json', createdTime: `2026-01-05T00:00:${10 + i}Z`, content: '{}' })
     for (let i = 1; i <= 12; i++) fakeBackups.files.unshift({ id: `old-${i}`, name: `Premium Planner backup 2025-${String(i).padStart(2, '0')}-01.json`, createdTime: `2025-${String(i).padStart(2, '0')}-01T00:00:00Z`, content: '{}' })
     await openSettings('Backups')
     await page.getByTestId('drive-backup').getByRole('button', { name: 'Back up now' }).click()
     await page.getByTestId('drive-backup').getByRole('button', { name: 'Back up now' }).waitFor()
-    for (let i = 0; i < 40 && fakeBackups.files.length !== 12; i++) await page.waitForTimeout(100)
-    assert.equal(fakeBackups.files.length, 12, 'the oldest backups were removed')
-    assert.equal(fakeBackups.files.some((f) => f.id === 'old-1'), false)
+    for (let i = 0; i < 40 && fakeBackups.files.length !== 24; i++) await page.waitForTimeout(100)
+    assert.equal(fakeBackups.files.length, 24, 'the oldest backups were removed')
+    assert.deepEqual(['day-1', 'day-12', 'old-1', 'old-12'].map((id) => fakeBackups.files.some((f) => f.id === id)), [false, true, true, true])
     assert.equal(fakeBackups.files.filter((f) => f.id.startsWith('backup-')).length, before + 2)
 
     // Restore from Drive: lists the backups; picking one asks first (cancelled here).
     await page.getByRole('button', { name: 'Restore from Drive…' }).click()
     const list = page.getByTestId('drive-backup-list')
     await list.getByRole('button', { name: 'Restore' }).first().waitFor()
-    assert.equal(await list.getByRole('button', { name: 'Restore' }).count(), 12)
+    assert.equal(await list.getByRole('button', { name: 'Restore' }).count(), 24)
     await list.getByRole('button', { name: 'Restore' }).first().click()
     await page.getByRole('heading', { name: 'Restore this backup?' }).waitFor()
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -12707,6 +12709,109 @@ await step('Blank backups (Step 260): a new device doesn’t back up an empty pl
     await first.own.close()
     await second.own.close()
     Object.assign(fakeBackups, before)
+  }
+})
+
+// Two open devices with sync on (Step 288). Each has its own clock, so half a minute passes at once.
+await step('Quicker updates (Step 288): an open planner shows another device’s changes within half a minute, never while you type, and then both are quiet; a weekly backup waits until this device has caught up', async () => {
+  const before = { file: fakeDrive.file, folder: fakeBackups.folder, files: fakeBackups.files }
+  fakeDrive.file = null
+  Object.assign(fakeBackups, { folder: 'backup-folder-1', files: [] })
+  const seed = { version: 61, settings: { name: 'Test', driveBackupAt: new Date(Date.now() - 8 * 86400_000).toISOString() }, projects: [], tasks: [{ id: 't1', title: 'Test start', category: 'personal', createdAt: '2026-01-01T12:00:00.000Z', updatedAt: '2026-01-01T12:00:00.000Z' }] }
+  const device = async () => {
+    const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    await useFakeGoogle(own)
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`step 288: ${e.message}`))
+    await p.clock.install()
+    await p.addInitScript((d) => {
+      if (location.protocol === 'about:' || sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'fake-token', expiresAt: Date.now() + 24 * 3600_000, scopes: ['https://www.googleapis.com/auth/drive.appdata'] }))
+      localStorage.setItem('premium-planner:sync', JSON.stringify({ enabled: true }))
+      localStorage.setItem('premium-planner:data', JSON.stringify(d))
+    }, seed)
+    await p.goto(URL)
+    await syncStatusOf(p).getByText('Synced just now').waitFor()
+    await nav('Today', p)
+    return { own, p, task: (title) => p.getByTestId('task').filter({ hasText: title }) }
+  }
+  const add = async (d, title) => {
+    await d.p.getByRole('button', { name: 'Add task' }).first().click()
+    await d.p.getByPlaceholder('What needs to get done?').fill(title)
+    await d.p.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+    await waitForDrive(() => driveTitles().includes(title), title)
+  }
+  const halfMinute = (d) => d.p.clock.fastForward(30_000)
+  const one = await device()
+  const two = await device()
+  try {
+    // Nobody comes back to the second one: it was open all along.
+    await add(one, 'Test from one')
+    await two.p.waitForTimeout(500)
+    assert.equal(await two.task('Test from one').count(), 0)
+    await halfMinute(two)
+    await two.task('Test from one').waitFor()
+
+    // Not while something is being typed. Saved, both changes are there.
+    await two.p.getByRole('button', { name: 'Add task' }).first().click()
+    const typing = two.p.getByPlaceholder('What needs to get done?')
+    await typing.fill('Test half typed')
+    await add(one, 'Test while typing')
+    for (let i = 0; i < 3; i++) await halfMinute(two)
+    await two.p.waitForTimeout(500)
+    assert.equal(await typing.inputValue(), 'Test half typed')
+    assert.equal(await two.task('Test while typing').count(), 0)
+    await two.p.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+    await waitForDrive(() => driveTitles().includes('Test half typed') && driveTitles().includes('Test while typing'), 'both tasks')
+    await two.task('Test while typing').waitFor()
+    await halfMinute(one)
+    await one.task('Test half typed').waitFor()
+
+    // Not while it's out of sight.
+    const sight = (d, value) => d.p.evaluate((v) => Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }), value)
+    await sight(two, 'hidden')
+    await add(one, 'Test out of sight')
+    await halfMinute(two)
+    await two.p.waitForTimeout(500)
+    assert.equal(await two.task('Test out of sight').count(), 0)
+    await sight(two, 'visible')
+    await halfMinute(two)
+    await two.task('Test out of sight').waitFor()
+
+    // Five minutes with nothing changed: neither sends anything, and neither says it's syncing.
+    const writes = fakeDrive.writes
+    for (let i = 0; i < 10; i++) {
+      await Promise.all([halfMinute(one), halfMinute(two)])
+      await one.p.waitForTimeout(80)
+      assert.equal(await syncStatusOf(one.p).getByText('Syncing').count(), 0)
+    }
+    assert.equal(fakeDrive.writes, writes, 'two open devices don’t keep sending each other the same thing')
+    assert.equal(fakeBackups.files.length, 0, 'no permission for backup files, so none yet')
+
+    // The second one opens with old data and a backup due: it catches up first.
+    await two.p.goto('about:blank')
+    await add(one, 'Test newest')
+    fakeDrive.slowRead = 1500
+    await two.p.goto(URL)
+    await two.p.evaluate(() => {
+      const a = JSON.parse(localStorage.getItem('premium-planner:google'))
+      localStorage.setItem('premium-planner:google', JSON.stringify({ ...a, scopes: [...a.scopes, 'https://www.googleapis.com/auth/drive.file'] }))
+    })
+    await two.p.reload()
+    await two.p.waitForTimeout(700)
+    assert.equal(fakeBackups.files.length, 0, 'still catching up')
+    for (let i = 0; i < 60 && !fakeBackups.files.length; i++) await two.p.waitForTimeout(100)
+    assert.ok(JSON.parse(fakeBackups.files[0].content).tasks.some((t) => t.title === 'Test newest'), 'the backup has the newest task')
+    await waitForDrive(() => Date.now() - Date.parse(JSON.parse(fakeDrive.file.content).settings.driveBackupAt) < 86400_000, 'the date of the backup')
+    assert.equal(fakeBackups.files.length, 1)
+  } finally {
+    fakeDrive.slowRead = 0
+    await one.own.close()
+    await two.own.close()
+    fakeDrive.file = before.file
+    Object.assign(fakeBackups, { folder: before.folder, files: before.files })
   }
 })
 
