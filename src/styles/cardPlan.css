@@ -1,0 +1,348 @@
+/* The Card plan (Step 286): the cards to carry as plates, the ones that stay home beside the trip and the bars. */
+.cp {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.cp.is-wide {
+  max-width: 1180px;
+}
+.cp :is(p, h2, ul) {
+  margin: 0;
+}
+.cp ul,
+.cp-ticks,
+.cp-places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-lead {
+  max-width: 74ch;
+  margin-top: 6px !important;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.cp-soft,
+.cp small,
+.cp-places small {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.cp small,
+.cp-places small {
+  display: block;
+}
+.cp-num {
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+/* The cards to carry */
+.cp-three {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 18px;
+}
+.cp-three.is-1 {
+  grid-template-columns: minmax(0, 420px);
+}
+.cp-card.bl-card {
+  padding: 18px;
+}
+.cp-plate {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1.9;
+  padding: 16px 18px;
+  border-radius: 11px;
+  color: #fff;
+}
+.cp-plate.is-0 {
+  background: #1d3461;
+}
+.cp-plate.is-1 {
+  background: #2f5d50;
+}
+.cp-plate.is-2 {
+  background: #7a5a24;
+}
+.cp-plate.is-3 {
+  background: #5b3a56;
+}
+.cp-plate h2 {
+  color: #fff;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.cp-plate span {
+  font-size: 14px;
+}
+.cp-plate b {
+  align-self: flex-end;
+  font-family: var(--font-serif);
+  font-size: 27px;
+  font-variant-numeric: lining-nums;
+  font-weight: 500;
+  line-height: 1;
+}
+.cp-card > ul {
+  margin-top: 10px;
+}
+.cp-card > ul > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.cp-card > ul > li:first-child {
+  border-top: 0;
+}
+
+/* The ones that stay home */
+.cp-two {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.cp-col {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+@media (min-width: 1000px) {
+  .cp-two:not(.is-one) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+}
+.cp-home > ul {
+  margin-top: 10px;
+}
+.cp-home li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 210px);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.cp-home li > b {
+  font-weight: 600;
+}
+.cp-home li > p {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.cp-home li > p:last-child {
+  grid-column: 1 / -1;
+}
+.cp-home li > .button {
+  justify-self: end;
+}
+.cp-home select,
+.cp-places select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+.cp-trip > p {
+  margin-top: 6px;
+}
+
+/* How many are worth carrying */
+.cp-many > ul {
+  margin-top: 10px;
+}
+.cp-many li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 52px;
+  gap: 12px;
+  align-items: center;
+  padding: 5px 0;
+}
+.cp-many li > .cp-num {
+  text-align: right;
+}
+.cp-many li > i > i {
+  display: block;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--text) 28%, var(--surface));
+}
+.cp-many li.is-on {
+  font-weight: 600;
+}
+.cp-many li.is-on > i > i {
+  background: var(--accent);
+}
+
+/* The year's reminders */
+.cp-year-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.cp-year > ul {
+  margin-top: 10px;
+}
+.cp-year li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.cp-year li b {
+  font-weight: 600;
+}
+.cp-year li p {
+  max-width: 80ch;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.cp-fine {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.cp-fine p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  max-width: 90ch;
+}
+
+.cp-choose .button {
+  width: 100%;
+}
+
+/* The two windows */
+.cp-ticks label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.cp-ticks li + li,
+.cp-places li + li {
+  border-top: 1px solid var(--border);
+}
+.cp-ticks input {
+  width: 20px;
+  height: 20px;
+}
+.cp-places li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px;
+  gap: 14px;
+  align-items: center;
+  padding: 7px 0;
+}
+
+@media (max-width: 767px) {
+  .cp,
+  .cp-three,
+  .cp-two,
+  .cp-col {
+    gap: 12px;
+  }
+  .cp .subtitle {
+    margin-top: 6px;
+  }
+  .cp-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cp-card.bl-card {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding: 14px;
+  }
+  .cp-plate {
+    aspect-ratio: 1.45;
+    padding: 10px 12px;
+    border-radius: 9px;
+  }
+  .cp-plate h2 {
+    font-size: 18px;
+  }
+  .cp-plate span {
+    display: none;
+  }
+  .cp-plate b {
+    font-size: 21px;
+  }
+  .cp-card > ul {
+    margin-top: 0 !important;
+  }
+  .cp-card > ul > li {
+    padding: 6px 0;
+  }
+  .cp-card > ul > li:first-child {
+    padding-top: 0;
+  }
+  .cp-home li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 168px);
+  }
+  .cp-year li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cp-year li > div {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .cp-year li > time {
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+}
+
+/* In the Heirloom: a card is a small plate beside its list, three to a page. */
+.jm-plan .cp-three {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.jm-plan .cp-card.bl-card {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 11px 14px;
+}
+.jm-plan .cp-plate {
+  aspect-ratio: 1.75;
+  padding: 9px 12px;
+  border-radius: 9px;
+}
+.jm-plan .cp-plate h2 {
+  font-size: 17px;
+}
+.jm-plan .cp-plate b {
+  font-size: 20px;
+}
+.jm-plan .cp-plate span,
+.jm-plan .cp-card small {
+  display: none;
+}
+.jm-plan .cp-card > ul {
+  margin: 0;
+}
+.jm-plan .cp-card > ul > li {
+  padding: 4px 0;
+}
+.jm-plan .cp-home li {
+  padding: 7px 0;
+}
+.jm-plan .cp-home select {
+  min-height: 34px;
+  padding-block: 3px;
+}

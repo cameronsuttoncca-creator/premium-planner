@@ -20,25 +20,26 @@ const CATEGORY_IDS = CATEGORIES.map((c) => c.id)
  * Standard rates for common cards, matched by a word in the card's name. Rates are % cash back,
  * or points per dollar when unit is 'x' (counted as 1¢ a point). A missing category earns the
  * card's 'other' rate. These are the usual published rates and can change; the app asks you to
- * check them.
+ * check them. `abroad`: the % added to a purchase outside the US (Step 286).
  */
 export const CATALOGUE = [
-  { match: 'freedom unlimited', rates: { other: 1.5, dining: 3, drugstore: 3 }, notes: { travel: '5% only when booked through Chase Travel' } },
-  { match: 'freedom flex', rates: { other: 1, dining: 3, drugstore: 3 } },
-  { match: 'savor', rates: { other: 1, dining: 3, groceries: 3, streaming: 3 }, notes: { groceries: 'Not at superstores like Walmart or Target' } },
-  { match: 'active cash', rates: { other: 2 } },
-  { match: 'autograph', unit: 'x', rates: { other: 1, dining: 3, travel: 3, gas: 3, streaming: 3 } },
+  { match: 'freedom unlimited', abroad: 3, rates: { other: 1.5, dining: 3, drugstore: 3 }, notes: { travel: '5% only when booked through Chase Travel' } },
+  { match: 'freedom flex', abroad: 0, rates: { other: 1, dining: 3, drugstore: 3 } },
+  { match: 'savor', abroad: 0, rates: { other: 1, dining: 3, groceries: 3, streaming: 3 }, notes: { groceries: 'Not at superstores like Walmart or Target' } },
+  { match: 'active cash', abroad: 3, rates: { other: 2 } },
+  { match: 'autograph', abroad: 0, unit: 'x', rates: { other: 1, dining: 3, travel: 3, gas: 3, streaming: 3 } },
   {
     match: 'blue cash everyday',
+    abroad: 2.7,
     rates: { other: 1, groceries: 3, online: 3, gas: 3 },
     notes: { groceries: 'U.S. supermarkets, up to $6,000 a year', online: 'U.S. online stores, up to $6,000 a year', gas: 'U.S. gas stations, up to $6,000 a year' },
     caps: { groceries: { amount: 6000, per: 'year' }, online: { amount: 6000, per: 'year' }, gas: { amount: 6000, per: 'year' } },
   },
-  { match: 'quicksilver', rates: { other: 1.5 } },
-  { match: 'discover', rates: { other: 1 } },
-  { match: 'double cash', rates: { other: 2 } },
-  { match: 'venture', unit: 'x', rates: { other: 2 } },
-  { match: 'sapphire preferred', unit: 'x', rates: { other: 1, dining: 3, streaming: 3, travel: 2 } },
+  { match: 'quicksilver', abroad: 0, rates: { other: 1.5 } },
+  { match: 'discover', abroad: 0, rates: { other: 1 } },
+  { match: 'double cash', abroad: 3, rates: { other: 2 } },
+  { match: 'venture', abroad: 0, unit: 'x', rates: { other: 2 } },
+  { match: 'sapphire preferred', abroad: 0, unit: 'x', rates: { other: 1, dining: 3, streaming: 3, travel: 2 } },
 ]
 
 const key = (name) => String(name ?? '').trim().toLowerCase()
@@ -79,7 +80,25 @@ export function normalizeCardRewards(raw) {
   if (raw?.matching && typeof raw.matching === 'object') {
     for (const [cat, id] of Object.entries(raw.matching)) if (cat && CATEGORY_IDS.includes(id)) matching[key(cat)] = id
   }
-  return { cards, checkedAt, matching }
+  const places = {}
+  for (const [place, id] of Object.entries(objectOf(raw?.places)).slice(-300)) if (place && CATEGORY_IDS.includes(id)) places[place.slice(0, 120)] = id
+  const plan = cleanPlan(raw?.plan)
+  return { cards, checkedAt, matching, ...(Object.keys(places).length ? { places } : {}), ...(plan ? { plan } : {}) }
+}
+
+const objectOf = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+const textMap = (raw) => Object.fromEntries(Object.entries(objectOf(raw)).filter(([k, v]) => k && k !== '__proto__' && typeof v === 'string' && v && v.length <= 100).slice(-100))
+
+/**
+ * Step 286: what you chose on the Card plan (lib/cardPlan.js), or null while you've chosen nothing.
+ * { carry: [card] (the cards you picked over the suggestion), bills: { card: bill id or 'none' },
+ *   moved: { card: bill id } (that bill is on that card now), tasks: { reminder: task id } }
+ */
+function cleanPlan(raw) {
+  const carry = [...new Set((Array.isArray(raw?.carry) ? raw.carry : []).filter((n) => typeof n === 'string').map(key))].filter(Boolean).slice(0, 30)
+  const parts = { bills: textMap(raw?.bills), moved: textMap(raw?.moved), tasks: textMap(raw?.tasks) }
+  const plan = { ...(carry.length ? { carry } : {}), ...Object.fromEntries(Object.entries(parts).filter(([, v]) => Object.keys(v).length)) }
+  return Object.keys(plan).length ? plan : null
 }
 
 const blank = () => ({ rates: {} })
@@ -171,7 +190,7 @@ export function setMatching(saved, category, id) {
  * part of it (or the other way round). Step 194: never one of your other accounts (`others`, like a
  * savings account at the same bank), and null when two cards fit.
  */
-function cardFor(account, names, others) {
+export function cardFor(account, names, others) {
   const a = key(account)
   if (!a) return null
   const exact = names.find((n) => key(n) === a)

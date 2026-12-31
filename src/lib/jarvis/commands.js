@@ -52,6 +52,7 @@ const PAGE_WORDS = {
   debt: 'debt|debts|loans',
   investments: 'investments|investing|stocks',
   whichcard: 'cards|credit cards|card guide|which card',
+  cardplan: 'card plan|cards plan|cards to carry|rewards plan',
   report: 'report|reports|monthly report',
   vault: 'vault|money vault',
   close: 'month close|month end|month end close|monthly close|close (?:the|my) month',

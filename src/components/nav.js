@@ -25,7 +25,7 @@ export const NAV = [
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['paychecks', 'Paychecks']) },
       { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']) },
-      { id: 'whichcard', label: 'Cards', Icon: CardIcon },
+      { id: 'whichcard', label: 'Cards', Icon: CardIcon, tabs: tabs(['whichcard', 'Card guide'], ['cardplan', 'Card plan']) },
       { id: 'report', label: 'Reports', Icon: NoteIcon, tabs: tabs(['report', 'Reports'], ['vault', 'Money Vault'], ['close', 'Month close']) },
     ],
   },

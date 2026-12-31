@@ -1111,6 +1111,27 @@
       grid-column: 2;
     }
 
+    /* ---------- 317: the Card plan, on the same ledger paper; its right page starts beside the title ---------- */
+    & > .view:has(.jm-plan) {
+      --left: repeating-linear-gradient(transparent 0 27px, rgba(60, 100, 70, 0.16) 27px 28px), var(--paper) #e6ecd6;
+      --right: var(--left);
+    }
+    & > .view:has(.jm-plan) > .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > .view:has(.jm-plan) > .jm-spread {
+      display: contents;
+    }
+    & .jm-plan > .jm-page:first-child {
+      grid-column: 1;
+    }
+    & .jm-plan > .jm-page:last-child {
+      grid-row: 1 / span 9;
+      grid-column: 2;
+    }
+
     /* ---------- 311: the newspaper, and the year on squared paper ---------- */
     & > .view:has(.jm-report) {
       --left: var(--paper) #f3e8cf;

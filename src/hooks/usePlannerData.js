@@ -381,6 +381,8 @@ export function usePlannerData() {
   )
   const setCardMatching = useCallback((category, id) => updateCardRewards((c) => cardRules.setMatching(c, category, id)), [updateCardRewards])
   const markRatesChecked = useCallback((day) => updateCardRewards((c) => ({ ...c, checkedAt: day })), [updateCardRewards])
+  /** Step 286: what you choose on the Card plan (the changes are in lib/cardPlan.js). */
+  const changeCardPlan = useCallback((fn) => updateCardRewards((c) => cardRules.normalizeCardRewards(fn(c))), [updateCardRewards])
   const updateRecipes = useCallback((fn) => setData((d) => ({ ...d, recipes: fn(d.recipes ?? recipeRules.normalizeRecipes(null)) })), [])
   const addRecipe = useCallback(
     (fields) => {
@@ -873,6 +875,7 @@ export function usePlannerData() {
     addRecipe,
     setCardRates,
     markRatesChecked,
+    changeCardPlan,
     setCardMatching,
     editRecipe,
     deleteRecipe,

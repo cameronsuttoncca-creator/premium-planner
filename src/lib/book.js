@@ -41,6 +41,7 @@ export const CHAPTERS = [
       { place: 'report', n: 311, label: 'Reports' },
       { place: 'vault', n: 313, label: 'Vault' },
       { place: 'close', n: 315, label: 'Month close' },
+      { place: 'cardplan', n: 317, label: 'Card plan' },
     ],
   },
   {
