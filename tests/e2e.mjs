@@ -3056,7 +3056,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 61)
+  assert.equal((await stored()).version, 62)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4984,7 +4984,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 await step('Bucket List (its own page, the Someday tab of Travel): add goals, tick one done (records today), and the numbers update', async () => {
   assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'])
   assert.deepEqual(await pageTabLabels(), ['Travel', 'Someday'], 'the Bucket List is the Someday tab beside Travel')
-  assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
+  assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Map', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByTestId('bucket-hero-title').waitFor()
   for (const [title, priority] of [['Test zip line', 'high'], ['Test hot air balloon', 'low']]) {
@@ -10257,7 +10257,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 61)
+  assert.equal((await stored()).version, 62)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10552,7 +10552,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 61)
+  assert.equal(saved.version, 62)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10629,7 +10629,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 61)
+  assert.equal(saved.version, 62)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12639,7 +12639,7 @@ await step('The Heirloom (Step 259): on an iPad every tab is there, names and am
       for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
       assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
     }
-    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 315, 317, 615]) {
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 315, 317, 408, 615]) {
       await bookPage(page, p)
       await p.waitForTimeout(300)
       assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
@@ -12717,7 +12717,7 @@ await step('Quicker updates (Step 288): an open planner shows another device’s
   const before = { file: fakeDrive.file, folder: fakeBackups.folder, files: fakeBackups.files }
   fakeDrive.file = null
   Object.assign(fakeBackups, { folder: 'backup-folder-1', files: [] })
-  const seed = { version: 61, settings: { name: 'Test', driveBackupAt: new Date(Date.now() - 8 * 86400_000).toISOString() }, projects: [], tasks: [{ id: 't1', title: 'Test start', category: 'personal', createdAt: '2026-01-01T12:00:00.000Z', updatedAt: '2026-01-01T12:00:00.000Z' }] }
+  const seed = { version: 62, settings: { name: 'Test', driveBackupAt: new Date(Date.now() - 8 * 86400_000).toISOString() }, projects: [], tasks: [{ id: 't1', title: 'Test start', category: 'personal', createdAt: '2026-01-01T12:00:00.000Z', updatedAt: '2026-01-01T12:00:00.000Z' }] }
   const device = async () => {
     const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
     await useFakeGoogle(own)
@@ -15585,6 +15585,191 @@ await step('Books (Step 282): what to read next names one book and why, on a com
     }
   }
   await Promise.all([computer(), phone(false), phone(true), heirloom({ width: 1280, height: 820 }, 0), heirloom({ width: 1280, height: 820 }, 14), heirloom({ width: 1024, height: 768 }, 14)])
+})
+
+await step('Travel’s Map (Step 289): your trips on a globe, on a computer, a phone and in the Heirloom, with the years, a home town and a place put on it by hand', async () => {
+  const stop = (id, trip, destination, state, start, more = {}) => ({ id, trip, destination, city: destination, state, country: 'United States', start, rating: null, visitAgain: '', ...more })
+  const travel = {
+    trips: [{ id: 't1', name: 'September 2028 Test Cruise', status: 'booked', startDate: '2028-09-01', endDate: '2028-09-08', destination: 'Aruba · Testville Bay' }],
+    stops: [
+      stop('s1', 'March 2020 Lakes Trip', 'Milwaukee', 'Wisconsin', '2020-03', { rating: 8, visitAgain: 'yes' }),
+      stop('s2', 'March 2020 Lakes Trip', 'Duluth', 'Minnesota', '2020-03'),
+      stop('s3', 'June 2024 Lakes Again', 'Milwaukee', 'Wisconsin', '2024-06'),
+      stop('s4', 'Trips in my home state', '', 'Ohio', ''),
+    ],
+    experiences: [{ id: 'e1', name: 'Lakefront walk', city: 'Milwaukee', state: 'Wisconsin', country: 'United States', rating: 9, favorite: true }],
+    places: { states: ['Wisconsin', 'Minnesota'], countries: [{ name: 'United States', kind: 'country' }] },
+  }
+  const open = async (options, { journal = false, data = travel } = {}) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 860 }, ...options })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`map: ${e.message}`))
+    await p.clock.setFixedTime(new Date('2028-02-10T12:00:00'))
+    await p.addInitScript(([d, j]) => {
+      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+      if (j) localStorage.setItem('premium-planner:journal-look', 'on')
+      sessionStorage.setItem('seeded', '1')
+    }, [JSON.stringify({ version: 61, settings: { name: 'Test', backupAuto: false, look: 'wealth' }, tasks: [], projects: [], travel: data }), journal])
+    await p.goto(URL)
+    const main = p.locator('.main:not(.is-picture)')
+    const globe = main.getByTestId('globe')
+    return {
+      own, p, main, globe,
+      card: main.getByTestId('atlas-card'),
+      trips: main.getByTestId('atlas-trips').getByRole('button'),
+      pin: (name) => globe.getByTestId('globe-pin').filter({ hasText: name }),
+      view: async () => [Number(await globe.getAttribute('data-zoom')), ...(await globe.getAttribute('data-at')).split(',').map(Number)],
+      atlas: () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.atlas),
+      drawn: () => globe.locator('canvas').evaluate((c) => new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size > 20),
+      fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+    }
+  }
+
+  const computer = async () => {
+    const { own, p, main, globe, card, trips, pin, view, atlas, drawn, fits } = await open()
+    try {
+      await nav('Travel', p)
+      await main.locator('.view-switch, .segmented').getByText('Map', { exact: true }).click()
+      await main.getByRole('heading', { name: 'You’ve been to 2 places since 2020' }).waitFor()
+      await globe.waitFor()
+      assert.deepEqual(await trips.locator('span').allTextContents(), ['Test Cruise', 'Lakes Again', 'Lakes Trip'])
+      assert.equal(await pin('Milwaukee').getAttribute('aria-label'), 'Milwaukee, 2 visits')
+      assert.ok(await drawn(), 'the land is drawn')
+      await fits()
+      await p.screenshot({ path: `${OUT}/289-map.png` })
+      // A place: its visits, what was done there, and the trip it was on.
+      await pin('Milwaukee').click()
+      await card.getByRole('heading', { name: 'Milwaukee' }).waitFor()
+      assert.deepEqual(await card.locator('.at-visit').allTextContents(), ['Lakes AgainJun 2024', 'Lakes Trip8 of 10Mar 2020'])
+      assert.match(await card.textContent(), /★ Lakefront walk9 of 10.*You’d go back\./)
+      await card.getByRole('button', { name: /^Lakes Trip/ }).click()
+      await card.getByRole('heading', { name: 'Lakes Trip' }).waitFor()
+      assert.deepEqual(await card.locator('.at-stops button').allTextContents(), ['Milwaukee', 'Duluth'])
+      await card.getByRole('button', { name: 'Close' }).click()
+      // Turning it: by dragging, by scrolling, by the buttons and by the keys.
+      const [zoom, lon] = await view()
+      const box = await globe.boundingBox()
+      const mid = [box.x + box.width / 2, box.y + box.height * 0.6]
+      await p.mouse.move(...mid)
+      await p.mouse.down()
+      await p.mouse.move(mid[0] - 60, mid[1], { steps: 4 })
+      await p.mouse.up()
+      await p.waitForFunction((was) => Number(document.querySelector('[data-testid=globe]').dataset.at.split(',')[0]) > was + 1, lon)
+      assert.equal(await card.count(), 0, 'dragging opens nothing')
+      await p.mouse.wheel(0, -300)
+      await p.waitForFunction((was) => Number(document.querySelector('[data-testid=globe]').dataset.zoom) > was * 1.3, zoom)
+      await globe.getByRole('button', { name: 'Whole globe' }).click()
+      await p.waitForFunction(() => document.querySelector('[data-testid=globe]').dataset.zoom === '1.00')
+      await globe.getByRole('button', { name: 'Your trips' }).click()
+      await p.waitForFunction((was) => Math.abs(Number(document.querySelector('[data-testid=globe]').dataset.zoom) - was) < 0.02, zoom)
+      await globe.focus()
+      await p.keyboard.press('ArrowRight')
+      await p.waitForFunction((was) => Number(document.querySelector('[data-testid=globe]').dataset.at.split(',')[0]) > was + 1, lon)
+      // The years: slid back, only the first trip is there; played, it ends with all of them.
+      const years = main.getByTestId('atlas-years')
+      await years.getByRole('slider').focus()
+      await p.keyboard.press('Home')
+      await main.getByTestId('atlas-when').getByText('By January 2020: 0 places').waitFor()
+      for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowRight')
+      await main.getByTestId('atlas-when').getByText('By March 2020: 2 places').waitFor()
+      assert.equal(await pin('Aruba').count(), 0)
+      assert.equal(await pin('Milwaukee').getAttribute('aria-label'), 'Milwaukee')
+      await years.getByRole('button', { name: 'Play the years' }).click()
+      await main.getByTestId('atlas-when').getByText('All your trips').waitFor()
+      await years.getByRole('button', { name: 'Play the years' }).waitFor()
+      // Home starts in the middle of its state; a town makes it exact.
+      await main.getByText('Trips start from the middle of Ohio for now.').waitFor()
+      await main.getByRole('button', { name: 'Set your home town' }).click()
+      const placing = main.getByTestId('atlas-placing')
+      await placing.getByLabel('Type a town near it').fill('dayton')
+      await placing.getByRole('button', { name: 'Dayton, Ohio' }).click()
+      await placing.getByRole('button', { name: 'Save' }).click()
+      await main.getByText('Trips start from Dayton.').waitFor()
+      assert.deepEqual((await atlas()).home, { name: 'Dayton', at: [-84.19, 39.76] })
+      // A place the map doesn't know is put on it by pressing the globe.
+      await main.getByTestId('atlas-lost').getByRole('button', { name: 'Testville Bay' }).click()
+      assert.ok(await placing.getByRole('button', { name: 'Save' }).isDisabled())
+      const now = await globe.boundingBox()
+      await p.mouse.click(now.x + now.width / 2, now.y + now.height * 0.7)
+      await placing.getByRole('button', { name: 'Save' }).click()
+      await pin('Testville Bay').waitFor({ state: 'attached' })
+      assert.equal(await main.getByTestId('atlas-lost').count(), 0)
+      assert.equal(Object.keys((await atlas()).pins).length, 1)
+      await trips.first().click()
+      await card.getByRole('button', { name: 'Open the trip plan' }).click()
+      await globe.waitFor({ state: 'detached' })
+      // Kept when the planner is opened again.
+      await p.waitForFunction(() => Boolean(window.premiumPlannerStore))
+      assert.equal((await atlas()).home.name, 'Dayton')
+    } finally {
+      await own.close()
+    }
+  }
+
+  const phone = async (journal) => {
+    const { own, p, main, globe, card, trips, pin, drawn, fits } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, { journal })
+    try {
+      await phoneGo(p, 'Travel')
+      await main.getByTestId('trip-phone-map').click()
+      await main.getByRole('heading', { name: 'You’ve been to 2 places since 2020' }).waitFor()
+      await globe.waitFor()
+      assert.ok(await drawn())
+      await fits()
+      await p.screenshot({ path: `${OUT}/289-map-phone${journal ? '-heirloom' : ''}.png`, fullPage: true })
+      await pin('Duluth').tap()
+      await card.getByRole('heading', { name: 'Duluth' }).waitFor()
+      await trips.first().tap()
+      await card.getByRole('heading', { name: 'Test Cruise' }).waitFor()
+      const box = await globe.boundingBox()
+      assert.ok(box.y > 0 && box.y < 300, 'the globe comes back into sight')
+      await fits()
+      await main.getByRole('button', { name: 'Travel', exact: true }).last().click()
+      await main.getByTestId('trip-phone-map').waitFor()
+    } finally {
+      await own.close()
+    }
+  }
+
+  const heirloom = async (viewport) => {
+    const { own, p, main, globe, card, trips, pin, drawn } = await open({ viewport }, { journal: true })
+    try {
+      await bookPage(408, p)
+      await globe.waitFor()
+      assert.ok(await drawn())
+      await p.waitForTimeout(400)
+      for (const what of ['globe', 'atlas-years']) {
+        const b = await main.getByTestId(what).boundingBox()
+        assert.ok(b.x >= 0 && b.x + b.width < viewport.width / 2 + 2 && b.y + b.height < viewport.height - 30, `${what} is whole, on the left page`)
+      }
+      assert.ok((await trips.first().boundingBox()).x > viewport.width / 2 - 2, 'the trips are on the right page')
+      await p.screenshot({ path: `${OUT}/289-map-heirloom-${viewport.width}.png` })
+      await pin('Milwaukee').click()
+      await card.getByRole('heading', { name: 'Milwaukee' }).waitFor()
+      await card.getByRole('button', { name: 'Close' }).click()
+      await trips.first().waitFor()
+      // The arrow keys turn the globe while it's picked, not the page.
+      await globe.focus()
+      await p.keyboard.press('ArrowRight')
+      await globe.waitFor()
+    } finally {
+      await own.close()
+    }
+  }
+
+  const empty = async () => {
+    const { own, main, globe, p, fits } = await open({}, { data: {} })
+    try {
+      await nav('Travel', p)
+      await main.locator('.view-switch, .segmented').getByText('Map', { exact: true }).click()
+      await globe.waitFor()
+      await main.getByText('Places appear here from your trip journal and the trips you plan.').waitFor()
+      await fits()
+    } finally {
+      await own.close()
+    }
+  }
+  await Promise.all([computer(), phone(false), phone(true), heirloom({ width: 1280, height: 820 }), heirloom({ width: 1024, height: 768 }), empty()])
 })
 
 await step('No errors in the browser console', async () => {

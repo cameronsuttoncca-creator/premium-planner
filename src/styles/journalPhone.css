@@ -232,7 +232,7 @@
       }
 
       /* Words written straight on the folder, not on a paper in it, take the folder's ink. */
-      & > .view :where(:is(.phone-group-title, .phone-group-head, .phone-line > *, .phone-note, .nb-top h2, .phone-foot, .phone-more, .phone-empty, .day-panel-head, .section-title, .view-header, .page-head, .nw-head, .pn-phone-head, .tx-day-head, .tx-month-nav, .mc-months, .cp-fine, .itin-phone-links, .itin-back, .pj-back, .pj-phone-progress, .gcal-button, .pay-dist-note, .log-phone-figures, .card-text, .field-hint, .phone-agenda-date, .bl-section-head, .countdown-group > .text-button, .segment, .lt-empty):not(:is(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month, .button, .view-switch, .yr-band-ph) *, .modal *, .segmented *)),
+      & > .view :where(:is(.at-phone-title, .at-notes, .at-notes > p, .phone-group-title, .phone-group-head, .phone-line > *, .phone-note, .nb-top h2, .phone-foot, .phone-more, .phone-empty, .day-panel-head, .section-title, .view-header, .page-head, .nw-head, .pn-phone-head, .tx-day-head, .tx-month-nav, .mc-months, .cp-fine, .itin-phone-links, .itin-back, .pj-back, .pj-phone-progress, .gcal-button, .pay-dist-note, .log-phone-figures, .card-text, .field-hint, .phone-agenda-date, .bl-section-head, .countdown-group > .text-button, .segment, .lt-empty):not(:is(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month, .button, .view-switch, .yr-band-ph) *, .modal *, .segmented *)),
       & > .page-loading {
         --text: var(--folder-ink);
         --text-muted: var(--folder-soft);
@@ -295,7 +295,7 @@
 
     /* ---------- Lettering ---------- */
     & .main h1:not(.top-title),
-    & .main :is(.phone-group-title, .phone-card2-head h2, .bl-card > h2, .bl-card-head h2, .nw-card-title, .sc-pane-head h2, .day-panel-head h2, .af-cal-title, .recipe-page h2, .lt-year-head) {
+    & .main :is(.at-phone-title, .at-notes, .at-notes > p, .phone-group-title, .phone-card2-head h2, .bl-card > h2, .bl-card-head h2, .nw-card-title, .sc-pane-head h2, .day-panel-head h2, .af-cal-title, .recipe-page h2, .lt-year-head) {
       color: var(--text);
       font-family: var(--font-hand);
       font-weight: 400;
@@ -307,7 +307,7 @@
       padding-top: 0.26em;
       font-size: 32px;
     }
-    & .main :is(.phone-group-title, .phone-card2-head h2, .bl-card > h2, .bl-card-head h2, .nw-card-title, .sc-pane-head h2, .day-panel-head h2, .af-cal-title, .recipe-page h2, .lt-year-head) {
+    & .main :is(.at-phone-title, .at-notes, .at-notes > p, .phone-group-title, .phone-card2-head h2, .bl-card > h2, .bl-card-head h2, .nw-card-title, .sc-pane-head h2, .day-panel-head h2, .af-cal-title, .recipe-page h2, .lt-year-head) {
       padding-top: 0.28em;
       font-size: var(--hand-size);
     }

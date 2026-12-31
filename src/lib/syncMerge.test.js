@@ -106,4 +106,15 @@ describe("mergeData", () => {
       mergeData(base, local, remote).data.tasks.some((t) => t.id === "a"),
     ).toBe(false);
   });
+
+  it("keeps a home set on one device and a place moved on the other (Step 289)", () => {
+    const start = { travel: { atlas: { home: null, pins: {} } } };
+    const local = { travel: { atlas: { home: { name: "Dayton", at: [-84.19, 39.76] }, pins: { a: { at: [1, 2] } } } } };
+    const remote = { travel: { atlas: { home: null, pins: { a: { at: [3, 4] }, b: { at: [5, 6] } } } } };
+    const { atlas } = mergeData(start, local, remote).data.travel;
+    expect(atlas.home).toEqual({ name: "Dayton", at: [-84.19, 39.76] });
+    expect(atlas.pins.b).toEqual({ at: [5, 6] });
+    // Moved on both: one whole position, never half of each.
+    expect([[1, 2], [3, 4]]).toContainEqual(atlas.pins.a.at);
+  });
 });

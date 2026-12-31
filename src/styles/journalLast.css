@@ -1687,6 +1687,89 @@
       margin: 0 0 3px;
     }
 
+    /* ---------- 408: the map (Step 289): an engraved chart pasted in on the left, its trips beside it ---------- */
+    & > .view:has(.jt-map) {
+      --left: var(--paper) #e9ede2;
+      --right: var(--lined);
+    }
+    & > .view:has(.jt-map) > .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > .view:has(.jt-map) > .jm-spread {
+      display: contents;
+    }
+    & .jt-map > .jm-page:first-child {
+      grid-column: 1;
+    }
+    & .jt-map > .jm-page:last-child {
+      grid-row: 1 / span 9;
+      grid-column: 2;
+    }
+    & .at-map.is-book {
+      --gl-sea: #cfdcd3;
+      --gl-net: rgba(70, 90, 90, 0.16);
+      --gl-rim: #5d6f6c;
+      --gl-land: #f1e6c8;
+      --gl-been: #d9a55c;
+      --gl-border: rgba(84, 58, 34, 0.45);
+      --gl-line: #8c2f1e;
+      --gl-ahead: #1f5577;
+      --gl-dot: #8c2f1e;
+      --gl-ground: #f8f0dc;
+      --gl-words: #33241a;
+      --gl-quiet: #6b5140;
+      --gl-rule: rgba(84, 58, 34, 0.3);
+      --gl-press: rgba(140, 90, 40, 0.14);
+      --gl-card: #fbf4e4;
+      font-family: var(--font-serif);
+    }
+    & .at-map.is-book .at-board {
+      border-radius: 2px;
+      box-shadow: var(--lies);
+    }
+    & .at-map.is-book .gl-frame {
+      height: clamp(270px, 100vh - 370px, 500px); /* the years stay under it in a low window too */
+    }
+    & .at-map.is-book :is(.gl-pin, .at-figures, .at-line p, .at-ticks) {
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+    }
+    & .at-map.is-book .at-track > i:not(.is-in) {
+      background: #b9a98a;
+    }
+    & .at-map.is-book .at-track::before {
+      background: #b9a98a;
+    }
+    & .at-map.is-book :is(.at-trips, .at-card) h2 {
+      font-family: var(--font-hand);
+      font-size: 34px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .at-map.is-book .at-trips button {
+      padding: 4px 10px;
+      font-size: 16.5px;
+    }
+    & .at-map.is-book .at-trips small,
+    & .at-map.is-book .at-card {
+      font-size: 16px;
+    }
+    & .at-map.is-book .at-card {
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      border: 0;
+    }
+    & .at-map.is-book .at-placing input {
+      background: rgba(255, 255, 255, 0.5);
+    }
+    & .at-map.is-book .at-notes {
+      color: var(--text-muted);
+      font-size: 14.5px;
+    }
+
     /* ---------- 404: the passport ---------- */
     & > .view:has(.jt-passport) {
       --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='44' fill='none' stroke='%238fa79a' stroke-opacity='.42' stroke-width='.9'%3E%3Cpath d='M0 8c27-14 53-14 80 0s53 14 80 0M0 13c27-14 53-14 80 0s53 14 80 0M0 18c27-14 53-14 80 0s53 14 80 0M0 23c27-14 53-14 80 0s53 14 80 0'/%3E%3C/svg%3E");

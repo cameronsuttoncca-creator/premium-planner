@@ -518,6 +518,8 @@ export function usePlannerData() {
   const addExperience = useCallback((fields) => updateTravel((t) => logRules.addExperience(t, fields)), [updateTravel])
   const editExperience = useCallback((id, fields) => updateTravel((t) => logRules.editExperience(t, id, fields)), [updateTravel])
   const deleteExperience = useCallback((id) => trashFrom('experience', id), [trashFrom])
+  /** Step 289: where trips start from, and a place put on the Map by hand (the changes are in lib/atlas/saved.js). */
+  const changeAtlas = useCallback((fn) => updateTravel((t) => ({ ...t, atlas: fn(t.atlas) })), [updateTravel])
   /** Import travel, worked out against the latest data. */
   const importTravel = useCallback(
     (file) => withImportCopy('Travel', (d) => ({ ...d, travel: travelRules.applyTravelImport(d.travel, travelRules.planTravelImport(d.travel, file)) })),
@@ -869,6 +871,7 @@ export function usePlannerData() {
     addExperience,
     editExperience,
     deleteExperience,
+    changeAtlas,
     importBooks,
     updateYearReviews,
     updateMoments,

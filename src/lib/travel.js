@@ -11,6 +11,7 @@
 // item:    { id, title, category, priority, status, location, doneOn, notes, createdAt }
 // country: { name, continent, territory }
 
+import { normalizeAtlas } from './atlas/saved'
 import { daysBetween, isValidDateKey } from './dates'
 import { normalizeAmount } from './money'
 import { makeId } from './tasks'
@@ -340,7 +341,7 @@ export function placesSummary(places) {
 // ---------- Everything ----------
 
 export function emptyTravel() {
-  return { trips: [], bucket: [], places: { states: [], countries: [] }, stops: [], experiences: [] }
+  return { trips: [], bucket: [], places: { states: [], countries: [] }, stops: [], experiences: [], atlas: normalizeAtlas(null) }
 }
 
 export function normalizeTravel(raw) {
@@ -363,6 +364,7 @@ export function normalizeTravel(raw) {
     places: normalizePlaces(r.places),
     stops: normalizeStops(r.stops), // Step 131: the Travel Log's Travel History
     experiences: normalizeExperiences(r.experiences), // Step 131: and its Experiences
+    atlas: normalizeAtlas(r.atlas), // Step 289: what you set on the Map
   }
 }
 

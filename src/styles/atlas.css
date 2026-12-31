@@ -1,0 +1,630 @@
+/* Travel's Map (Step 289). The --gl- colours are read by the globe's canvas (components/Globe.jsx). */
+
+.at-map {
+  --gl-sea: #1b2c52;
+  --gl-net: rgba(255, 255, 255, 0.07);
+  --gl-rim: #6f86b8;
+  --gl-land: #3b4f7c;
+  --gl-been: #84714a;
+  --gl-border: rgba(20, 33, 61, 0.75);
+  --gl-line: #e6c47f;
+  --gl-ahead: #8fd0e8;
+  --gl-dot: #f3d798;
+  --gl-ground: #14213d;
+  --gl-words: #fff;
+  --gl-quiet: #c3cde2;
+  --gl-rule: rgba(255, 255, 255, 0.14);
+  --gl-press: rgba(255, 255, 255, 0.11);
+  --gl-card: rgba(20, 33, 61, 0.95);
+}
+.at-loading,
+.at-empty {
+  color: var(--muted);
+  padding: 40px 0;
+}
+.at-map.is-empty .at-empty {
+  padding: 16px 0;
+}
+.at-board {
+  position: relative;
+  background: var(--gl-ground);
+  color: var(--gl-words);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* ---------- The globe ---------- */
+.gl-frame {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  height: 100%;
+}
+.gl-frame:active {
+  cursor: grabbing;
+}
+.gl-frame.is-placing {
+  cursor: crosshair;
+}
+.gl-frame:focus-visible {
+  outline: 2px solid var(--gl-dot);
+  outline-offset: -3px;
+}
+.gl-frame > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gl-frame.is-waiting > * {
+  visibility: hidden;
+}
+.gl-pin {
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  width: 30px; /* what you press is bigger than the dot */
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gl-words);
+  cursor: pointer;
+  font: 500 12.5px/1.25 var(--font, inherit);
+}
+.gl-frame.is-placing .gl-pin {
+  pointer-events: none;
+}
+.gl-pin[hidden],
+.gl-spot[hidden] {
+  display: none;
+}
+.gl-pin > i {
+  position: absolute;
+  left: 9.5px;
+  top: 9.5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gl-dot);
+  box-shadow: 0 0 0 1.5px var(--gl-ground);
+  font: 700 10.5px/19px var(--font, inherit);
+  text-align: center;
+  color: var(--gl-ground);
+}
+.gl-pin.is-often > i {
+  left: 5.5px;
+  top: 5.5px;
+  width: 19px;
+  height: 19px;
+}
+.gl-pin.is-ahead > i {
+  background: var(--gl-ground);
+  box-shadow: inset 0 0 0 2.5px var(--gl-ahead);
+}
+.gl-pin.is-ahead {
+  color: var(--gl-ahead);
+}
+.gl-pin.is-home > i {
+  border-radius: 2px;
+  background: var(--gl-words);
+  transform: rotate(45deg) scale(0.85);
+}
+.gl-pin:is([aria-pressed='true'], :focus-visible) > i {
+  outline: 2px solid var(--gl-words);
+  outline-offset: 2px;
+}
+.gl-pin:focus-visible {
+  outline: none;
+}
+.gl-pin > span {
+  position: absolute;
+  max-width: 200px;
+  width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--gl-ground),
+    0 0 3px var(--gl-ground),
+    0 0 5px var(--gl-ground);
+  visibility: hidden;
+  pointer-events: none;
+}
+.gl-pin[data-side='right'] > span {
+  visibility: visible;
+  left: 26px;
+  top: calc(15px - 0.65em);
+}
+.gl-pin[data-side='left'] > span {
+  visibility: visible;
+  right: 26px;
+  top: calc(15px - 0.65em);
+}
+.gl-pin[data-side='above'] > span {
+  visibility: visible;
+  left: 15px;
+  bottom: 25px;
+  transform: translateX(-50%);
+}
+.gl-pin[data-side='below'] > span {
+  visibility: visible;
+  left: 15px;
+  top: 24px;
+  transform: translateX(-50%);
+}
+.gl-pin.is-often[data-side='right'] > span {
+  left: 29px;
+}
+.gl-pin.is-often[data-side='left'] > span {
+  right: 29px;
+}
+.gl-spot {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--gl-words);
+  box-shadow:
+    0 0 0 2px var(--gl-ground),
+    inset 0 0 0 2px var(--gl-ground);
+  pointer-events: none;
+}
+.gl-zoom {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  gap: 6px;
+}
+.gl-zoom button,
+.at-whole,
+.at-play {
+  border: 1px solid var(--gl-rule);
+  background: var(--gl-card);
+  color: var(--gl-words);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.gl-zoom button {
+  width: 36px;
+  height: 36px;
+  font-size: 19px;
+  line-height: 1;
+}
+.at-whole {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.at-map :is(.gl-zoom button, .at-whole, .at-play, .at-trips button, .at-visit, .at-stops button, .at-close, .at-found button):focus-visible {
+  outline: 2px solid var(--gl-dot);
+  outline-offset: 1px;
+}
+.at-figures {
+  position: absolute;
+  left: 18px;
+  top: 15px;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--gl-quiet);
+  pointer-events: none;
+}
+.at-figures b {
+  color: var(--gl-words);
+  font-weight: 600;
+}
+
+/* ---------- The years ---------- */
+.at-years {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 12px 26px 12px 18px;
+  border-top: 1px solid var(--gl-rule);
+}
+.at-play {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.at-play svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.at-line p {
+  margin: 0 0 2px;
+  font-size: 13px;
+  color: var(--gl-quiet);
+  min-height: 1.4em;
+}
+.at-track {
+  position: relative;
+  height: 24px;
+}
+.at-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: 2px;
+  background: var(--gl-land);
+}
+.at-track > i {
+  position: absolute;
+  top: 7px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--gl-land);
+}
+.at-track > i.is-in {
+  background: var(--gl-line);
+}
+.at-track > input {
+  appearance: none;
+  position: absolute;
+  left: -10px;
+  top: 0;
+  width: calc(100% + 20px);
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.at-track > input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid var(--gl-words);
+  background: var(--gl-ground);
+}
+.at-track > input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--gl-words);
+  background: var(--gl-ground);
+}
+.at-track > input:focus-visible {
+  outline: 2px solid var(--gl-dot);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.at-ticks {
+  position: relative;
+  height: 16px;
+  font-size: 11.5px;
+  color: var(--gl-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.at-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* ---------- The card and the trips ---------- */
+.at-card {
+  position: relative;
+  background: var(--gl-card);
+  color: var(--gl-words);
+  border: 1px solid var(--gl-rule);
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  cursor: auto;
+}
+.at-map :is(.at-card, .at-trips) h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1.15;
+}
+.at-card h2 {
+  padding-right: 26px;
+}
+.at-close {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.at-where > .at-rating {
+  margin-left: 10px;
+}
+.at-where {
+  margin: 1px 0 0;
+  color: var(--gl-quiet);
+}
+.at-rating {
+  color: var(--gl-quiet);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.at-visit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.at-where + .at-visit {
+  margin-top: 6px;
+}
+.at-visit > span:first-child {
+  flex: 1 1 auto;
+}
+.at-visit small {
+  font-size: 12.5px;
+  color: var(--gl-quiet);
+}
+.at-visit.is-ahead,
+.at-visit.is-ahead small {
+  color: var(--gl-ahead);
+}
+.at-did {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 7px 0 0;
+  border-top: 1px solid var(--gl-rule);
+}
+.at-did li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+.at-did b {
+  color: var(--gl-line);
+}
+.at-more {
+  color: var(--gl-quiet);
+}
+.at-foot {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--gl-quiet);
+}
+.at-map .at-card .text-button {
+  color: var(--gl-line);
+  padding: 0;
+}
+.at-stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.at-stops button {
+  border: 1px solid var(--gl-rule);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.at-map :is(.at-visit, .at-stops button, .at-trips button, .at-found button, .gl-zoom button, .at-whole):hover {
+  background: var(--gl-press);
+}
+.at-placing label span {
+  display: block;
+  margin: 6px 0 4px;
+  color: var(--gl-quiet);
+}
+.at-map .at-placing input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--gl-rule);
+  color: inherit;
+}
+.at-found {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.at-found button {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.at-found small {
+  color: var(--gl-quiet);
+  font-size: inherit;
+}
+.at-placing p {
+  margin: 8px 0 0;
+  color: var(--gl-quiet);
+}
+.at-buttons {
+  display: flex;
+  gap: 8px;
+}
+.at-map .at-placing .button {
+  background: var(--gl-line);
+  color: var(--gl-ground);
+  border-color: transparent;
+}
+.at-map .at-placing .button:disabled {
+  opacity: 0.5;
+}
+.at-map .at-placing .button-ghost {
+  background: none;
+  color: inherit;
+  border-color: var(--gl-rule);
+}
+.at-trips h2 {
+  padding: 0 12px 6px;
+}
+.at-trips ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.at-trips button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.at-trips button > span {
+  font-weight: 600;
+  min-width: 0;
+}
+.at-trips small {
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--gl-quiet);
+}
+.at-trips button[aria-pressed='true'] {
+  background: var(--gl-press);
+}
+.at-trips .is-ahead > span {
+  color: var(--gl-ahead);
+}
+.at-trips .is-later {
+  opacity: 0.45;
+}
+.at-notes {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.at-notes p {
+  margin: 0 0 5px;
+}
+.at-credit {
+  font-size: 12px;
+}
+
+/* ---------- On a computer ---------- */
+.at-map.is-wide {
+  margin-top: 18px;
+}
+.at-map.is-wide .at-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: 520px auto;
+}
+.at-map.is-wide.is-empty .at-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+.at-side {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--gl-rule);
+}
+.at-side > .at-card {
+  flex: 0 1 auto;
+  max-height: 66%;
+  overflow: auto;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: var(--gl-press);
+  scrollbar-color: var(--gl-land) transparent;
+}
+.at-side > .at-trips {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 16px 10px;
+  overflow: auto;
+  scrollbar-color: var(--gl-land) transparent;
+}
+.at-map.is-wide .at-years {
+  grid-column: 1 / -1;
+}
+
+/* ---------- On a phone ---------- */
+.at-phone-title {
+  margin: 4px 0 12px;
+}
+.at-map.is-phone .at-board {
+  scroll-margin-top: 130px;
+  border-radius: 14px;
+}
+.at-map.is-phone .gl-frame {
+  height: min(96vw, 52vh);
+  min-height: 300px;
+}
+.at-map.is-phone .at-card {
+  scroll-margin-bottom: 110px;
+}
+.at-map.is-phone :is(.at-card, .at-trips) {
+  margin-top: 12px;
+}
+.at-map.is-phone :is(.at-visit, .at-trips button, .at-found button) {
+  min-height: 44px;
+  align-items: center;
+}
+.at-map.is-phone .gl-zoom button,
+.at-map.is-phone .at-play {
+  width: 42px;
+  height: 42px;
+}
+.at-map.is-phone .at-years {
+  grid-template-columns: 42px minmax(0, 1fr);
+}
+.at-map.is-phone .at-trips {
+  background: var(--gl-ground);
+  color: var(--gl-words);
+  border-radius: 14px;
+  padding: 14px 6px 8px;
+}

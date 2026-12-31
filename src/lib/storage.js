@@ -82,7 +82,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 59 = closing a month: your answers, your bank's balances and the month as it was (budget.closes, Step 284).
 // 60 = what JARVIS picked up by himself, and what you talked about (jarvisMemory[].learned and about, jarvisTalks, Step 285).
 // 61 = the Card plan: which cards to carry, their small bills and reminders, and what a place counts as (cardRewards.plan, places, Step 286).
-export const SCHEMA_VERSION = 61
+// 62 = Travel's Map: where your trips start from, and places you put on it by hand (travel.atlas, Step 289).
+export const SCHEMA_VERSION = 62
 
 export function emptyData() {
   return {

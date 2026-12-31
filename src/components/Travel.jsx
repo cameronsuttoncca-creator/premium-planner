@@ -10,7 +10,7 @@
 // Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
 // (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
-import { useLayoutEffect, useState } from "react";
+import { Suspense, lazy, useLayoutEffect, useMemo, useState } from "react";
 import { formatLongDate, todayKey } from "../lib/dates";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
@@ -61,9 +61,14 @@ import { DaysSpread, JournalSpread, NoTrip, PlacesSpread, TripsSpread } from "./
 import { useJournalLook } from "../lib/journalLook";
 import { journalDraft, loggedCounts } from "../lib/travelLog";
 import { hasStops, isUnderWay } from "../lib/voyage";
+import { beenWords, readTrips } from "../lib/atlas/atlas";
+
+// Step 289: the globe comes with its own drawing code, read in the first time the Map is opened.
+const AtlasMap = lazy(() => import("./AtlasMap").then((m) => ({ default: m.AtlasMap })));
 
 const TABS = [
   { id: "trips", label: "Trips" },
+  { id: "map", label: "Map" },
   { id: "journal", label: "Journal" },
   { id: "experiences", label: "Experiences" },
   { id: "places", label: "Places" },
@@ -132,6 +137,19 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const editStop = (item) => setLogEdit({ kind: "stop", item });
   const editExperience = (item) => setLogEdit({ kind: "experience", item });
   const next = nextTrip(travel.trips, today);
+  const onMap = journal && !narrow ? page === "map" : tab === "map";
+  const mapped = useMemo(() => (onMap ? readTrips(travel, today) : null), [onMap, travel, today]);
+  const mapHead = mapped?.been ? `You’ve been to ${beenWords(mapped)}` : "Everywhere you’ve been";
+  const mapEl = (kind) => (
+    <Suspense fallback={<div className="at-loading" role="status">Unrolling the map…</div>}>
+      <AtlasMap
+        read={mapped}
+        travel={travel}
+        kind={kind}
+        on={{ change: actions.changeAtlas, plan: (id) => openPlan(id), journal: () => (kind === "book" ? onPage?.("travel@journal") : setTab("journal")) }}
+      />
+    </Suspense>
+  );
   const spread = journal && page === "next" ? next : null; // Step 240: the next trip fills the page
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
   const [spendingFor, setSpendingFor] = useState(null); // a trip's id: its spending in a window
@@ -215,6 +233,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
       "": ["Where to next"],
       journal: ["Trip journal"],
       places: ["Places", [plural(p.states, "state"), plural(p.countries, "country", "countries"), p.territories > 0 && plural(p.territories, "territory", "territories"), plural(p.continents.length, "continent")].filter(Boolean).join(", ")],
+      map: [mapped?.been ? beenWords(mapped) : mapHead],
       next: ["Next trip"],
       days: [next ? `${next.name}, day by day` : "Day by day", next && tripDates(next)],
     };
@@ -256,6 +275,8 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           <JournalSpread travel={travel} on={on} />
         ) : page === "places" ? (
           <PlacesSpread travel={travel} next={next} on={on} />
+        ) : page === "map" ? (
+          mapEl("book")
         ) : spread ? (
           <TripScrapbook trip={spread} today={today} onPlan={(part) => openPlan(spread.id, part)} onEdit={() => on.edit(spread)} onChange={(changes) => actions.editTrip(spread.id, changes)}>
             {hasSpending(spread, spend) && <TripSpending trip={spread} spend={spend} />}
@@ -300,9 +321,9 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           <div>
             <p className="nw-eyebrow">Life · Travel</p>
             <h1 data-testid="travel-subtitle">
-              {next ? `Next trip: ${next.name}, ${tripCountdown(next, today).label.toLowerCase()}` : "Where to next?"}
+              {tab === "map" ? mapHead : next ? `Next trip: ${next.name}, ${tripCountdown(next, today).label.toLowerCase()}` : "Where to next?"}
             </h1>
-            <span className="nw-updated">Trips with their budgets, and the places you’ve been</span>
+            <span className="nw-updated">{tab === "map" ? "Drag to turn it, pinch or scroll to go closer" : "Trips with their budgets, and the places you’ve been"}</span>
           </div>
           <div className="nw-head-right page-tools">
             {tab === "trips" && (
@@ -341,7 +362,17 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
         ))}
       </div>}
 
-      {narrow && tab === "journal" ? (
+      {narrow && tab === "map" ? (
+        <div className="travel-phone" data-testid="phone-map">
+          <button type="button" className="button button-ghost button-small note-back" onClick={() => setTab("trips")}>
+            <span aria-hidden="true">‹</span> Travel
+          </button>
+          <h2 className="at-phone-title">{mapHead}</h2>
+          {mapEl("phone")}
+        </div>
+      ) : tab === "map" ? (
+        mapEl("wide")
+      ) : narrow && tab === "journal" ? (
         <PhoneJournal travel={travel} onAddStop={editStop} onEditStop={editStop} onEditExperience={editExperience} onBack={() => setTab("trips")} />
       ) : narrow && tab === "experiences" ? (
         <PhoneExperiences experiences={travel.experiences} onAdd={() => editExperience({})} onEdit={editExperience} onBack={() => setTab("trips")} />
@@ -622,6 +653,7 @@ function PhoneTravel({ travel, today, next, spend, onPlan, onDays, onNew, onPlac
 
       <GroupTitle>Travel Log</GroupTitle>
       <Rows label="Travel Log" testId="trip-phone-log">
+        <PhoneRow title="Map" sub="Everywhere you’ve been, on a globe" onClick={() => onLog("map")} testId="trip-phone-map" />
         <PhoneRow
           title="Journal"
           sub="Past trips, places and ratings"
