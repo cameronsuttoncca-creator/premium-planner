@@ -3,6 +3,7 @@
 // (Needs Playwright installed; used during development.)
 
 import { claudeStream } from './claudeStream.mjs'
+import { makeDocx, makePdf } from './papers.mjs'
 import { spawn } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -15075,7 +15076,7 @@ await step('JARVIS (Step 274): talking freely is off until it’s switched on; t
       await row('voice').getByText('Lifelike, and made online').waitFor() // the voice picked for it
       assert.equal(await row('voice').getByRole('combobox').inputValue(), 'cloud:draco')
       assert.equal(await row('free').getByRole('alert').count(), 0, 'all is ready')
-      const doors = ['notes', 'money', 'health', 'web', 'calendar', 'delete']
+      const doors = ['notes', 'money', 'health', 'papers', 'web', 'calendar', 'delete']
       const open = () => Promise.all(doors.map((d) => row(`free-${d}`).getByRole('switch').isChecked()))
       assert.deepEqual(await open(), doors.map(() => false))
       // Step 277: one switch for all of them, and each still by itself.
@@ -15085,7 +15086,7 @@ await step('JARVIS (Step 274): talking freely is off until it’s switched on; t
       assert.equal(await row('free-web').getByRole('alert').count(), 0)
       await p.screenshot({ path: `${OUT}/277-everything.png`, fullPage: true })
       await row('free-money').getByRole('switch').click()
-      await row('everything').getByText('5 of 6 are on.').waitFor()
+      await row('everything').getByText('6 of 7 are on.').waitFor()
       await row('everything').getByRole('switch').click()
       await row('everything').getByText('All of the switches below are on.').waitFor()
       await row('everything').getByRole('switch').click()
@@ -15210,7 +15211,7 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
   ])
 })
 
-const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freeWeb: true, freeCalendar: true, freeDelete: true }
+const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freePapers: true, freeWeb: true, freeCalendar: true, freeDelete: true }
 
 await step('JARVIS (Step 283): he speaks first, once for each thing and never over a form, and has as much wit as you like', async () => {
   const stamp = { createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }
@@ -15974,6 +15975,132 @@ await step('Projects at your own pace (Step 290): a template, working on a sessi
     }
   }
   await Promise.all([computer(), phone(false), phone(true), heirloom()])
+})
+
+await step('JARVIS (Step 291): he reads the papers you add, on this device only, and shows the passage; Claude only with its own switch', async () => {
+  const file = (name, buffer, mimeType = '') => ({ name, mimeType, buffer: Buffer.from(buffer) })
+  const lease = file('apartment_lease.pdf', makePdf(), 'application/pdf')
+  const kept = (p) => p.evaluate(() => caches.has('jarvis-papers'))
+  /** Settings → JARVIS, with the papers in view. */
+  const settings = async ({ p, jarvis, is, gone, wake }) => {
+    await wake()
+    await is('ready')
+    await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
+    await gone()
+    const more = p.getByRole('button', { name: /more settings/ })
+    if (await p.locator('.hb-tools').count()) await more.click() // the Heirloom shows as many as fit
+    const row = p.getByTestId('jarvis-papers').filter({ visible: true })
+    await row.scrollIntoViewIfNeeded()
+    return row
+  }
+  const added = async (row, files) => {
+    await row.getByTestId('papers-input').setInputFiles(files)
+    await row.getByRole('listitem').first().waitFor()
+    // Read, and known by what they mean.
+    await row.page().waitForFunction(() => [...document.querySelectorAll('[data-testid="papers-busy"]')].every((b) => !b.textContent))
+  }
+  const alone = async (t) => {
+    const { p, jarvis, is, type, said } = t
+    const big = []
+    p.context().on('request', (r) => /minilm|pdf\.worker|openPdf/.test(r.url()) && big.push(r.url()))
+    let row = await settings(t)
+    assert.equal(await row.getByRole('switch').isChecked(), false)
+    assert.equal(await row.getByRole('button').count(), 0)
+    assert.deepEqual([big, await kept(p)], [[], false], 'nothing is downloaded while it’s off')
+    await row.getByRole('switch').click()
+    await row.getByText('He shows you the passage it’s from.').waitFor()
+    await added(row, [lease, file('gym.docx', await makeDocx()), file('old scan.pdf', makePdf([[], []]), 'application/pdf'), file('cat.jpg', 'x', 'image/jpeg')])
+    assert.deepEqual((await row.getByRole('alert').allTextContents()).map((s) => s.replace(/’/g, "'")), ["old scan.pdf: It has no words he can read. It's probably a scan or a photo, and he can't read pictures yet.", 'cat.jpg: He can read PDF, Word (.docx) and text files. Save it as one of those, and add that.'])
+    const papers = row.getByRole('listitem')
+    assert.deepEqual((await papers.locator('span').allTextContents()).map((s) => s.trim()), ['Apartment lease 3 pages, added Mar 3, 2027.', 'Gym added Mar 3, 2027.'])
+    await p.screenshot({ path: `${OUT}/291-settings.png` })
+    assert.equal(await kept(p), true)
+    assert.doesNotMatch(await planOf(p), /Maple Court|Apartment lease/, 'not in the planner’s saved data')
+
+    // With no internet: by what it means, with the passage and its page.
+    await p.context().setOffline(true)
+    await t.wake()
+    await is('ready')
+    const spoken = (await said()).length
+    await type('Can I have a barbecue on the balcony?')
+    const panel = jarvis.getByTestId('jarvis-panel')
+    await panel.getByRole('heading', { name: 'Apartment lease, page 2' }).waitFor()
+    await is('ready')
+    await panel.getByText('Grills and fire pits may not be used on a balcony.').waitFor()
+    assert.deepEqual((await said()).slice(spoken), ['The closest in your papers is in Apartment lease, on page 2, Sir.'])
+    await p.screenshot({ path: `${OUT}/291-computer.png` })
+    await type('What does my gym say about cancelling?')
+    await panel.getByText('You can cancel by letter & email, 14 days ahead.').waitFor()
+    await is('ready')
+    await p.context().setOffline(false)
+
+    // Still there after a restart, without downloading again. A newer file takes the old one's place.
+    big.length = 0
+    await p.reload()
+    row = await settings(t)
+    await papers.first().waitFor()
+    await added(row, [lease])
+    await row.getByText('The newer one took its place.').waitFor()
+    assert.equal(await papers.count(), 2)
+    assert.equal(big.filter((u) => u.includes('minilm')).length, 0, 'the model was kept')
+    await row.getByRole('button', { name: 'Rename Apartment lease' }).click()
+    await row.getByRole('textbox').fill('Maple Court')
+    await row.getByRole('button', { name: 'Save' }).click()
+    await papers.filter({ hasText: 'Maple Court' }).waitFor()
+    await row.getByRole('button', { name: 'Remove Gym' }).click()
+    await row.getByRole('button', { name: 'Really remove Gym' }).click()
+    await p.waitForFunction(() => document.querySelectorAll('.jv-papers [role="listitem"]').length === 1)
+
+    // Off: the download goes, and he doesn't look in them any more.
+    await row.getByRole('switch').click()
+    await row.getByText('are still here until you remove them').waitFor()
+    await p.waitForFunction(async () => !(await caches.has('jarvis-papers')))
+    await t.wake()
+    await is('ready')
+    await type('Look in my papers for late fees')
+    await jarvis.getByRole('button', { name: 'Open my settings' }).waitFor()
+    assert.equal(await panel.count(), 0)
+  }
+  const claude = (q, n) => (n === 1 ? useTool('read_papers', { about: 'late fee for rent' }) : claudeSays(`Rent counts as late after the 5th [${lastTool(q).passages.find((x) => x.text.includes('$45.00')).mark}]. Then it costs a little extra.`))
+  const free = async (t, name) => {
+    const { p, jarvis, is, type, cloud } = t
+    if (name === 'book') await openBook(p)
+    const row = await settings(t)
+    await p.getByTestId('jarvis-free-papers').filter({ visible: true }).getByText('first, and add some').waitFor()
+    await row.getByRole('switch').click()
+    await added(row, [lease])
+    await row.scrollIntoViewIfNeeded()
+    await p.waitForTimeout(300)
+    await p.screenshot({ path: `${OUT}/291-${name}-settings.png` })
+    await t.wake()
+    await is('ready')
+    await type('When is my rent late?')
+    await jarvis.getByTestId('jarvis-says').getByText('Rent').waitFor()
+    await is('ready')
+    assert.equal((await jarvis.getByTestId('jarvis-says').innerText()).trim(), 'Rent counts as late after the 5th. Then it costs a little extra.', 'the mark isn’t shown')
+    assert.doesNotMatch(cloud.voiced.join(' '), /\[|P\d/, 'and isn’t said')
+    assert.deepEqual(await jarvis.getByTestId('jarvis-panel').getByRole('heading').allTextContents(), ['Apartment lease, page 1'])
+    await jarvis.getByTestId('jarvis-panel').getByText('brings a late fee of $45.00').waitFor()
+    await p.screenshot({ path: `${OUT}/291-${name}-claude.png` })
+    assert.match(cloud.asked[0].system[0]?.text ?? cloud.asked[0].system, /documents on this device: Apartment lease\./)
+    // Switched off for Claude, a question about them stays here.
+    await p.evaluate(() => localStorage.setItem('premium-planner:jarvis', JSON.stringify({ ...JSON.parse(localStorage.getItem('premium-planner:jarvis')), freePapers: false })))
+    await p.reload()
+    if (name === 'book') await openBook(p)
+    await t.wake()
+    await is('ready')
+    const asked = cloud.asked.length
+    await type('What does my lease say about dogs?')
+    await jarvis.getByTestId('jarvis-panel').getByText('Dogs need written permission').waitFor()
+    await is('ready')
+    assert.equal(cloud.asked.length, asked, 'Claude wasn’t asked')
+  }
+  const jarvis = { ...FREE, freePapers: true }
+  await Promise.all([
+    withJarvis(alone),
+    talkingFreely(claude, (t) => free(t, 'phone'), { jarvis, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
+    talkingFreely(claude, (t) => free(t, 'book'), { jarvis, journal: true, viewport: { width: 1180, height: 820 } }),
+  ])
 })
 
 await step('No errors in the browser console', async () => {

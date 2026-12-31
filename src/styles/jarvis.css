@@ -677,3 +677,39 @@
     display: none;
   }
 }
+
+/* ---- Reads your papers (Step 291) ---- */
+.jv-panel.is-papers {
+  flex-basis: 520px;
+}
+.jv-panel.is-papers li span {
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.jv-papers-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.jv-papers-said:not(:empty) {
+  display: block;
+  margin-top: 8px;
+}
+.jv-papers {
+  margin-top: 10px;
+}
+.jv-papers p {
+  justify-content: flex-start;
+}
+.jv-papers p > span {
+  flex: 1;
+}
+.jv-papers form {
+  display: flex;
+  gap: 8px;
+}
+.jv-papers input {
+  flex: 1;
+  min-width: 0;
+}

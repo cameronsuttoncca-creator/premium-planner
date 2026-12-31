@@ -176,7 +176,7 @@ describe('full access (Step 277), each part with its own switch', () => {
     expect(names(ALL)).toEqual(expect.arrayContaining(extra))
     expect(JSON.stringify(desk(full(), { allow: OFF }).tools)).not.toContain('"delete"')
     expect(cleanPrefs({ freeNotes: true, freeWeb: 'yes' })).toMatchObject({ freeNotes: true, freeWeb: false, freeMoney: false, freeDelete: false })
-    expect(allowedBy(cleanPrefs({ freeDelete: true }))).toEqual({ money: false, health: false, notes: false, web: false, calendar: false, remove: true })
+    expect(allowedBy(cleanPrefs({ freeDelete: true }))).toEqual({ money: false, health: false, notes: false, web: false, calendar: false, papers: false, remove: true })
   })
   it('reads notes and the journal, without the ones about money while that’s off', async () => {
     const d = desk(full(), { allow: { ...OFF, notes: true } })

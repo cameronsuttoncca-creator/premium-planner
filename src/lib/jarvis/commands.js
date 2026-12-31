@@ -31,6 +31,7 @@ import { quiet, sayDay, whatsNext } from './next'
 import { RECALL } from './memory'
 import { HEADS_UP } from './nudges'
 import { ADDS, ADD_MONEY } from './adds'
+import { PAPERS_COMMAND } from './papers/ask'
 import { PLAN } from './plan'
 import { unsureDay } from './when'
 import { chosen, plainWords, tidy } from './words'
@@ -110,6 +111,7 @@ export const COMMANDS = [
     run: (_, { last }) => (last ? { say: ['As you were.', last.back, ...(last.part ? ['Some of it was changed since, so I left that alone.'] : [])], undo: true, it: null } : { say: ['There is nothing of mine to undo.'] }),
   },
   ...RECALL,
+  PAPERS_COMMAND,
   HEADS_UP,
   CHARACTER,
   MODEL,
@@ -259,8 +261,9 @@ function understand(said, ctx) {
 }
 
 /**
- * The answer to something said or typed. ctx: { data, now, places, name, parts, last, choices, reply, it, cook, pick }
+ * The answer to something said or typed. ctx: { data, now, places, name, parts, last, choices, reply, it, cook, pick, papers }
  *   places: [{ view, label, words }] (the menu's pages and your projects); parts: what a briefing tells
+ *   papers: { on, list } of the papers on this device. An answer about them has `papers`, for answer.js to look in them
  *   last: what "undo that" would take back: { back, part }, or null
  *   choices, reply: the question in the answer just before this one; pick: the choice that was tapped
  *   it, cook: what the answers so far were about; silent: the last answer's sentences, when they had amounts that weren't said
