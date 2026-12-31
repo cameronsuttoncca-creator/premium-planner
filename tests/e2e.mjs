@@ -14757,6 +14757,78 @@ const talkingFreely = async (claude, work, options = {}) => {
 }
 const FREE = { free: true, voice: 'cloud:draco', learn: false } // (learn: a question of its own after each conversation, Step 285)
 
+await step('JARVIS (Step 287): he adds nearly everything at once, and money after a yes, in your own words or by his own rules', async () => {
+  const plan = async (p) => JSON.parse(await planOf(p))
+  const saved = (p, test) => p.waitForFunction(async (t) => new Function('d', `return ${t}`)(JSON.parse(await window.premiumPlannerStore.getItem('premium-planner:data'))), test)
+  const claude = (q, n) =>
+    [
+      () => useTool('save_recipe', { name: 'Bean chili', meal: 'dinner', ingredients: ['2 cans beans', '1 onion'], steps: ['Chop the onion', 'Simmer for half an hour'], serves: '4', cook_minutes: 30 }),
+      () => claudeSays('Bean chili is in your recipes.'),
+      () => useTool('save_trip', { name: 'Lisbon in spring', place: 'Lisbon', from: '2027-05-10', to: '2027-05-15', to_pack: ['Sunscreen'] }),
+      () => claudeSays('Lisbon is on your trips, as an idea for now.'),
+      () => useTool('save_money', { items: [{ kind: 'bill', name: 'Water', amount: 40, day: '2027-03-15', repeat: 'monthly' }, { kind: 'income', name: 'Pat', amount: 50, account: 'Checking' }] }),
+      () => claudeSays('Shall I save both?'),
+    ][n - 1]()
+  const free = async ({ p, jarvis, is, type, wake, cloud }, name) => {
+    if (name === 'book') await openBook(p)
+    await wake()
+    await is('ready')
+    await type('Make me a simple bean chili recipe and keep it')
+    await jarvis.getByText('Bean chili is in your recipes.').first().waitFor()
+    await is('ready')
+    await saved(p, 'd.recipes.items.some((r) => r.name === "Bean chili" && r.steps.length === 2)')
+    await type('We are thinking of Lisbon in May, the 10th to the 15th')
+    await saved(p, 'd.travel.trips.some((t) => t.destination === "Lisbon" && t.voyage.packing.length === 1)')
+    await is('ready')
+    await jarvis.getByRole('button', { name: 'Undo' }).click()
+    await saved(p, '!d.travel.trips.length && d.recipes.items.length === 1')
+    await is('ready')
+    await type('My water is forty a month from the 15th, and Pat gave me fifty')
+    const panel = jarvis.getByTestId('jarvis-panel')
+    await panel.getByText('New bill Water: $40.00, monthly, next due on March 15').waitFor()
+    await panel.getByText('Money in from Pat: $50.00').waitFor()
+    await is('ready')
+    assert.ok(!(await plan(p)).bills.some((x) => x.name === 'Water'), 'nothing is saved before a yes')
+    assert.ok(cloud.asked[0].tools.length <= 30)
+    assert.ok(cloud.asked[0].tools.some((t) => t.name === 'save_money'))
+    await p.screenshot({ path: `${OUT}/287-${name}-money.png` })
+    await jarvis.getByRole('button', { name: 'Yes', exact: true }).click()
+    await saved(p, 'd.bills.some((x) => x.name === "Water") && d.budget.transactions.at(-1).amount === 50')
+    await is('ready')
+    assert.ok(!cloud.voiced.join(' ').match(/\$|forty|fifty/), 'amounts are shown, not said')
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
+  const rules = async ({ p, jarvis, is, type, wake }) => {
+    await wake()
+    await is('ready')
+    await type('New project: paint the fence by April 10')
+    await saved(p, 'd.projects.some((x) => x.name === "Paint the fence" && x.targetDate === "2027-04-10")')
+    await is('ready')
+    await type('New bill: water, $40, due on the 5th')
+    await jarvis.getByTestId('jarvis-panel').getByText('$40.00').waitFor()
+    await is('ready')
+    await p.screenshot({ path: `${OUT}/287-rules.png` })
+    await type('yes')
+    await saved(p, 'd.bills.some((x) => x.name === "Water")')
+    await is('ready')
+    await type('undo that')
+    await saved(p, '!d.bills.some((x) => x.name === "Water")')
+    await is('ready')
+    await type('I got paid $900')
+    await is('ready')
+    await jarvis.getByRole('button', { name: 'Don’t save it' }).click()
+    await is('ready')
+    assert.equal((await plan(p)).budget.transactions.length, 2)
+  }
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+  const jarvis = { ...FREE, freeMoney: true }
+  await Promise.all([
+    talkingFreely(claude, (t) => free(t, 'phone'), { jarvis, more: MONEY, ...phone }),
+    talkingFreely(claude, (t) => free(t, 'book'), { jarvis, more: MONEY, journal: true, viewport: { width: 1180, height: 820 } }),
+    withJarvis(rules, { more: MONEY }),
+  ])
+})
+
 await step('JARVIS (Step 285): a conversation goes on after his window closes and after a reload, a note is made of it, and all of it can be seen and forgotten', async () => {
   await Promise.all(
     [{ name: 'computer' }, { name: 'phone', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }].map(({ name, ...size }) =>

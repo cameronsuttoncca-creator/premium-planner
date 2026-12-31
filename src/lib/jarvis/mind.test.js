@@ -107,7 +107,7 @@ describe('what Claude may change', () => {
   it('asks before it moves something that repeats, and says what else it can’t do', async () => {
     const d = desk()
     expect((await read(d, 'change', { id: await idOf(d, 'water the plants'), day: '2027-03-04' })).wrong).toMatch(/repeats/)
-    expect((await read(d, 'change', { id: await idOf(d, 'book club'), day: '2027-03-05' })).wrong).toMatch(/calendar page/)
+    expect((await read(d, 'change', { id: await idOf(d, 'book club'), day: '2027-03-05' })).wrong).toMatch(/propose_changes, with occurrence/)
     expect((await read(d, 'change', { id: 't99', day: '2027-03-05' })).wrong).toMatch(/Look it up/)
     expect((await read(d, 'change', { title: 'X', day: '2027-03-01' })).wrong).toMatch(/gone by/)
     expect((await read(d, 'change', { title: 'X', day: '2027-03-05', time: '3pm' })).wrong).toMatch(/24-hour/)
