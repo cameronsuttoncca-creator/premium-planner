@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
-import { PROJECT_COLORS, finishRuler, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview } from '../lib/projects'
+import { PROJECT_COLORS, finishRuler, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview, sessionGroups } from '../lib/projects'
+import { nextWords, projectStatus, sessionsOf } from '../lib/ownPace'
+import { PROJECT_TEMPLATES } from '../lib/projectTemplates'
 import { useJournalLook } from '../lib/journalLook'
 import { Tape } from './BookParts'
 import { Spread } from './JournalMoney'
@@ -10,15 +12,47 @@ import { Blueprint, FinishedList, SideBySide, StepsSheet } from './JournalPlan'
 import { TaskItem } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
+import { NotesCard, SessionList, StatusPill } from './OwnPace'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
-export function ProjectForm({ project, existingNames, onSave, onDelete, onClose }) {
+/** A name that isn't taken: "Closet organizing", then "Closet organizing, Mar 2027". */
+function freeName(name, taken) {
+  const used = (n) => taken.some((t) => t.toLowerCase() === n.toLowerCase())
+  if (!used(name)) return name
+  const dated = `${name}, ${fromDateKey(todayKey()).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
+  return used(dated) ? '' : dated
+}
+
+export function ProjectForm({ project, existingNames, projects = [], tasks = [], onSave, onDelete, onClose }) {
   const editing = Boolean(project)
   const [name, setName] = useState(project?.name ?? '')
   const [color, setColor] = useState(project?.color ?? PROJECT_COLORS[2])
   const [description, setDescription] = useState(project?.description ?? '')
   const [targetDate, setTargetDate] = useState(project?.targetDate ?? '')
   const [error, setError] = useState('')
+  // Step 290: a project at your own pace, and starting one from a template or from one of your own.
+  const [ownPace, setOwnPace] = useState(project?.ownPace ?? false)
+  const [startedOn, setStartedOn] = useState(project?.startedOn ?? '')
+  const [from, setFrom] = useState('blank')
+  const [copied, setCopied] = useState('')
+  const mine = projects.map((p) => ({ project: p, sessions: sessionsOf(tasks, p.id) })).filter((p) => p.sessions.length).sort((a, b) => Boolean(b.project.completed) - Boolean(a.project.completed) || a.project.name.localeCompare(b.project.name))
+  const template = PROJECT_TEMPLATES.find((t) => t.id === from) ?? null
+  const copy = from === 'mine' ? mine.find((p) => p.project.id === copied) : null
+  const sessions = template?.sessions ?? copy?.sessions ?? []
+  // The name and description come along, unless you've written your own.
+  const fill = (next) => {
+    const was = template ?? copy?.project
+    if (!name.trim() || (was && name === freeName(was.name, existingNames))) setName(next ? freeName(next.name, existingNames) : '')
+    if (!description.trim() || (was && description === (was.description ?? ''))) setDescription(next?.description ?? '')
+    setError('')
+  }
+  const start = (id) => {
+    const next = PROJECT_TEMPLATES.find((t) => t.id === id)
+    fill(next)
+    setFrom(id)
+    setCopied('')
+    if (id !== 'blank') setOwnPace(true)
+  }
 
   const submit = (e) => {
     e.preventDefault()
@@ -26,12 +60,50 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
     if (!clean) return setError('Please give the project a name.')
     const taken = existingNames.some((n) => n.toLowerCase() === clean.toLowerCase() && n !== project?.name)
     if (taken) return setError('You already have a project with this name.')
-    onSave({ name: clean, color, description, targetDate })
+    if (from === 'mine' && !copy) return setError('Choose the project to copy, or start from Blank.')
+    onSave({ name: clean, color, description, targetDate, ownPace, startedOn }, sessions)
   }
 
   return (
     <Modal title={editing ? 'Edit project' : 'New project'} onClose={onClose} labelledBy="project-form-title">
       <form onSubmit={submit} className="task-form" noValidate>
+        {!editing && (
+          <fieldset className="field op-start">
+            <legend className="field-label">Start from</legend>
+            <div className="op-opts" role="radiogroup" aria-label="Start from">
+              {[{ id: 'blank', label: 'Blank' }, ...PROJECT_TEMPLATES, ...(mine.length ? [{ id: 'mine', label: 'A project I’ve done…' }] : [])].map((t) => (
+                <label key={t.id} className={`op-opt ${from === t.id ? 'is-selected' : ''}`}>
+                  <input type="radio" name="start-from" value={t.id} checked={from === t.id} onChange={() => start(t.id)} />
+                  {t.label}
+                </label>
+              ))}
+            </div>
+            {from === 'mine' && (
+              <select
+                value={copied}
+                aria-label="Project to copy"
+                onChange={(e) => {
+                  const next = mine.find((p) => p.project.id === e.target.value)
+                  fill(next?.project)
+                  setCopied(e.target.value)
+                  if (next) setColor(next.project.color)
+                }}
+              >
+                <option value="">Choose a project</option>
+                {mine.map((p) => (
+                  <option key={p.project.id} value={p.project.id}>
+                    {p.project.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {sessions.length > 0 && (
+              <small className="op-hint" data-testid="start-hint">
+                Adds {plural(sessions.length, ownPace ? 'session' : 'task')} with steps and times. No dates are set.
+              </small>
+            )}
+          </fieldset>
+        )}
         <label className="field">
           <span className="field-label">Name</span>
           <input
@@ -65,6 +137,21 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
             ))}
           </div>
         </fieldset>
+
+        <label className="op-switch">
+          <input type="checkbox" role="switch" className="switch" checked={ownPace} onChange={(e) => setOwnPace(e.target.checked)} aria-label="At my own pace" />
+          <span>
+            <b>At my own pace</b>
+            <small>Nothing in this project is ever late. Sessions wait until you pick a day.</small>
+          </span>
+        </label>
+
+        {editing && ownPace && (
+          <label className="field">
+            <span className="field-label">Started (optional)</span>
+            <input type="date" value={startedOn} max={todayKey()} onChange={(e) => setStartedOn(e.target.value)} aria-label="Started" />
+          </label>
+        )}
 
         <label className="field">
           <span className="field-label">Target date (optional)</span>
@@ -128,6 +215,14 @@ function countdown(left) {
   return `${plural(-left, 'day')} past`
 }
 
+/** What stands beside the target date: how far off it is, or for an own-pace project (Step 290) only that it is one. */
+function paceWords(r, none) {
+  if (r.project.paused) return 'paused'
+  if (r.project.ownPace) return 'your own pace'
+  return r.daysLeft == null ? none : countdown(r.daysLeft)
+}
+const isPast = (r) => !r.project.ownPace && r.daysLeft != null && r.daysLeft < 0
+
 function Bar({ done, total }) {
   const pct = percent(done, total)
   return (
@@ -145,10 +240,12 @@ function ProjectFolders({ rows, tasks, today, onOpen, onEditTask, onToggle, onAd
     <ul className="jp-folders" data-stays data-of="projects" aria-label="Active projects">
       {rows.map((r) => {
         const { id, name, description, color, targetDate } = r.project
-        const open = projectOpenGroups(tasks, id, today).flatMap((g) => g.tasks)
+        const own = r.project.ownPace
+        const s = own && sessionGroups(tasks, id)
+        const open = own ? [...s.begun, ...s.dated, ...s.waiting] : projectOpenGroups(tasks, id, today).flatMap((g) => g.tasks)
         return (
           <li key={id} className="jp-folder" data-stays data-of="tasks" style={{ '--project': color }} data-testid="project-row">
-            <p className="jp-tab">{!targetDate ? 'No target date' : r.daysLeft < 0 ? `${shortDate(targetDate, today)}, ${countdown(r.daysLeft)}` : `Finish by ${shortDate(targetDate, today)}`}</p>
+            <p className="jp-tab">{own ? (r.project.paused ? 'Paused' : 'At your own pace') : !targetDate ? 'No target date' : r.daysLeft < 0 ? `${shortDate(targetDate, today)}, ${countdown(r.daysLeft)}` : `Finish by ${shortDate(targetDate, today)}`}</p>
             <div className="jp-paper">
               <h2 className="nw-card-title">
                 <button type="button" onClick={() => onOpen(id)}>
@@ -172,7 +269,7 @@ function ProjectFolders({ rows, tasks, today, onOpen, onEditTask, onToggle, onAd
                       </button>
                       <button type="button" className="jp-task" onClick={() => onEditTask(t)}>
                         <span>{t.title}</span>
-                        <small className={t.dueDate && t.dueDate < today ? 'tone-danger' : ''}>{t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}</small>
+                        <small className={t.dueDate && t.dueDate < today ? 'tone-danger' : ''}>{t.dueDate ? formatDueLabel(t.dueDate, today) : own ? 'Not scheduled' : 'No date'}</small>
                       </button>
                     </li>
                   ))}
@@ -180,8 +277,8 @@ function ProjectFolders({ rows, tasks, today, onOpen, onEditTask, onToggle, onAd
               )}
               {open.length === 0 && r.total > 0 && <p className="jp-about">Every task is done.</p>}
               <div className="jp-foot">
-                <button type="button" className="text-button" onClick={() => onAddTask(id)} aria-label={`Add a task to ${name}`}>
-                  <PlusIcon size={14} /> Add task
+                <button type="button" className="text-button" onClick={() => onAddTask(id)} aria-label={`Add a ${own ? 'session' : 'task'} to ${name}`}>
+                  <PlusIcon size={14} /> {own ? 'Add session' : 'Add task'}
                 </button>
                 <button type="button" className="text-button" onClick={() => onOpen(id)} aria-label={`Open ${name}`}>
                   {open.length > IN_FOLDER ? `${open.length - IN_FOLDER} more` : 'Open'}
@@ -264,7 +361,7 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
   const n = o.rows.length
   const next = o.nextFinish
   const nextText = next && (next.daysLeft === 0 ? 'today' : next.daysLeft === 1 ? 'tomorrow' : `in ${next.daysLeft} days`)
-  const when = (r) => (r.next?.dueDate ? formatDueLabel(r.next.dueDate, today) : 'no date')
+  const when = (r) => (r.next?.dueDate ? formatDueLabel(r.next.dueDate, today) : r.project.ownPace ? 'not scheduled' : 'no date')
 
   const finished = o.finished.length > 0 && (
     <section className="pj-finished" aria-label="Finished projects">
@@ -306,7 +403,7 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
                 <span className="pj-phone-top">
                   <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
                   <b>{r.project.name}</b>
-                  <small className={r.daysLeft < 0 && r.daysLeft != null ? 'tone-danger' : ''}>{r.daysLeft == null ? 'no target' : countdown(r.daysLeft)} ›</small>
+                  <small className={isPast(r) ? 'tone-danger' : ''}>{paceWords(r, 'no target')} ›</small>
                 </span>
                 <Bar done={r.done} total={r.total} />
                 <span className="pj-phone-sub">
@@ -439,9 +536,7 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
                   </td>
                   <td className="num">
                     <b>{r.project.targetDate ? shortDate(r.project.targetDate, today) : '—'}</b>
-                    <small className={r.daysLeft != null && r.daysLeft < 0 ? 'tone-danger' : r.daysLeft != null && r.daysLeft <= 7 ? 'pj-soon' : ''}>
-                      {r.daysLeft == null ? 'no target' : countdown(r.daysLeft)}
-                    </small>
+                    <small className={isPast(r) ? 'tone-danger' : !r.project.ownPace && r.daysLeft != null && r.daysLeft <= 7 ? 'pj-soon' : ''}>{paceWords(r, 'no target')}</small>
                   </td>
                 </tr>
               ))}
@@ -494,7 +589,7 @@ function PaceText({ pace, onEditProject }) {
   )
 }
 
-export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, ...itemProps }) {
+export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, onOpenSession, onPauseProject, onAddNote, onEditNote, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const journal = useJournalLook().shown
@@ -509,6 +604,11 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
   const { done, total, late, next, daysLeft } = row
   const pct = percent(done, total)
   const others = projectsOverview(projects, allTasks, today).rows.filter((r) => r.project.id !== project.id)
+  // Step 290: one done at your own pace shows its sessions, and its notes where another shows its pace.
+  const own = project.ownPace === true
+  const status = own ? projectStatus(project, allTasks) : null
+  const word = own ? 'session' : 'task'
+  const shownNext = own ? nextWords(next) : null
   const lateTasks = getProjectGroups(allTasks, project.id, today)[0].tasks
 
   const due = (t) =>
@@ -531,7 +631,9 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       </button>
     )
 
-  const list = (
+  const list = own ? (
+    <SessionList project={project} tasks={allTasks} today={today} plain={journal && !narrow} onOpen={onOpenSession} itemProps={itemProps} />
+  ) : (
     <>
       {groups.length === 0 && closed.length === 0 && (
         <p className="empty-state">
@@ -569,6 +671,15 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
     </>
   )
 
+  // (A project that was once at your own pace keeps showing the notes it has.)
+  const notes = (own || project.notes) && <NotesCard project={project} today={today} shown={journal && !narrow ? 1 : 3} onAdd={onAddNote} onEdit={onEditNote} />
+  const pauseButton = own && !project.completed && (
+    <button type="button" className="button button-ghost" onClick={() => onPauseProject(!project.paused)}>
+      {project.paused ? 'Resume' : 'Pause'}
+      {narrow && ' this project'}
+    </button>
+  )
+
   if (narrow)
     return (
       <div className="view project-view">
@@ -598,28 +709,53 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
             </button>
             {!project.completed && (
               <button type="button" className="button button-primary fab" onClick={onAdd}>
-                <PlusIcon size={16} /> <span className="fab-label">Add task</span>
+                <PlusIcon size={16} /> <span className="fab-label">Add {word}</span>
               </button>
             )}
           </div>
         </header>
-        {toolbar}
+        {!own && toolbar}
         <div className="pj-phone-progress">
           <p>
-            <b>
-              {done} of {total} done
-            </b>
-            <span className={daysLeft != null && daysLeft < 0 && !project.completed ? 'tone-danger' : ''}>
-              {project.completed ? 'Finished' : daysLeft == null ? 'No target date' : `${shortDate(project.targetDate, today)} · ${countdown(daysLeft)}`}
+            <b>{own ? `${done} of ${plural(total, 'session')}` : `${done} of ${total} done`}</b>
+            <span className={!own && daysLeft != null && daysLeft < 0 && !project.completed ? 'tone-danger' : ''}>
+              {own ? `${status} · your own pace` : project.completed ? 'Finished' : daysLeft == null ? 'No target date' : `${shortDate(project.targetDate, today)} · ${countdown(daysLeft)}`}
             </span>
           </p>
           <Bar done={done} total={total} />
         </div>
         {list}
+        {notes}
+        {pauseButton && <p className="op-phone-foot">{pauseButton}</p>}
       </div>
     )
 
-  const glance = (
+  const glance = own ? (
+    <section className="nw-strip pj-strip" aria-label="Project at a glance">
+      <div data-testid="stat-project-done">
+        <span className="nw-label">Done</span>
+        <b>
+          {done} of {total}
+        </b>
+        <small>sessions</small>
+      </div>
+      <div data-testid="stat-project-next">
+        <span className="nw-label">Next</span>
+        <b>{shownNext.big}</b>
+        <small title={shownNext.small}>{shownNext.small}</small>
+      </div>
+      <div data-testid="stat-project-started">
+        <span className="nw-label">Started</span>
+        <b>{project.startedOn ? shortDate(project.startedOn, today) : '—'}</b>
+        <small>{project.startedOn ? 'at your own pace' : 'whenever you like'}</small>
+      </div>
+      <div data-testid="stat-project-target">
+        <span className="nw-label">Target</span>
+        <b>{project.targetDate ? shortDate(project.targetDate, today) : '—'}</b>
+        <small>{!project.targetDate ? 'none set' : daysLeft >= 0 ? countdown(daysLeft).toLowerCase() : 'only a guide'}</small>
+      </div>
+    </section>
+  ) : (
     <section className="nw-strip pj-strip" aria-label="Project at a glance">
       <div data-testid="stat-project-done">
         <span className="nw-label">Done</span>
@@ -684,7 +820,10 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       </button>
       <header className="page-head nw-head">
         <div>
-          <p className="nw-eyebrow">{project.completed ? 'Finished project' : 'Project'}</p>
+          <p className="nw-eyebrow">
+            {project.completed ? 'Finished project' : 'Project'}
+            {own && !project.completed && <StatusPill>{status}</StatusPill>}
+          </p>
           <h1>
             <span className="diamond" style={{ '--project': project.color }} aria-hidden="true" />
             {project.name}
@@ -692,16 +831,17 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           {project.description && <span className="nw-updated">{project.description}</span>}
         </div>
         <div className="page-tools nw-head-right">
-          {toolbar}
+          {!own && toolbar}
           <button type="button" className="button button-ghost" onClick={onEditProject} aria-label="Edit project">
             Edit
           </button>
+          {pauseButton}
           <button type="button" className="button button-ghost" onClick={onToggleProjectComplete}>
             {project.completed ? 'Reopen project' : 'Mark finished'}
           </button>
           {!project.completed && (
             <button type="button" className="button button-primary" onClick={onAdd}>
-              <PlusIcon size={16} /> Add task
+              <PlusIcon size={16} /> Add {word}
             </button>
           )}
         </div>
@@ -713,14 +853,16 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           left={
             <>
               <Blueprint project={project} done={done} total={total} next={project.completed ? null : next} />
+              {own && notes}
               {glance}
-              {!project.completed && pace}
+              {!own && !project.completed && pace}
+              {!own && notes}
             </>
           }
           right={
             <>
-              <StepsSheet note={total > 0 && `${done} of ${total} done`}>{list}</StepsSheet>
-              {!project.completed && <FinishRuler project={project} tasks={allTasks} today={today} />}
+              <StepsSheet note={total > 0 && `${done} of ${total} done${own && !project.completed ? ` · ${status}` : ''}`}>{list}</StepsSheet>
+              {!project.completed && !own && <FinishRuler project={project} tasks={allTasks} today={today} />}
               {elsewhere}
             </>
           }
@@ -730,11 +872,12 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           {glance}
           <Bar done={done} total={total} />
           <div className="nw-grid pj-grid">
-            <section className="bl-card up-list" aria-label="Tasks" data-testid="project-tasks">
+            <section className="bl-card up-list" aria-label={own ? 'Sessions' : 'Tasks'} data-testid="project-tasks">
               {list}
             </section>
             <aside className="nw-side" aria-label={`${project.name} at a glance`}>
-              {pace}
+              {own ? notes : pace}
+              {!own && notes}
               {elsewhere}
             </aside>
           </div>

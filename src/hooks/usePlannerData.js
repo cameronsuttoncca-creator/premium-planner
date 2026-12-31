@@ -10,6 +10,8 @@ import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
 import { createProject, PROJECT_COLORS, toggleProject } from '../lib/projects'
+import * as paceRules from '../lib/ownPace'
+import { applyProjectImport } from '../lib/projectFile'
 import { newAirforce } from '../lib/airforce'
 import { copyFromGoogle, emptyCalendar } from '../lib/calendarEvents'
 import { moveTaskTo } from '../lib/planner'
@@ -150,6 +152,14 @@ export function usePlannerData() {
     const t = setInterval(tidy, 3600000)
     return () => clearInterval(t)
   }, [])
+
+  // Step 290: a session whose day went by goes back to "Not scheduled", as soon as the data or the day changes.
+  useEffect(() => {
+    const keep = () => setData((d) => paceRules.keepOwnPace(d, todayKey()))
+    keep()
+    const t = setInterval(keep, 60000)
+    return () => clearInterval(t)
+  }, [data.tasks, data.projects])
 
   const updateTasks = useCallback((fn) => {
     setData((d) => ({ ...d, tasks: fn(d.tasks) }))
@@ -539,11 +549,20 @@ export function usePlannerData() {
   const deleteTask = useCallback((id) => trashFrom('task', id), [trashFrom])
 
   // ---------- Projects ----------
-  const addProject = useCallback((fields) => {
+  /** `sessions` (Step 290): the ones to start it with, from a template or another project. */
+  const addProject = useCallback((fields, sessions = []) => {
     const project = createProject(fields)
-    setData((d) => ({ ...d, projects: [...d.projects, project] }))
+    setData((d) => ({ ...d, projects: [...d.projects, project], tasks: sessions.length ? [...d.tasks, ...paceRules.sessionTasks(sessions, project.id, d.settings.defaultCategory)] : d.tasks }))
     return project
   }, [])
+
+  // Step 290: projects at your own pace (the rules are in lib/ownPace.js).
+  const changeProject = useCallback((id, fn) => setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? fn(p) : p)) })), [])
+  const pauseProject = useCallback((id, paused) => changeProject(id, (p) => paceRules.setPaused(p, paused)), [changeProject])
+  const addProjectNote = useCallback((id, note) => changeProject(id, (p) => paceRules.addNote(p, note)), [changeProject])
+  const editProjectNote = useCallback((id, noteId, text) => changeProject(id, (p) => paceRules.editNote(p, noteId, text)), [changeProject])
+  const scheduleSession = useCallback((id, day, time) => updateTasks((tasks) => paceRules.scheduleSession(tasks, id, day, time)), [updateTasks])
+  const importProject = useCallback((file) => withImportCopy('Project', (d) => applyProjectImport(d, file)), [withImportCopy])
 
   const editProject = useCallback((id, fields) => {
     setData((d) => ({
@@ -552,6 +571,9 @@ export function usePlannerData() {
         p.id === id
           ? {
               ...p,
+              ownPace: fields.ownPace === true || undefined,
+              paused: (fields.ownPace === true && p.paused) || undefined,
+              startedOn: (fields.ownPace === true ? (isValidDateKey(fields.startedOn) ? fields.startedOn : null) : p.startedOn) || undefined,
               name: fields.name.trim(),
               color: PROJECT_COLORS.includes(fields.color) ? fields.color : p.color,
               description: (fields.description ?? '').trim(),
@@ -824,6 +846,11 @@ export function usePlannerData() {
     setStatus,
     deleteTask,
     moveTask,
+    pauseProject,
+    addProjectNote,
+    editProjectNote,
+    scheduleSession,
+    importProject,
     rescheduleTask,
     importBills,
     addBill,

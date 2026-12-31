@@ -1014,7 +1014,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   await page.getByLabel('Find a setting').fill('recipes')
   assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
   await secs.click()
-  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 7)
+  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 8)
   await page.getByLabel('Find a setting').waitFor()
   await secs.filter({ hasText: 'You' }).click()
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -3056,7 +3056,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 62)
+  assert.equal((await stored()).version, 63)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10257,7 +10257,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 62)
+  assert.equal((await stored()).version, 63)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10552,7 +10552,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 62)
+  assert.equal(saved.version, 63)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10629,7 +10629,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 62)
+  assert.equal(saved.version, 63)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -15770,6 +15770,210 @@ await step('Travel’s Map (Step 289): your trips on a globe, on a computer, a p
     }
   }
   await Promise.all([computer(), phone(false), phone(true), heirloom({ width: 1280, height: 820 }), heirloom({ width: 1024, height: 768 }), empty()])
+})
+
+await step('Projects at your own pace (Step 290): a template, working on a session, pausing, a missed day, notes, a copy and a file, on a computer, a phone and in the Heirloom', async () => {
+  const task = (id, title, more = {}) => ({ id, title, projectId: 'g', category: 'household', duration: 60, createdAt: '2028-02-01T12:00:00.000Z', updatedAt: '2028-02-01T12:00:00.000Z', subtasks: [{ id: `${id}a`, title: `${title} first`, done: false }, { id: `${id}b`, title: `${title} second`, done: false }], ...more })
+  const seed = {
+    version: 63,
+    settings: { name: 'Test', backupAuto: false, look: 'wealth' },
+    projects: [{ id: 'g', name: 'Test garage', color: '#ffa25e', ownPace: true, targetDate: '2028-02-05', createdAt: '2028-02-01T12:00:00.000Z' }, { id: 'x', name: 'Test taxes', color: '#7db8ff', createdAt: '2028-02-01T12:00:00.000Z' }],
+    tasks: [
+      task('t1', 'Tools', { completed: true, completedAt: '2028-02-03T15:00:00.000Z', closedOn: '2028-02-03' }),
+      task('t2', 'Shelves', { dueDate: '2028-02-08', time: '10:00' }), // missed, two days ago
+      task('t3', 'Boxes', { dueDate: '2028-02-10' }),
+      task('t4', 'Floor'),
+      task('x1', 'Test receipts', { projectId: 'x' }),
+    ],
+  }
+  const open = async (options = {}, journal = false) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 860 }, ...options })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`own pace: ${e.message}`))
+    await p.clock.setFixedTime(new Date('2028-02-10T12:00:00')) // a Thursday
+    await p.addInitScript(([d, j]) => {
+      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+      if (j) localStorage.setItem('premium-planner:journal-look', 'on')
+      sessionStorage.setItem('seeded', '1')
+    }, [JSON.stringify(seed), journal])
+    await p.goto(URL)
+    const main = p.locator('.main:not(.is-picture)')
+    return {
+      own, p, main,
+      dialog: p.getByRole('dialog'),
+      saved: () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))),
+      titles: (id) => main.getByTestId(`sessions-${id}`).locator('.op-name b').allTextContents(),
+      fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+    }
+  }
+  const garage = (p) => p.locator('nav[aria-label="Projects"] .nav-item', { hasText: 'Test garage' })
+
+  const computer = async () => {
+    const { own, p, main, dialog, saved, titles, fits } = await open()
+    try {
+      await nav('Projects', p)
+      const row = main.getByTestId('project-row').filter({ hasText: 'Test garage' })
+      assert.match(await row.textContent(), /1 of 4 done.*Boxes.*Today.*your own pace/)
+      assert.match(await main.getByTestId('projects-strip').textContent(), /Late0nothing late/)
+      await garage(p).click()
+      // The missed session is waiting again, with no day and nothing red.
+      assert.deepEqual([await titles('dated'), await titles('waiting')], [['Boxes'], ['Shelves', 'Floor']])
+      assert.equal((await saved()).tasks.find((t) => t.id === 't2').dueDate ?? null, null)
+      assert.equal(await main.getByText(/late|overdue/i).count(), 0)
+      assert.match(await main.getByTestId('project-status').textContent(), /In progress/)
+      assert.match(await main.getByTestId('stat-project-started').textContent(), /Feb 3/)
+      await fits()
+      await p.screenshot({ path: `${OUT}/290-own-pace.png` })
+
+      // Work on one: a step, a note, and pause.
+      await main.getByRole('button', { name: 'Shelves', exact: false }).filter({ hasText: '2 steps' }).click()
+      await dialog.getByText('Test garage · Session 2 of 4 · 1h').waitFor()
+      await dialog.getByRole('checkbox', { name: 'Shelves first' }).click()
+      await dialog.getByText('Steps, 1 of 2').waitFor()
+      await dialog.getByLabel('What I got done (optional)').fill('One wall is up')
+      await p.screenshot({ path: `${OUT}/290-session.png` })
+      await dialog.getByRole('button', { name: 'Pause for now' }).click()
+      await dialog.waitFor({ state: 'detached' })
+      assert.deepEqual(await titles('begun'), ['Shelves'])
+      assert.match(await main.getByTestId('project-note').first().textContent(), /Feb 10 · Shelves.*One wall is up/)
+      // A note typed and not kept is asked about.
+      await main.getByRole('button', { name: 'Continue Shelves' }).click()
+      assert.equal(await dialog.getByRole('checkbox', { name: 'Shelves first' }).getAttribute('aria-checked'), 'true')
+      await dialog.getByLabel('What I got done (optional)').fill('Oops')
+      await p.keyboard.press('Escape')
+      await dialog.getByTestId('modal-ask').getByRole('button', { name: 'Discard' }).click()
+      // Finish it, take that back, and finish it again.
+      await main.getByRole('button', { name: 'Continue Shelves' }).click()
+      await dialog.getByRole('button', { name: 'Finish session' }).click()
+      assert.match(await main.getByTestId('stat-project-done').textContent(), /2 of 4/)
+      await p.getByRole('button', { name: 'Undo' }).click()
+      assert.match(await main.getByTestId('stat-project-done').textContent(), /1 of 4/)
+
+      // A day, a time, and neither.
+      await main.getByRole('button', { name: 'Add a date to Floor' }).click()
+      await dialog.getByLabel('Day', { exact: true }).and(p.locator('input')).fill('2028-02-15')
+      await dialog.getByLabel('Time', { exact: true }).fill('10:00')
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      assert.match(await main.getByTestId('sessions-dated').textContent(), /Boxes.*Floor.*Tue, Feb 15 · 10:00 AM/)
+      await main.getByRole('button', { name: 'Move Floor' }).click()
+      await dialog.locator('.op-opt', { hasText: 'Not scheduled' }).click()
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      assert.deepEqual(await titles('waiting'), ['Floor'])
+      const floor = (await saved()).tasks.find((t) => t.id === 't4')
+      assert.deepEqual([floor.dueDate, floor.time], [null, null])
+
+      // Pause the project; working on it goes on with it.
+      await main.getByRole('button', { name: 'Pause', exact: true }).click()
+      await main.getByTestId('project-status').getByText('Paused').waitFor()
+      assert.match(await p.locator('nav[aria-label="Projects"] .nav-project').nth(1).textContent(), /Test garage/, 'below the ones going on')
+      await main.getByRole('button', { name: 'Continue Shelves' }).click()
+      await dialog.getByRole('checkbox', { name: 'Shelves second' }).click()
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await main.getByTestId('project-status').getByText('In progress').waitFor()
+
+      // Notes by hand: write, change, delete.
+      await main.getByRole('button', { name: '+ Add a note' }).click()
+      await dialog.getByLabel('Note').fill('Buy hooks')
+      await dialog.getByRole('button', { name: 'Save note' }).click()
+      await main.getByTestId('project-note').filter({ hasText: 'Buy hooks' }).click()
+      await dialog.getByRole('button', { name: 'Delete' }).click()
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+      assert.equal(await main.getByTestId('project-note').count(), 1)
+
+      // The Agenda leaves waiting sessions out; today's opens in its own window from there.
+      await nav('Today', p)
+      await main.getByText('Boxes', { exact: true }).first().click()
+      await dialog.getByText('Test garage · Session 3 of 4 · 1h').waitFor()
+      await dialog.getByRole('button', { name: 'Edit' }).click()
+      await dialog.getByText('Edit task').waitFor()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await nav('Upcoming', p)
+      await main.getByTestId('upcoming-nodate').getByText('Test receipts').waitFor()
+      assert.doesNotMatch(await main.getByTestId('upcoming-nodate').textContent(), /Floor|Shelves/)
+
+      // A new one from a template, then one copied from your own.
+      await nav('Projects', p)
+      await main.getByRole('button', { name: 'New project' }).click()
+      await dialog.locator('.op-opt', { hasText: 'Closet' }).click()
+      await dialog.getByText('Adds 4 sessions with steps and times. No dates are set.').waitFor()
+      assert.ok(await dialog.getByRole('switch', { name: 'At my own pace' }).isChecked())
+      await p.screenshot({ path: `${OUT}/290-new-project.png` })
+      await dialog.getByRole('button', { name: 'Create project' }).click()
+      await main.getByRole('heading', { level: 1, name: 'Closet organizing' }).waitFor()
+      assert.equal((await titles('waiting')).length, 4)
+      assert.match(await main.getByTestId('project-status').textContent(), /Not started/)
+      await nav('Projects', p)
+      await main.getByRole('button', { name: 'New project' }).click()
+      await dialog.locator('.op-opt', { hasText: 'A project I’ve done…' }).click()
+      await dialog.getByLabel('Project to copy').selectOption({ label: 'Test garage' })
+      assert.equal(await dialog.getByPlaceholder('e.g. Air Force Enlistment').inputValue(), 'Test garage, Feb 2028')
+      await dialog.getByRole('button', { name: 'Create project' }).click()
+      await main.getByRole('heading', { level: 1, name: 'Test garage, Feb 2028' }).waitFor()
+      assert.deepEqual(await titles('waiting'), ['Tools', 'Shelves', 'Boxes', 'Floor'])
+
+      // One from a file, which adds nothing the second time.
+      await nav('Settings', p)
+      const file = { app: 'premium-planner', kind: 'project', project: { name: 'Test attic', sessions: [{ title: 'Trunks', minutes: 45, steps: ['Open', 'Sort'] }, { title: 'Rafters', minutes: 30 }] } }
+      const bring = () => p.getByTestId('project-import-input').setInputFiles({ name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+      await bring()
+      assert.match(await dialog.getByTestId('project-import-sessions').textContent(), /New project: Test attic.*Trunks45m · 2 steps.*Rafters30m/)
+      await dialog.getByRole('button', { name: 'Import project' }).click()
+      await dialog.waitFor({ state: 'detached' })
+      await bring()
+      await dialog.getByText('Everything in this file is already in the app.').waitFor()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      const d = await saved()
+      const attic = d.projects.find((x) => x.name === 'Test attic')
+      assert.deepEqual([attic.ownPace, d.tasks.filter((t) => t.projectId === attic.id).length], [true, 2])
+    } finally {
+      await own.close()
+    }
+  }
+
+  const phone = async (journal) => {
+    const { own, p, main, dialog, titles, fits } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, journal)
+    try {
+      await phoneGo(p, 'Projects')
+      await main.getByTestId('project-row').filter({ hasText: 'Test garage' }).getByRole('button').tap()
+      await main.getByText('In progress · your own pace').waitFor()
+      assert.deepEqual(await titles('waiting'), ['Shelves', 'Floor'])
+      await fits()
+      await p.screenshot({ path: `${OUT}/290-own-pace-phone${journal ? '-heirloom' : ''}.png`, fullPage: true })
+      await main.getByRole('button', { name: 'Add a date to Floor' }).tap()
+      await dialog.locator('.op-opt', { hasText: 'Saturday' }).tap()
+      await fits()
+      await p.screenshot({ path: `${OUT}/290-session-phone${journal ? '-heirloom' : ''}.png` })
+      await dialog.getByRole('button', { name: 'Close' }).tap()
+      assert.match(await main.getByTestId('sessions-dated').textContent(), /Boxes.*Floor.*Sat, Feb 12/)
+      await main.getByRole('button', { name: 'Pause this project' }).tap()
+      await main.getByText('Paused · your own pace').waitFor()
+    } finally {
+      await own.close()
+    }
+  }
+
+  const heirloom = async () => {
+    const { own, p, main, dialog } = await open({ viewport: { width: 1280, height: 820 } }, true)
+    try {
+      await bookPage(210, p)
+      const steps = main.getByTestId('project-tasks')
+      await steps.getByText('1 of 4 done · In progress').waitFor()
+      assert.deepEqual(await steps.locator('.op-name b').allTextContents(), ['Boxes', 'Shelves', 'Floor'])
+      assert.match(await main.getByTestId('blueprint-next').textContent(), /next: Boxes/)
+      await p.waitForTimeout(400)
+      const notes = await main.getByTestId('project-notes').boundingBox()
+      assert.ok(notes && notes.x + notes.width < 642 && notes.y + notes.height < 790, 'the notes lie on the left page')
+      await p.screenshot({ path: `${OUT}/290-own-pace-heirloom.png` })
+      await steps.getByRole('button', { name: 'Move Boxes' }).click()
+      await dialog.locator('.op-opt', { hasText: 'Not scheduled' }).click()
+      await dialog.getByRole('button', { name: 'Finish session' }).click()
+      await steps.getByText('2 of 4 done · In progress').waitFor()
+    } finally {
+      await own.close()
+    }
+  }
+  await Promise.all([computer(), phone(false), phone(true), heirloom()])
 })
 
 await step('No errors in the browser console', async () => {

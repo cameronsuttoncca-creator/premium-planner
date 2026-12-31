@@ -18,6 +18,7 @@ import { BillsImportDialog } from './Bills'
 import { DatesImportDialog } from './ImportantDates'
 import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
 import { parseChoresFile, planChoresImport } from '../lib/chores'
+import { parseProjectFile, planProjectImport } from '../lib/projectFile'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
 import { parseVaultFile } from '../lib/moneyVault'
 import { parseBooksFile, planBooksImport } from '../lib/books'
@@ -566,7 +567,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportVault, onOpenVault, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash, claudeRows, claudeOn = false, jarvisRows, jarvisOn = false }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportProject, onImportTravel, onImportVault, onOpenVault, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash, claudeRows, claudeOn = false, jarvisRows, jarvisOn = false }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const journal = useJournalLook()
   const endpaper = useEndpaper()
@@ -580,6 +581,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [datesImport, setDatesImport] = useState(null) // { dates, plan }
   const choresInput = useRef(null)
   const [choresImport, setChoresImport] = useState(null) // { file, plan }
+  const projectInput = useRef(null)
+  const [projectImport, setProjectImport] = useState(null) // { file, plan }
   const travelInput = useRef(null)
   const vaultInput = useRef(null)
   const booksInput = useRef(null)
@@ -614,6 +617,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseChoresFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setChoresImport({ file: result, plan: planChoresImport(data, result) })
+  }
+
+  const chooseProjectFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseProjectFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setProjectImport({ file: result, plan: planProjectImport(data, result) })
   }
 
   const chooseTravelFile = async (e) => {
@@ -700,6 +712,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ['bills', 'Bills', 'Adds new bills or fills in amounts and autopay on ones you have. You review every change.', billsInput],
     ['dates', 'Important dates', 'Birthdays, renewals and deadlines. Same titles are updated; the rest are added.', datesInput],
     ['chores', 'Chores', 'Daily chores become routine steps; weekly and monthly ones become repeating tasks.', choresInput],
+    ['project', 'Project', 'A project with its sessions, steps and times. No dates are set.', projectInput],
     ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, places you have been, and your Travel Log.', travelInput],
     ['vault', 'Older years of money', 'Past years for the Money Vault, from a file. They stay apart from your budget and balances.', vaultInput],
     ['books', 'Books', 'Your reading list with status, rating, finish date and notes, plus your yearly goal.', booksInput],
@@ -929,6 +942,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={billsInput} type="file" accept="application/json,.json" onChange={chooseBillsFile} hidden data-testid="bills-import-input" />
       <input ref={datesInput} type="file" accept="application/json,.json" onChange={chooseDatesFile} hidden data-testid="dates-import-input" />
       <input ref={choresInput} type="file" accept="application/json,.json" onChange={chooseChoresFile} hidden data-testid="chores-import-input" />
+      <input ref={projectInput} type="file" accept="application/json,.json" onChange={chooseProjectFile} hidden data-testid="project-import-input" />
       <input ref={vaultInput} type="file" accept="application/json,.json" onChange={chooseVaultFile} hidden data-testid="vault-import-input" />
       <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
       <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
@@ -975,7 +989,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     {
       id: 'trash', title: 'Trash', icon: '♲', color: '#6b5a48', state: data.trash?.length ? `${data.trash.length} deleted ${data.trash.length === 1 ? 'thing' : 'things'}` : 'Empty', blurb: 'What you deleted in the last 30 days, on any of your devices.', settings: ['Recently deleted', 'Restore something you deleted', 'Empty trash'], content: trashRows,
     },
-    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import older years of money', 'Import books', 'Import recipes'], content: importRows },
+    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import a project', 'Import travel', 'Import older years of money', 'Import books', 'Import recipes'], content: importRows },
   ].filter(Boolean)
 
   return (
@@ -1033,6 +1047,19 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             setChoresImport(null)
             const steps = routines.reduce((n, r) => n + r.newSteps.length, 0)
             setMessage({ tone: 'success', text: `Chores imported: ${steps} routine ${steps === 1 ? 'step' : 'steps'}, ${tasks.length} repeating ${tasks.length === 1 ? 'task' : 'tasks'}.` })
+          }}
+        />
+      )}
+
+      {projectImport && (
+        <ProjectImportDialog
+          file={projectImport.file}
+          plan={projectImport.plan}
+          onCancel={() => setProjectImport(null)}
+          onConfirm={() => {
+            onImportProject(projectImport.file)
+            setProjectImport(null)
+            setMessage({ tone: 'success', text: `“${projectImport.plan.project?.name ?? projectImport.file.name}” is in Projects, with ${plural(projectImport.plan.add.length, 'new session', 'new sessions')}.` })
           }}
         />
       )}
@@ -1170,6 +1197,39 @@ function ChoresImportDialog({ plan, onCancel, onConfirm }) {
         </button>
         <button type="button" className="button button-primary" onClick={onConfirm} disabled={nothing}>
           Import chores
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Shows the project a file would add, before anything changes (Step 290). */
+function ProjectImportDialog({ file, plan, onCancel, onConfirm }) {
+  const { project, add, skipped } = plan
+  const nothing = add.length === 0
+  return (
+    <Modal title="Import a project?" onClose={onCancel} width={560} labelledBy="project-import-title">
+      <p className="modal-message">{nothing ? 'Everything in this file is already in the app.' : 'Nothing is removed or changed, and no dates are set. You can edit any of it afterwards.'}</p>
+      {!nothing && (
+        <section className="import-group" data-testid="project-import-sessions">
+          <h3 className="routine-group-title">{project ? `Add ${plural(add.length, 'session', 'sessions')} to “${project.name}”` : `New project: ${file.name}`}</h3>
+          <ul className="import-list">
+            {add.map((s) => (
+              <li key={s.title}>
+                <span>{s.title}</span>
+                <span className="import-detail">{[s.minutes && formatDuration(s.minutes), s.steps.length > 0 && plural(s.steps.length, 'step', 'steps')].filter(Boolean).join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {skipped.length > 0 && <p className="field-hint">Already in the project, so skipped: {skipped.join(', ')}.</p>}
+      <div className="modal-actions">
+        <button type="button" className="button button-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="button button-primary" onClick={onConfirm} disabled={nothing}>
+          Import project
         </button>
       </div>
     </Modal>

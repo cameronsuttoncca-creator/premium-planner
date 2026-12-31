@@ -26,7 +26,7 @@ export function sideBySide(rows, today) {
     const made = r.project.createdAt ? toDateKey(new Date(r.project.createdAt)) : today
     const from = isValidDateKey(made) && made < today ? made : today
     const target = r.project.targetDate
-    return { r, from, to: target && target > today ? target : target ? today : null, open: !target, late: Boolean(target && target < today) }
+    return { r, from, to: target && target > today ? target : target ? today : null, open: !target, late: Boolean(target && target < today && !r.project.ownPace) }
   })
   // Not more than three months back, so an old project doesn't squeeze the rest.
   const back = addMonthsToKey(startOfMonth(today), -3)

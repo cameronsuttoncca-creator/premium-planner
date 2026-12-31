@@ -2,6 +2,8 @@
 //
 // A project is stored like:
 // { id, name, color, description, targetDate, completed, completedAt, createdAt, updatedAt }
+// and, for one done at your own pace (Step 290; the rules are in ownPace.js): ownPace, paused, startedOn and
+// notes: [{ id, day, title, text }], each only there when used.
 // A task joins a project through its `projectId` (or null for "No project").
 
 import { normalizeStudy } from './study'
@@ -35,6 +37,21 @@ export function starterProjects(now = new Date()) {
   }))
 }
 
+const text = (v) => (typeof v === 'string' ? v.trim() : '')
+
+/** What only an own-pace project has (Step 290), cleaned; nothing when it isn't one and has no notes. */
+export function ownPaceParts(raw) {
+  const notes = (Array.isArray(raw.notes) ? raw.notes : [])
+    .filter((n) => n && typeof n.id === 'string' && n.id && isValidDateKey(n.day) && text(n.text))
+    .map((n) => ({ id: n.id, day: n.day, title: text(n.title), text: text(n.text) }))
+  return {
+    ...(raw.ownPace === true ? { ownPace: true } : {}),
+    ...(raw.ownPace === true && raw.paused === true ? { paused: true } : {}),
+    ...(isValidDateKey(raw.startedOn) ? { startedOn: raw.startedOn } : {}),
+    ...(notes.length ? { notes } : {}),
+  }
+}
+
 export function createProject(fields, now = new Date()) {
   const stamp = now.toISOString()
   return {
@@ -47,6 +64,7 @@ export function createProject(fields, now = new Date()) {
     completedAt: null,
     createdAt: stamp,
     updatedAt: stamp,
+    ...(fields.ownPace === true ? { ownPace: true } : {}),
   }
 }
 
@@ -66,6 +84,7 @@ export function normalizeProject(raw) {
     completedAt: raw.completed === true && typeof raw.completedAt === 'string' ? raw.completedAt : null,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
+    ...ownPaceParts(raw),
   }
   const study = normalizeStudy(raw.study) // Step 217; storage.js moves it to the Air Force page (Step 225)
   if (study) project.study = study
@@ -87,9 +106,9 @@ export function toggleProject(project, now = new Date()) {
   return next
 }
 
-/** Projects sorted by name; active ones and completed ones separately. */
+/** Projects sorted by name, paused ones last; active ones and completed ones separately. */
 export function splitProjects(projects) {
-  const byName = (a, b) => a.name.localeCompare(b.name)
+  const byName = (a, b) => Boolean(a.paused) - Boolean(b.paused) || a.name.localeCompare(b.name)
   return {
     active: projects.filter((p) => !p.completed).sort(byName),
     done: projects.filter((p) => p.completed).sort(byName),
@@ -150,13 +169,37 @@ export function nextInProject(tasks, projectId, today) {
   return inOrder.find((t) => t.status !== 'waiting') ?? inOrder[0] ?? null
 }
 
+/** A session you have begun: marked in progress, or with some of its steps ticked. */
+export const isBegun = (t) => isOpen(t) && (t.status === 'in-progress' || (t.subtasks ?? []).some((s) => s.done))
+
+/**
+ * An own-pace project's sessions (Step 290): the ones begun, the ones with a day (soonest first) and the rest, in the
+ * order they were planned. → { begun, dated, waiting, all }; `all` leaves out cancelled ones, so "3 of 10" can be said.
+ */
+export function sessionGroups(tasks, projectId) {
+  const mine = tasks.filter((t) => t.projectId === projectId)
+  const rest = mine.filter((t) => isOpen(t) && !isBegun(t))
+  return {
+    begun: mine.filter(isBegun),
+    dated: rest.filter((t) => t.dueDate).sort((a, b) => (a.dueDate === b.dueDate ? compareTasks(a, b) : a.dueDate < b.dueDate ? -1 : 1)),
+    waiting: rest.filter((t) => !t.dueDate),
+    all: mine.filter((t) => t.status !== 'cancelled'),
+  }
+}
+
+/** The session to do next: one you've begun, else the next one with a day, else the next in order. */
+export function nextSession(tasks, projectId) {
+  const { begun, dated, waiting } = sessionGroups(tasks, projectId)
+  return begun[0] ?? dated[0] ?? waiting[0] ?? null
+}
+
 /** One line of the Projects table. */
 export function projectRow(project, tasks, today) {
   return {
     project,
     ...projectProgress(tasks, project.id),
     late: tasks.filter((t) => t.projectId === project.id && isOpen(t) && t.dueDate && t.dueDate < today).length,
-    next: nextInProject(tasks, project.id, today),
+    next: project.ownPace ? nextSession(tasks, project.id) : nextInProject(tasks, project.id, today),
     daysLeft: project.targetDate ? daysBetween(today, project.targetDate) : null,
   }
 }
@@ -166,7 +209,7 @@ export function projectsOverview(projects, tasks, today) {
   const { active, done } = splitProjects(projects)
   const rows = active
     .map((p) => projectRow(p, tasks, today))
-    .sort((a, b) => (a.project.targetDate ?? '9999').localeCompare(b.project.targetDate ?? '9999') || a.project.name.localeCompare(b.project.name))
+    .sort((a, b) => Boolean(a.project.paused) - Boolean(b.project.paused) || (a.project.targetDate ?? '9999').localeCompare(b.project.targetDate ?? '9999') || a.project.name.localeCompare(b.project.name))
   const finishedOn = (p) => (finishedDay(p) ?? '')
   const finished = done.map((p) => ({ ...projectRow(p, tasks, today), on: finishedOn(p) })).sort((a, b) => b.on.localeCompare(a.on))
   return {
@@ -176,7 +219,7 @@ export function projectsOverview(projects, tasks, today) {
     total: rows.reduce((n, r) => n + r.total, 0),
     late: rows.reduce((n, r) => n + r.late, 0),
     lateIn: rows.filter((r) => r.late).map((r) => r.project.name),
-    nextFinish: rows.find((r) => r.daysLeft != null && r.daysLeft >= 0) ?? null,
+    nextFinish: rows.find((r) => !r.project.ownPace && r.daysLeft != null && r.daysLeft >= 0) ?? null,
     finishedThisYear: finished.filter((r) => r.on.slice(0, 4) === today.slice(0, 4)),
   }
 }

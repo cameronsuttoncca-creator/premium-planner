@@ -1,0 +1,259 @@
+/* Projects at your own pace (Step 290): sessions, notes and the session's window (components/OwnPace.jsx). */
+
+.op-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  color: var(--text);
+  font-size: max(12px, var(--min-text));
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.op-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 12px;
+}
+.op-row + .op-row {
+  border-top: 1px solid var(--border);
+}
+.op-ring {
+  --ring: var(--border-strong);
+}
+.op-ring:hover {
+  color: var(--text-muted);
+}
+.op-ring.is-begun {
+  border-color: var(--gold, var(--accent));
+  background: conic-gradient(var(--gold, var(--accent)) 50%, transparent 0) border-box;
+}
+.op-name {
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.op-name b {
+  display: block;
+  font-size: max(15px, var(--min-text));
+  font-weight: 600;
+  line-height: 1.35;
+}
+.op-name:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.op-name small {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+.op-act {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Notes ---------- */
+.op-notes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-notes li button {
+  display: block;
+  width: 100%;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  font-size: max(14.5px, var(--min-text));
+  line-height: 1.5;
+  text-align: left;
+}
+.op-notes li button:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.op-notes li span {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.op-notes li small,
+.op-none {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(12.5px, var(--min-text));
+}
+.op-none {
+  margin: 0;
+  font-size: max(14px, var(--min-text));
+  line-height: 1.5;
+}
+.op-notes-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 0;
+}
+.op-notes-foot .text-button {
+  padding-inline: 0;
+}
+
+/* ---------- A session's window ---------- */
+.op-facts {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: max(14px, var(--min-text));
+}
+.op-about {
+  margin: 0;
+  white-space: pre-line;
+}
+.op-window fieldset,
+.op-start {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+.op-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-steps li {
+  border-bottom: 1px solid var(--border);
+}
+.op-steps button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  font-size: max(15px, var(--min-text));
+  text-align: left;
+}
+.op-steps i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border-strong);
+  border-radius: 6px;
+}
+.op-steps [aria-checked='true'] {
+  color: var(--text-muted);
+}
+.op-steps [aria-checked='true'] i {
+  border-color: var(--gold, var(--accent));
+  background: var(--gold, var(--accent));
+  color: var(--bg);
+}
+.op-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.op-pick input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+/* ---------- Choices in both windows ---------- */
+.op-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.op-opt {
+  position: relative;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: max(14px, var(--min-text));
+  font-weight: 550;
+  cursor: pointer;
+}
+.op-opt input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.op-opt.is-selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.op-opt:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- The project's form ---------- */
+.op-switch {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.op-switch b {
+  display: block;
+  font-size: max(15px, var(--min-text));
+}
+.op-switch small,
+.op-hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+  line-height: 1.4;
+}
+.op-start select {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .op-row {
+    gap: 12px;
+    padding: 9px 0;
+  }
+  .op-steps button {
+    min-height: 44px;
+  }
+  .op-opt {
+    padding: 10px 13px;
+  }
+  .op-facts .op-pill {
+    margin-left: 0;
+  }
+  /* A session's name can be long: its title takes the room it needs and moves up with the page; the buttons stay. */
+  .modal.op-window .modal-header {
+    position: static;
+    height: auto;
+    min-height: 48px;
+  }
+  .modal.op-window.is-sheet form > .modal-actions {
+    top: -6px;
+    padding-top: 8px;
+  }
+  .op-phone-foot {
+    margin-top: 14px;
+  }
+}
