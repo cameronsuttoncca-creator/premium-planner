@@ -15211,7 +15211,7 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
   ])
 })
 
-const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freeWeb: true, freeCalendar: true, freeDelete: true }
+const FULL = { ...FREE, freeNotes: true, freeMoney: true, freeHealth: true, freePapers: true, freeWeb: true, freeCalendar: true, freeDelete: true }
 
 await step('JARVIS (Step 283): he speaks first, once for each thing and never over a form, and has as much wit as you like', async () => {
   const stamp = { createdAt: '2027-03-01T12:00:00.000Z', updatedAt: '2027-03-01T12:00:00.000Z' }
