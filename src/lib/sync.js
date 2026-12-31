@@ -16,6 +16,8 @@
 export const SYNC_FILE_NAME = 'premium-planner-data.json'
 export const SYNC_STATE_KEY = 'premium-planner:sync'
 export const UPLOAD_DELAY_MS = 3000
+/** Step 288: how often an open planner looks whether another device changed something. */
+export const LOOK_EVERY_MS = 30_000
 
 /** JSON with keys in a fixed order, so the same data always gives the same text. */
 export function stableStringify(value) {

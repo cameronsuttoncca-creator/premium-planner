@@ -199,7 +199,7 @@ export function normalizeData(raw) {
       moneySource: s.moneySource === 'app' ? 'app' : 'sheet',
       // Step 106: when the spreadsheet was switched off (money then stays in the app until "Link again").
       sheetOffAt: s.moneySource === 'app' && typeof s.sheetOffAt === 'string' ? s.sheetOffAt : null,
-      // Step 106: monthly backup files in Google Drive (on unless switched off), and the last one saved.
+      // Step 106: weekly backup files in Google Drive (on unless switched off), and the last one saved.
       backupAuto: s.backupAuto !== false,
       driveBackupAt: typeof s.driveBackupAt === 'string' ? s.driveBackupAt : null,
       driveBackupSize: Number.isFinite(s.driveBackupSize) && s.driveBackupSize >= 0 ? s.driveBackupSize : null,

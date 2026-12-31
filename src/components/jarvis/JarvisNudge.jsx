@@ -7,6 +7,7 @@ import { speakUp } from '../../lib/jarvis/character'
 import { speakDraco } from '../../lib/jarvis/draco'
 import { quiet } from '../../lib/jarvis/next'
 import { headsUp, markTold, readTold, untold } from '../../lib/jarvis/nudges'
+import { isInUse } from '../../lib/inUse'
 import { DRACO, useJarvisPrefs } from '../../lib/jarvis/prefs'
 import { playSound } from '../../lib/jarvis/sounds'
 import { allowVoice, pickVoice, readVoices, speak } from '../../lib/jarvis/voice'
@@ -20,10 +21,7 @@ const MOST = 3
 const LOUD = { from: 7, to: 22 } // outside these hours the card only shows
 let lastAt = 0
 
-const busy = () =>
-  document.visibilityState === 'hidden' ||
-  Boolean(document.querySelector('[role="dialog"], .lock-app[inert]')) ||
-  Boolean(document.activeElement?.matches?.('input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]'))
+const busy = () => document.visibilityState === 'hidden' || Boolean(document.querySelector('.lock-app[inert]')) || isInUse()
 
 /** kind: where its button is, 'side', 'book' or 'float' (phone). onTalk() opens JARVIS on it; onGo(view) opens a page. */
 export function JarvisNudge({ data, now, name, kind, onTalk, onGo }) {

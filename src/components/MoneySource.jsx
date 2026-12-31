@@ -250,7 +250,7 @@ function SummaryList({ rows, problems }) {
 }
 
 /**
- * Step 106 (design BK1): Settings → Your data rows for backup files in Google Drive: monthly by
+ * Step 106 (design BK1): Settings → Your data rows for backup files in Google Drive: weekly by
  * itself (while money is kept in the app), Back up now, and Restore from one of them.
  */
 export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore }) {
@@ -281,7 +281,7 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore 
         testId="drive-backup"
         note={
           <>
-            Monthly into “Premium Planner Backups” in your Drive when you open the app; the last 12 are kept.{' '}
+            Weekly into “Premium Planner Backups” in your Drive when you open the app. The last 12 are kept, and one a month for a year before that.{' '}
             <span className="setting-when" data-testid="drive-backup-last">
               {last}
             </span>
@@ -291,7 +291,7 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore 
         control={
           <span className="money-off-control">
             <label className="money-auto">
-              <input type="checkbox" checked={settings.backupAuto} onChange={(e) => onUpdateSettings({ backupAuto: e.target.checked })} /> Monthly
+              <input type="checkbox" checked={settings.backupAuto} onChange={(e) => onUpdateSettings({ backupAuto: e.target.checked })} /> Weekly
             </label>
             <button type="button" className="button button-primary button-small" onClick={backup.backupNow} disabled={backup.busy}>
               {backup.busy ? 'Backing up…' : 'Back up now'}

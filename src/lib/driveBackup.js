@@ -1,6 +1,7 @@
 // Step 106 (design BK1): backup files in your Google Drive, once the app holds your only copy of
-// your money. Once a month (and whenever you press Back up now) a dated backup file goes into a
-// "Premium Planner Backups" folder the app makes; the last 12 are kept. The permission used,
+// your money. Once a week (Step 288; it was once a month) and whenever you press Back up now, a dated
+// backup file goes into a "Premium Planner Backups" folder the app makes. The last 12 are kept, and before
+// those the last one of each month, for 12 months. The permission used,
 // "drive.file", only reaches files and folders this app created — the same one as itineraries.
 
 import { call } from './googleApi'
@@ -10,7 +11,8 @@ const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 export const BACKUP_FOLDER = 'Premium Planner Backups'
 const FOLDER_TYPE = 'application/vnd.google-apps.folder'
 export const KEEP_BACKUPS = 12
-export const BACKUP_EVERY_DAYS = 30
+export const KEEP_MONTHS = 12
+export const BACKUP_EVERY_DAYS = 7
 const DAY = 24 * 60 * 60 * 1000
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -20,16 +22,23 @@ export function backupName(now = new Date()) {
   return `Premium Planner backup ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`
 }
 
-/** True when automatic backups are on and the last one was 30 or more days ago (or never). */
+/** True when automatic backups are on and the last one was a week or more ago (or never). */
 export function backupDue(settings, now = new Date()) {
   if (!settings?.backupAuto) return false
   const last = Date.parse(settings.driveBackupAt ?? '')
   return !Number.isFinite(last) || now.getTime() - last >= BACKUP_EVERY_DAYS * DAY
 }
 
-/** The backups to delete so only the newest `keep` remain (files listed in any order). */
-export function oldBackups(files, keep = KEEP_BACKUPS) {
-  return [...files].sort((a, b) => (a.createdTime < b.createdTime ? 1 : a.createdTime > b.createdTime ? -1 : 0)).slice(keep)
+/**
+ * The backups to delete (files listed in any order). The newest `keep` stay, and of those before them the
+ * last one of each month, for `months` months.
+ */
+export function oldBackups(files, keep = KEEP_BACKUPS, months = KEEP_MONTHS) {
+  const all = [...files].sort((a, b) => (a.createdTime < b.createdTime ? 1 : a.createdTime > b.createdTime ? -1 : 0))
+  const monthOf = (f) => f.createdTime.slice(0, 7)
+  const lastOfMonth = all.filter((f, i) => i === 0 || monthOf(f) !== monthOf(all[i - 1]))
+  const kept = new Set([...all.slice(0, keep), ...lastOfMonth.filter((f) => all.indexOf(f) >= keep).slice(0, months)])
+  return all.filter((f) => !kept.has(f))
 }
 
 /** "412 KB" / "1.2 MB". */
@@ -72,7 +81,7 @@ export async function listBackups(token, folder) {
 }
 
 /**
- * Save a backup file and delete all but the newest 12.
+ * Save a backup file and delete the old ones (see oldBackups).
  * Returns { folderId, fileId, name, size, savedAt }.
  */
 export async function saveBackup(token, text, knownFolder, now = new Date()) {
