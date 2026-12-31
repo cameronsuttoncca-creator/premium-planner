@@ -25,8 +25,9 @@ import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
 import { addRecentSearch, readRecentSearches } from './lib/search'
-import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
+import { countTodayRemaining, getUpcomingGroups, isOpen } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
+import { withoutWaiting } from './lib/ownPace'
 import { SearchBox } from './components/Sidebar'
 import { Book } from './components/Book'
 import { BookChapter, BookIndex, BookPlate } from './components/BookPages'
@@ -38,6 +39,7 @@ import { CompletedView, TodayView, UpcomingView, SettingsView } from './componen
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView, ProjectsView } from './components/Projects'
+import { SessionWindow } from './components/OwnPace'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
 import { YearReviewView } from './components/YearReview'
@@ -161,6 +163,7 @@ export default function App() {
   const [noteToOpen, setNoteToOpen] = useState(null) // a note to open on the Notes page (from the Planner or Search)
   const [form, setForm] = useState(null) // null | { task } | { defaultDueDate }
   const [toDelete, setToDelete] = useState(null)
+  const [session, setSession] = useState(null) // null | { id, choosing }: a session of an own-pace project (Step 290)
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
   const [projectToDelete, setProjectToDelete] = useState(null)
   const [query, setQuery] = useState('')
@@ -260,9 +263,20 @@ export default function App() {
   const scrapAt = (view, page) => view === 'bucket' || (view === 'travel' && ((page === 'next' && nextTrip(data.travel.trips, today)) || tripPlanOpen))
   const openPage = inBook && bookPage?.view === shownView ? bookPage.id : ''
 
+  // Sessions of an own-pace project wait on the project's page, not on the lists of things without a date (Step 290).
+  const datedTasks = withoutWaiting(visibleTasks, data.projects)
+  // Step 290: an open session of an own-pace project opens in its own window, wherever it's tapped.
+  const sessionTask = session ? data.tasks.find((t) => t.id === session.id && isOpen(t) && projectsById[t.projectId]) : null
+  const openTask = (task) => (isOpen(task) && projectsById[task.projectId]?.ownPace ? setSession({ id: task.id }) : setForm({ task }))
+  const noteSession = (text) => text.trim() && planner.addProjectNote(sessionTask.projectId, { day: today, title: sessionTask.title, text })
+  // Working on a paused project goes on with it.
+  const workOn = (change) => {
+    change()
+    if (projectsById[sessionTask.projectId]?.paused) planner.pauseProject(sessionTask.projectId, false)
+  }
   const counts = {
     today: countTodayRemaining(data.tasks, today),
-    upcoming: getUpcomingGroups(data.tasks, today).reduce((n, g) => n + g.tasks.length, 0),
+    upcoming: getUpcomingGroups(withoutWaiting(data.tasks, data.projects), today).reduce((n, g) => n + g.tasks.length, 0),
     dates: remindersFor(datesShown, today).length,
   }
 
@@ -270,7 +284,7 @@ export default function App() {
     onToggle: planner.toggleComplete,
     onToggleSubtask: planner.toggleSubtask,
     onSetStatus: planner.setStatus,
-    onEdit: (task) => setForm({ task }),
+    onEdit: openTask,
     onDelete: (task) => setToDelete(task),
     projectsById,
     currentProjectId: currentProject?.id,
@@ -622,7 +636,7 @@ export default function App() {
             onGo={selectView}
             onOpenNote={openNote}
             onOpenTransaction={openTransaction}
-            onEditTask={(task) => setForm({ task })}
+            onEditTask={openTask}
             onNew={pickNew}
             onSeeAll={(q) => {
               setQuery(q)
@@ -846,7 +860,7 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
+            <UpcomingView tasks={datedTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
           )}
           {shownView === 'planner' && (
             // One calendar with two sides, Schedule and Finances (Steps 219, 234).
@@ -858,7 +872,7 @@ export default function App() {
               initialDate={plannerDate}
               money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks, tasks: data.tasks }}
               google={google}
-              tasks={visibleTasks}
+              tasks={datedTasks}
               {...planExtras}
               onOpenDates={() => selectView('dates')}
               notes={data.notes}
@@ -961,7 +975,7 @@ export default function App() {
                 makeTask: planner.makeTaskFromNote,
                 openTask: (id) => {
                   const task = data.tasks.find((t) => t.id === id)
-                  if (task) setForm({ task })
+                  if (task) openTask(task)
                 },
                 openDay,
               }}
@@ -1251,6 +1265,10 @@ export default function App() {
               onSetDate={planner.moveTask}
               onAdd={() => setForm({ defaultProjectId: currentProject.id })}
               onEditProject={() => setProjectForm({ project: currentProject })}
+              onOpenSession={(task, choosing) => setSession({ id: task.id, choosing })}
+              onPauseProject={(paused) => planner.pauseProject(currentProject.id, paused)}
+              onAddNote={(note) => planner.addProjectNote(currentProject.id, note)}
+              onEditNote={(id, text) => planner.editProjectNote(currentProject.id, id, text)}
               onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
               {...itemProps}
             />
@@ -1265,6 +1283,7 @@ export default function App() {
               onImportBills={planner.importBills}
               onImportDates={planner.importDates}
               onImportChores={planner.importChores}
+              onImportProject={planner.importProject}
               onImportTravel={planner.importTravel}
               onImportVault={planner.importVault}
               onOpenVault={() => selectView('vault')}
@@ -1325,6 +1344,7 @@ export default function App() {
             setToDelete(null)
             setProjectForm(null)
             setProjectToDelete(null)
+            setSession(null)
             if (sync.choice) sync.decideLater()
           }}
         >
@@ -1347,6 +1367,37 @@ export default function App() {
             onDelete={() => {
               setToDelete(form.task)
               setForm(null)
+            }}
+          />
+        )}
+
+        {sessionTask && (
+          <SessionWindow
+            key={sessionTask.id}
+            task={sessionTask}
+            project={projectsById[sessionTask.projectId]}
+            tasks={data.tasks}
+            today={today}
+            choosing={session.choosing}
+            onClose={() => setSession(null)}
+            onToggleStep={(id) => workOn(() => planner.toggleSubtask(sessionTask.id, id))}
+            onSchedule={(day, time) => planner.scheduleSession(sessionTask.id, day, time)}
+            onEdit={(note) => {
+              noteSession(note)
+              setSession(null)
+              setForm({ task: sessionTask })
+            }}
+            onPause={(note) => {
+              noteSession(note)
+              workOn(() => planner.setStatus(sessionTask.id, 'in-progress'))
+              setSession(null)
+              setToast({ text: 'Saved. Pick it up again whenever you like.' })
+            }}
+            onFinish={(note) => {
+              noteSession(note)
+              workOn(() => planner.toggleComplete(sessionTask.id))
+              setSession(null)
+              setToast({ text: `“${sessionTask.title}” is finished`, undo: () => planner.toggleComplete(sessionTask.id) })
             }}
           />
         )}
@@ -1375,11 +1426,13 @@ export default function App() {
           <ProjectForm
             project={projectForm.project}
             existingNames={data.projects.map((p) => p.name)}
+            projects={data.projects}
+            tasks={data.tasks}
             onClose={() => setProjectForm(null)}
-            onSave={(fields) => {
+            onSave={(fields, sessions) => {
               if (projectForm.project) planner.editProject(projectForm.project.id, fields)
               else {
-                const created = planner.addProject(fields)
+                const created = planner.addProject(fields, sessions)
                 setView(`project:${created.id}`)
               }
               setProjectForm(null)

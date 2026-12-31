@@ -5,6 +5,7 @@
 // the times but can't read the words: the key is in your planner's data, which only your devices have.
 // This file works out the list; useReminders.js sends it.
 
+import { ownPaceIds } from './ownPace'
 import { addDays, daysBetween, fromDateKey, todayKey } from './dates'
 import { CHECK_IN_DAYS, balancesAge, needsCheckIn } from './accountsApp'
 import { billsBetween } from './bills'
@@ -48,11 +49,13 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const names = (list, most) => (list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : list.join(', '))
 
 /** One morning's parts, most useful first: tasks, bills, dates. Empty when there's nothing to say. */
-export function morningParts({ tasks = [], bills = [], dates = [] }, day, days, today) {
+export function morningParts({ tasks = [], bills = [], dates = [], projects = [] }, day, days, today) {
   const mine = days[day]
   const act = (t) => isOpen(t) && t.status !== 'waiting'
   const due = mine.tasks.filter(act).length + mine.previews.filter((p) => act(p.task)).length
-  const late = tasks.filter((t) => act(t) && t.dueDate && t.dueDate < day).length
+  // Step 290: these are worked out days ahead, and a session of an own-pace project is never late.
+  const easy = ownPaceIds(projects)
+  const late = tasks.filter((t) => act(t) && t.dueDate && t.dueDate < day && !easy.has(t.projectId)).length
   const parts = []
   if (due) parts.push(`${count(due, 'task')} today${late ? `, ${late} late` : ''}`)
   else if (late) parts.push(count(late, 'late task'))

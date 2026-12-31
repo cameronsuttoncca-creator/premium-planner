@@ -83,7 +83,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 60 = what JARVIS picked up by himself, and what you talked about (jarvisMemory[].learned and about, jarvisTalks, Step 285).
 // 61 = the Card plan: which cards to carry, their small bills and reminders, and what a place counts as (cardRewards.plan, places, Step 286).
 // 62 = Travel's Map: where your trips start from, and places you put on it by hand (travel.atlas, Step 289).
-export const SCHEMA_VERSION = 62
+// 63 = projects at your own pace: ownPace, paused, startedOn and dated notes on a project (Step 290).
+export const SCHEMA_VERSION = 63
 
 export function emptyData() {
   return {

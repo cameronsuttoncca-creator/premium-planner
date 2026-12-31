@@ -437,6 +437,36 @@
       box-shadow: 0 3px 7px rgba(6, 18, 32, 0.5);
       transform: rotate(-0.6deg);
     }
+    /* own-pace projects (Step 290): the notes lie on the plan, and sessions are ruled lines like the steps */
+    & .jq-project .op-notes {
+      position: relative;
+      padding: 12px 22px 12px;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 7px rgba(6, 18, 32, 0.5);
+      transform: rotate(-0.6deg);
+    }
+    & .jq-project .op-notes h2 {
+      font-size: 34px;
+      line-height: 1.1;
+    }
+    & .jq-project .op-notes li button {
+      padding: 2px 0;
+    }
+    /* beside the title, so the paper stays short */
+    & .jq-project .op-notes-foot {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      margin: 0;
+    }
+    & .jq-steps .op-row {
+      padding: 8px 0;
+      border-color: var(--ruled);
+    }
+    & .jq-steps .countdown-group {
+      margin: 0;
+    }
     & .jq-project .pj-pace {
       margin: 4px 0 0;
       font-family: var(--font-serif);
