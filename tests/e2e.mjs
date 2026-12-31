@@ -135,6 +135,7 @@ const NAV_ROUTES = {
   Debt: ['Net worth', 'Debt'],
   Investments: ['Net worth', 'Investments'],
   'Card Guide': ['Cards'],
+  'Card plan': ['Cards', 'Card plan'],
   'Monthly Report': ['Reports'],
   'Money Vault': ['Reports', 'Money Vault'], 'Month close': ['Reports', 'Month close'],
   Today: ['Today', 'To do'],
@@ -147,7 +148,7 @@ const NAV_ROUTES = {
   'Bucket List': ['Travel', 'Someday'],
 }
 // In the Heirloom (Step 242) there is no sidebar: a page is opened by its number.
-const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, 'Month close': 315, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
+const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, 'Month close': 315, 'Card plan': 317, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
 async function openBook(pg = page) {
   await pg.locator('.hb-jump').waitFor({ state: 'attached' }) // hidden while the cover is shut
   if (await pg.getByTestId('heirloom-cover').count()) await pg.getByTestId('heirloom-cover').click()
@@ -556,7 +557,7 @@ await step('Delete from inside the edit form', async () => {
 // title, then (for pages kept together) its tab. Settings is the gear on Home.
 const PHONE_PAGE = {
   'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
-  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'], 'Money Vault': ['Wealth', 'Reports', 'Money Vault'], 'Month close': ['Wealth', 'Reports', 'Month close'],
+  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Card plan': ['Wealth', 'Cards', 'Card plan'], 'Monthly Report': ['Wealth', 'Reports'], 'Money Vault': ['Wealth', 'Reports', 'Money Vault'], 'Month close': ['Wealth', 'Reports', 'Month close'],
   Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Calendar', null, 'Calendar'], Upcoming: ['Calendar', null, 'Agenda'], 'Important Dates': ['Calendar', null, 'Dates'],
   Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
   Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Air Force': ['Life', 'Air Force'], 'Year in review': ['Life', 'Year'],
@@ -3055,7 +3056,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 60)
+  assert.equal((await stored()).version, 61)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10254,7 +10255,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 60)
+  assert.equal((await stored()).version, 61)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10549,7 +10550,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 60)
+  assert.equal(saved.version, 61)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10626,7 +10627,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 60)
+  assert.equal(saved.version, 61)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12636,7 +12637,7 @@ await step('The Heirloom (Step 259): on an iPad every tab is there, names and am
       for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
       assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
     }
-    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 315, 615]) {
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 315, 317, 615]) {
       await bookPage(page, p)
       await p.waitForTimeout(300)
       assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
@@ -13307,6 +13308,178 @@ await step('Month close (Step 284): page 315 of the Heirloom, with nothing to sc
     await p.getByRole('dialog', { name: 'Do these match your bank?' }).getByRole('button', { name: 'Skip this' }).click()
     await headline('One thing for you')
     await still('one question')
+  } finally {
+    await own.close()
+  }
+})
+
+// The Card plan (Step 286), with made-up cards and purchases.
+const planWindow = async (options = {}, look = 'schedule') => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 860 }, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`card plan: ${e.message}`))
+  await p.clock.setFixedTime(new Date('2028-03-10T12:00:00'))
+  const cards = ['Active Cash - Test Bank', 'Autograph - Test Bank', 'Blue Cash Everyday - Other Bank', 'Quicksilver', 'Freedom Flex']
+  const row = (id, date, description, amount, category, card) => ({ id, date, description, amount, category, account: cards[card], type: 'expense', notes: '' })
+  const account = (name, i) => ({ id: `a${i}`, name, group: 'cards', type: 'Credit card', balance: i === 4 ? 1500 : 0, updatedOn: '2028-03-09', start: { balance: i === 4 ? 1500 : 0, on: '2028-03-09', seen: [] } })
+  const bill = (id, name, amount, on) => ({ id, name, amount, dueDate: '2028-04-02', repeat: { unit: 'month', interval: 1 }, payments: [], subscription: { category: '', account: on, started: '', endedOn: null, prices: [] } })
+  const data = {
+    version: 60, settings: { name: 'Test', backupAuto: false, look, moneySource: 'app' }, tasks: [], projects: [],
+    bills: [bill('b1', 'Test Films', 12, cards[0]), bill('b2', 'Test Storage', 20, cards[4])],
+    travel: { trips: [{ id: 'trip1', name: 'Test Island', startDate: '2028-04-20', endDate: '2028-04-27', status: 'booked' }] },
+    budget: {
+      transactions: [
+        row('t1', '2027-04-01', 'Test Repairs', -900, 'Car', 3),
+        row('t2', '2027-08-01', 'Test Repairs', -900, 'Car', 3),
+        row('t3', '2027-12-20', 'Test Kitchen', -800, 'Restaurants', 3),
+        row('t4', '2028-01-05', 'Amazon', -900, 'Shopping', 3),
+        row('t5', '2028-02-05', 'Amazon', -900, 'Shopping', 2),
+        row('t6', '2028-02-09', 'Test Cruise', -2500, 'Travel', 4),
+      ],
+      accounts: { totals: [], cardOfMonth: null, list: cards.map(account) },
+    },
+  }
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify(data))
+  await p.goto(URL)
+  const here = p.locator('.main:not(.is-picture)')
+  return {
+    own, p, here,
+    headline: (text) => here.getByTestId('cp-headline').getByText(text, { exact: true }).waitFor(),
+    carried: () => here.getByTestId('cp-carry').locator('h2').allTextContents(),
+    undo: () => p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click(),
+    saved: async () => (await p.waitForTimeout(350), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+  }
+}
+
+await step('Card plan (Step 286): the cards worth carrying, a bill for each of the others, and reminders for the to-do list', async () => {
+  const { own, p, headline, carried, undo, saved, fits } = await planWindow()
+  try {
+    await nav('Card plan', p)
+    await headline('Carry two cards in 2028')
+    assert.deepEqual(await carried(), ['Blue Cash Everyday', 'Active Cash'])
+    assert.match(await p.locator('.cp-lead').textContent(), /would earn about \$106 with these two, against about \$80 the way you used your cards/)
+    assert.match(await p.getByTestId('cp-trip').textContent(), /On your trip, April 20 to 27Outside the US, pay with Autograph: it adds no fee\. Leave Blue Cash Everyday and Active Cash at home/)
+    assert.deepEqual(await p.getByTestId('cp-bar').allTextContents(), ['1 card$88', '2 cards$106', '3 cards$114', '4 cards$114', 'All 5$114'])
+    await fits()
+    await p.screenshot({ path: `${OUT}/286-computer.png`, fullPage: true })
+
+    // A small bill moves to a card that has none: the bill's own card changes with it, and Undo puts it back.
+    const autograph = p.getByTestId('cp-home').filter({ hasText: 'Autograph' })
+    assert.match(await autograph.textContent(), /Move it here from Active Cash - Test Bank\..*Not used in the planner yet/)
+    assert.match(await p.getByTestId('cp-home').filter({ hasText: 'Freedom Flex' }).locator('p').textContent(), /On this card already\. Next charge April 2\. Pay off the \$1,500\.00 you owe on it first\./)
+    await p.getByRole('button', { name: 'I moved Test Films to Autograph' }).click()
+    await autograph.getByText('On this card already').waitFor()
+    assert.equal((await saved()).bills[0].subscription.account, 'Autograph - Test Bank')
+    await undo()
+    await autograph.getByText('Move it here').waitFor()
+    let now = await saved()
+    assert.deepEqual([now.bills[0].subscription.account, now.cardRewards.plan], ['Active Cash - Test Bank', undefined])
+    await p.getByLabel('Small bill for Quicksilver').selectOption({ label: 'Test Films' })
+    await p.getByRole('button', { name: 'I moved Test Films to Quicksilver' }).waitFor()
+    assert.equal(await p.getByLabel('Small bill for Autograph').inputValue(), 'none')
+
+    // What a place counts as changes the sums.
+    await p.getByRole('button', { name: 'What each place counts as' }).click()
+    const places = p.getByTestId('cp-places')
+    await places.getByLabel('What Test Repairs counts as').selectOption('dining')
+    await places.getByRole('button', { name: 'Done' }).click()
+    await headline('Carry two cards in 2028')
+    assert.deepEqual(await carried(), ['Autograph', 'Blue Cash Everyday'])
+
+    // Your own choice instead, and back to the suggestion.
+    await p.getByRole('button', { name: 'Choose cards' }).click()
+    const choose = p.getByTestId('cp-choose')
+    await choose.getByLabel('Blue Cash Everyday - Other Bank').uncheck()
+    await choose.getByLabel('Autograph - Test Bank').uncheck()
+    assert.ok(await choose.getByRole('button', { name: 'Carry these' }).isDisabled())
+    await choose.getByLabel('Active Cash - Test Bank').check()
+    assert.equal(await choose.getByTestId('cp-would').textContent(), 'One card: about $88 on the same purchases.')
+    await choose.getByRole('button', { name: 'Carry these' }).click()
+    await headline('Carry one card in 2028')
+    assert.deepEqual((await saved()).cardRewards.plan.carry, ['active cash - test bank'])
+    await p.reload()
+    await nav('Card plan', p)
+    await headline('Carry one card in 2028')
+    await p.getByRole('button', { name: 'Choose cards' }).click()
+    await choose.getByRole('button', { name: 'Use the suggestion' }).click()
+    await headline('Carry two cards in 2028')
+
+    // Reminders: one, then the rest, as Finance to-dos on their days; Undo takes the last ones off again.
+    const reminders = p.getByTestId('cp-reminder')
+    assert.equal(await reminders.count(), 4)
+    await p.getByRole('button', { name: 'Add “Check your card rates” to my to-do list' }).click()
+    await reminders.filter({ hasText: 'Check your card rates' }).getByText('On your list').waitFor()
+    await p.getByRole('button', { name: 'Add all to my to-do list' }).click()
+    await p.getByText('Three reminders added to your to-do list').waitFor()
+    now = await saved()
+    assert.deepEqual(now.tasks.map((t) => [t.title, t.dueDate, t.category]).sort((a, b) => a[1].localeCompare(b[1])), [
+      ['Pack the right card for Test Island', '2028-04-19', 'finance'],
+      ['Check your card rates', '2028-06-01', 'finance'],
+      ['Cash in your card rewards again', '2028-09-01', 'finance'],
+      ['Use the right card for gifts', '2028-11-01', 'finance'],
+    ])
+    await undo()
+    await p.getByRole('button', { name: 'Add all to my to-do list' }).waitFor()
+    assert.equal((await saved()).tasks.length, 1)
+
+    // The rates are a click away.
+    await p.getByRole('button', { name: 'Check the rates once' }).click()
+    await p.getByTestId('which-sheet').waitFor()
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Card plan (Step 286): on a phone, and before there is anything to go by', async () => {
+  const { own, p, headline, carried, saved, fits } = await planWindow({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  try {
+    await phoneGo(p, 'Card plan')
+    await headline('Carry two cards in 2028')
+    await fits()
+    await p.screenshot({ path: `${OUT}/286-phone.png`, fullPage: true })
+    await p.getByRole('button', { name: 'What each place counts as' }).click()
+    await p.getByTestId('cp-places').getByLabel('What Amazon counts as').waitFor()
+    await fits()
+    await p.getByTestId('cp-places').getByRole('button', { name: 'Done' }).click()
+    // With no purchases there is no suggestion, but the cards can still be chosen.
+    const now = await saved()
+    now.budget.transactions = []
+    await p.evaluate((d) => { sessionStorage.setItem('seeded', '1'); window.premiumPlannerStore.setItem('premium-planner:data', d) }, JSON.stringify(now))
+    await p.reload()
+    await phoneGo(p, 'Card plan')
+    await p.getByTestId('cp-empty').getByText('No card purchases to go by yet.').waitFor()
+    await p.getByRole('button', { name: 'Choose cards' }).click()
+    await p.getByTestId('cp-choose').getByLabel('Quicksilver').check()
+    await p.getByTestId('cp-choose').getByRole('button', { name: 'Carry these' }).click()
+    await headline('Carry one card in 2028')
+    assert.deepEqual(await carried(), ['Quicksilver'])
+    await fits()
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Card plan (Step 286): page 317 of the Heirloom, with nothing to scroll', async () => {
+  const { own, p, here, headline, carried } = await planWindow({}, 'wealth')
+  try {
+    await p.evaluate(() => localStorage.setItem('premium-planner:journal-look', 'on'))
+    await p.reload()
+    await bookPage(317, p)
+    await headline('Carry two cards in 2028')
+    for (const size of [{ width: 1180, height: 820 }, { width: 1280, height: 820 }]) {
+      await p.setViewportSize(size)
+      let found
+      for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+      assert.equal(found.length, 0, `nothing scrolls at ${size.width} (${found.slice(0, 4)})`)
+      assert.equal((await carried()).length, 2)
+      assert.ok(await here.getByRole('button', { name: 'Choose cards' }).isVisible())
+    }
+    await p.screenshot({ path: `${OUT}/286-heirloom.png` })
   } finally {
     await own.close()
   }

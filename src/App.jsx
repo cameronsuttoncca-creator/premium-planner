@@ -112,6 +112,7 @@ const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView'
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 const VaultView = lazyPage(() => import('./components/Vault'), 'VaultView')
 const MonthCloseView = lazyPage(() => import('./components/MonthClose'), 'MonthCloseView')
+const CardPlanView = lazyPage(() => import('./components/CardPlan'), 'CardPlanView')
 // Step 268: only read in when it's first opened.
 const JarvisNudge = lazy(() => import('./components/jarvis/JarvisNudge').then((m) => ({ default: m.JarvisNudge })))
 const Jarvis = lazy(() => import('./components/jarvis/Jarvis').then((m) => ({ default: m.Jarvis })))
@@ -1203,6 +1204,15 @@ export default function App() {
           )}
           {shownView === 'vault' && (
             <VaultView vault={data.moneyVault} transactions={data.budget.transactions} today={today} onImport={() => selectView('settings:import')} onSetCategory={planner.setVaultCategory} />
+          )}
+          {shownView === 'cardplan' && (
+            <CardPlanView
+              data={{ ...data, budget: moneyBudget }}
+              today={today}
+              actions={{ change: planner.changeCardPlan, editBill: planner.editBill, addTask: planner.addTask, deleteTask: planner.deleteTask }}
+              onOpen={selectView}
+              onToast={setToast}
+            />
           )}
           {shownView === 'close' && (
             <MonthCloseView

@@ -81,7 +81,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 58 = a book's genre and length, and the ones you don't want suggested (books.items[].genre, pages, skip, Step 282).
 // 59 = closing a month: your answers, your bank's balances and the month as it was (budget.closes, Step 284).
 // 60 = what JARVIS picked up by himself, and what you talked about (jarvisMemory[].learned and about, jarvisTalks, Step 285).
-export const SCHEMA_VERSION = 60
+// 61 = the Card plan: which cards to carry, their small bills and reminders, and what a place counts as (cardRewards.plan, places, Step 286).
+export const SCHEMA_VERSION = 61
 
 export function emptyData() {
   return {
