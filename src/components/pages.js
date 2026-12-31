@@ -15,7 +15,7 @@ export const PAGES = pageDestinations(NAV, {
     dates: 'important birthdays',
     upcoming: 'upcoming',
     habits: 'routines',
-    travel: 'trips places journal experiences',
+    travel: 'trips places journal experiences map globe atlas',
     bucket: 'bucket list',
     books: 'reading',
     recipes: 'groceries cooking meals',

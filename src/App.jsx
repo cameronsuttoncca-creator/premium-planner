@@ -1091,6 +1091,7 @@ export default function App() {
                 editExperience: planner.editExperience,
                 deleteExperience: planner.deleteExperience,
                 addTripToLog: planner.addTripToLog,
+                changeAtlas: planner.changeAtlas,
               }}
               onOpenBucket={() => selectView('bucket')}
               google={google}

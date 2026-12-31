@@ -51,6 +51,7 @@ export const CHAPTERS = [
       { place: 'travel@journal', n: 402, label: 'Journal' },
       { place: 'travel@places', n: 404, label: 'Places' },
       { place: 'bucket', n: 406, label: 'Someday' },
+      { place: 'travel@map', n: 408, label: 'Map' },
       { place: 'travel@next', n: 410, label: 'Next trip' },
       { place: 'travel@days', n: 412, label: 'Day by day' },
     ],
