@@ -38,6 +38,7 @@ import {
   CONTINENTS,
   tripCostBar,
   travelYear,
+  costKind,
 } from './travel'
 import { normalizeData } from './storage'
 
@@ -349,5 +350,19 @@ describe('a place\'s own page (Step 108, PL2)', () => {
     expect(placeLinks('continent', 'Europe', { trips, bucket, countries }).trips.map((t) => t.id)).toEqual(['t2'])
     expect(regionOf('Florida')).toBe('South')
     expect(regionOf('Testland')).toBe(null)
+  })
+})
+
+describe('what a trip costs: bookings and budgets (Step 292)', () => {
+  it('sorts older costs by their name, and keeps what you chose', () => {
+    const kinds = (names) => names.map((category) => costKind({ category }))
+    expect(kinds(['Food', 'Gas', 'Souvenirs', 'Spending money', 'Tips'])).toEqual(Array(5).fill('budget'))
+    expect(kinds(['Flights', 'Hotel', 'Car rental', 'Museum tickets', 'Food tour', 'Something else', ''])).toEqual(Array(7).fill('booking'))
+    expect(costKind({ category: 'Gas', booked: true })).toBe('booking')
+    expect(costKind({ category: 'Food', kind: 'booking' })).toBe('booking')
+  })
+  it('a budget is never booked', () => {
+    const [a, b] = normalizeTrip({ id: 't', name: 'Test', costs: [{ category: 'Hotel', kind: 'budget', booked: true }, { category: 'Hotel', booked: true }] }).costs
+    expect([a.kind, a.booked, b.kind, b.booked]).toEqual(['budget', false, 'booking', true])
   })
 })

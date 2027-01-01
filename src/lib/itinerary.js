@@ -10,6 +10,7 @@
 import { addDays, daysBetween, fromDateKey, isValidDateKey } from './dates'
 import { makeId } from './tasks'
 import { formatMoney } from './money'
+import { readTime } from './voyage'
 
 const MAX = 300
 const MAX_LONG = 2000
@@ -87,20 +88,52 @@ export function shortTimes(time) {
   return `${from}${half && half.toLowerCase() !== half2?.toLowerCase() ? ` ${half}` : ''}–${to}${half2 ? ` ${half2}` : ''}`
 }
 
-/** The trip's days (up to 31), plus any other day that has schedule items. Each: { key, items }. */
+const low = (s) => s.trim().toLowerCase()
+/** True when the day's own times already say this activity: its name, or words with its name in them at the same time. */
+const alreadyThere = (own, x) => {
+  const at = readTime(x.time)
+  return own.some((i) => {
+    const then = readTime(i.time)
+    return low(i.text) === low(x.name) ? then === at || then === null || at === null : low(i.text).includes(low(x.name)) && at !== null && then === at
+  })
+}
+
+/**
+ * A day's own times with its activities put among them (Step 292): each before the first thing that is later, and one
+ * without a time at the end. Your own times stay in the order you put them.
+ */
+function withActivities(own, activities) {
+  const items = [...own]
+  const timed = activities.map((x) => ({ x, at: readTime(x.time) })).sort((a, b) => (a.at ?? 9999) - (b.at ?? 9999))
+  for (const { x, at } of timed) {
+    if (alreadyThere(own, x)) continue
+    const later = at === null ? -1 : items.findIndex((i) => (readTime(i.time) ?? -1) > at)
+    items.splice(later < 0 ? items.length : later, 0, { id: x.id, time: x.time.trim(), text: x.name.trim(), booked: x.booked, activity: true })
+  }
+  return items
+}
+
+/**
+ * The trip's days (up to 31), plus any other day that has something on it. Each: { key, own, items }: `own` is what was
+ * typed on the schedule, and `items` has the activities with that day too (`activity: true`; they're changed where they are).
+ */
 export function scheduleDays(it, trip) {
-  const keys = new Set()
+  const activities = planActivities(trip).filter((x) => x.day)
+  const keys = new Set(activities.map((x) => x.day))
   if (trip.startDate) {
     const n = Math.min(trip.endDate ? daysBetween(trip.startDate, trip.endDate) + 1 : 1, MAX_DAYS)
     for (let i = 0; i < n; i++) keys.add(addDays(trip.startDate, i))
   }
   for (const k of Object.keys(it?.days ?? {})) keys.add(k)
-  return [...keys].sort().map((key) => ({ key, items: it?.days?.[key] ?? [] }))
+  return [...keys].sort().map((key) => {
+    const own = it?.days?.[key] ?? []
+    return { key, own, items: withActivities(own, activities.filter((x) => x.day === key)) }
+  })
 }
 
 /** The trip's cost lines and activities that have something in them (for the page and the Doc). */
 export const planCosts = (trip) => trip.costs.filter((c) => c.category.trim() || c.amount)
-export const planActivities = (trip) => trip.excursions.filter((x) => x.name.trim())
+export const planActivities = (trip) => (trip.excursions ?? []).filter((x) => x.name.trim())
 /** What an activity costs after its discount. */
 export const activityCost = (x) => Math.round((x.listPrice - x.discount) * 100) / 100
 

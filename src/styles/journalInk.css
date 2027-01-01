@@ -1158,7 +1158,7 @@
       grid-area: auto;
       grid-column: 1 / -1;
       box-sizing: border-box;
-      min-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 6px);
+      min-height: calc((100vh - var(--hb-top) - var(--hb-foot) - 6px) / var(--drawn-at, 1));
       max-width: none;
       margin: 0;
       padding: 16px var(--edge) 72px;
@@ -1273,8 +1273,55 @@
       color: var(--ink);
       font: 16px/1.3 var(--font-serif);
     }
-    & .ji-fields .itin-remove {
+    & .ji-fields :is(.itin-remove, .itin-move) {
       color: var(--ink-soft);
+    }
+    & .ji-fields .itin-budget {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 14px;
+      width: 260px;
+    }
+    & .ji-fields .itin-budget > .field-label {
+      white-space: nowrap;
+    }
+    /* (What adds one is beside the name of its list, so both lists fit on the page.) */
+    & .ji-fields .itin-costs {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 12px;
+      padding-top: 4px;
+      border-top: 0;
+    }
+    & .ji-fields .itin-costs > .itin-rows {
+      grid-column: 1 / -1;
+    }
+    & .ji-fields .itin-costs > .itin-add {
+      grid-area: 1 / 2;
+    }
+    & .ji-fields .itin-costs h3 {
+      color: var(--ink);
+      font: italic 19px/1.3 var(--font-serif);
+    }
+    & .ji-fields .itin-costs h3 small {
+      color: var(--ink-soft);
+      font: 13.5px/1.3 var(--font);
+    }
+    & .ji-fields .itin-from-act {
+      padding: 4px 0;
+      border: 0;
+      border-radius: 0;
+      font: 18px/1.4 var(--font-serif);
+    }
+    & .ji-fields .itin-from-act > b {
+      flex-basis: 100px;
+      color: var(--ink-red);
+      font-weight: 400;
+    }
+    & .ji-fields .itin-from-act > small {
+      color: var(--ink-soft);
+      font: 13.5px/1.4 var(--font);
     }
     & .ji-fields .itin-days {
       display: flex;
@@ -1436,7 +1483,10 @@
         grid-area: 1 / 3;
       }
       & .ji-fields .itin-line.is-cost > .itin-booked {
-        grid-area: 2 / 2 / auto / span 2;
+        grid-area: 2 / 2;
+      }
+      & .ji-fields .itin-line.is-cost > .itin-move {
+        grid-area: 2 / 3;
       }
     }
   }

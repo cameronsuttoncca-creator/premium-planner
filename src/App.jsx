@@ -263,7 +263,7 @@ export default function App() {
   const scrapAt = (view, page) => view === 'bucket' || (view === 'travel' && ((page === 'next' && nextTrip(data.travel.trips, today)) || tripPlanOpen))
   const openPage = inBook && bookPage?.view === shownView ? bookPage.id : ''
 
-  // Sessions of an own-pace project wait on the project's page, not on the lists of things without a date (Step 290).
+  // What waits in a project without a day is on the project's page, not on the lists of things without a date (Steps 290, 292).
   const datedTasks = withoutWaiting(visibleTasks, data.projects)
   // Step 290: an open session of an own-pace project opens in its own window, wherever it's tapped.
   const sessionTask = session ? data.tasks.find((t) => t.id === session.id && isOpen(t) && projectsById[t.projectId]) : null
@@ -860,7 +860,7 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={datedTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
+            <UpcomingView tasks={datedTasks} inProjects={visibleTasks.length - datedTasks.length} onOpenProjects={() => selectView('projects')} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
           )}
           {shownView === 'planner' && (
             // One calendar with two sides, Schedule and Finances (Steps 219, 234).

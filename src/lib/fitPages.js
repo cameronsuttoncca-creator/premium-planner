@@ -218,7 +218,8 @@ export function fitPages(main, at, leaves = false) {
       // (The more of a list over two pages shows, the better: it stays small even when its end goes on a note.)
       if (forSize().every((c) => c.over <= 0) || (flows && size === SMALLER.at(-1))) {
         marks.push(() => views.forEach((v) => v.style.removeProperty('zoom')))
-        // (The page's own color goes on to its foot.)
+        // (The page's own color goes on to its foot. The trip plan, whose two pages have their own, asks for the size.)
+        for (const v of views) style(v, '--drawn-at', size)
         if (flows) for (const v of views) (style(v, 'min-height', px(frame.height / size)), style(v, 'align-content', 'start'))
         return
       }

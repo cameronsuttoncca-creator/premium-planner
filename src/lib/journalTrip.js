@@ -4,12 +4,15 @@ import { daysBetween, fromDateKey } from './dates'
 import { activityCost, planActivities, planCosts, scheduleDays } from './itinerary'
 
 /**
- * What the trip needs booked: its cost lines and activities, the open ones first. [{ id, field, name, amount, booked }]
+ * What the trip needs booked: its cost lines (not the ones that are only a budget) and activities, the open ones first.
+ * [{ id, field, name, amount, booked }]
  * `field` says which list of the trip the line is in, so ticking it can mark it booked there.
  */
 export function tripBookings(trip) {
   const lines = [
-    ...planCosts(trip).map((c) => ({ id: c.id, field: 'costs', name: c.category.trim() || 'Other', amount: c.amount, booked: c.booked })),
+    ...planCosts(trip)
+      .filter((c) => c.kind !== 'budget')
+      .map((c) => ({ id: c.id, field: 'costs', name: c.category.trim() || 'Other', amount: c.amount, booked: c.booked })),
     ...planActivities(trip).map((x) => ({ id: x.id, field: 'excursions', name: x.name.trim(), amount: activityCost(x), booked: x.booked })),
   ]
   return [...lines.filter((l) => !l.booked), ...lines.filter((l) => l.booked)]

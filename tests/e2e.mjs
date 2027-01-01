@@ -597,6 +597,8 @@ const openSettings = async (section, on = page) => {
   await nav('Settings', on)
   await on.getByTestId('settings-section').filter({ hasText: section }).first().click()
 }
+/** One tab of Settings → JARVIS (Step 292), which has to be open. */
+const jarvisTab = (tab, on) => on.getByRole('tablist', { name: 'JARVIS settings' }).filter({ visible: true }).getByRole('tab', { name: tab }).click()
 // Step 67: the phone's Financial Dashboard is the Wealth overview. phoneMoney() switches to phone size and opens it;
 // deskAgain() goes back to computer size. homeRoom() is one of Home's three rooms.
 async function phoneMoney() {
@@ -2512,7 +2514,8 @@ await step('Planner (Step 76): tabs Hours · Week · Month; category chips and c
   await catSelect.selectOption({ label: 'Errands' })
   assert.equal(await page.locator('.month-grid').getByTestId('plan-card').count(), 0)
   await catSelect.selectOption({ label: 'All categories' })
-  assert.equal(await page.locator('.month-grid').getByTestId('plan-card').count(), before)
+  // (How many cards a day has room for is measured just after they are drawn.)
+  await page.waitForFunction((n) => document.querySelectorAll('.month-grid [data-testid="plan-card"]').length === n, before)
   // The day panel: facts, Important dates, then With a time / Any time.
   await cell(TODAY).locator('.month-date').click()
   const panel = page.locator('.day-panel')
@@ -3057,7 +3060,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 63)
+  assert.equal((await stored()).version, 64)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4832,14 +4835,21 @@ await step('Travel (Step 88): adding a trip asks only its name and status, then 
   await page.getByRole('tab', { name: 'Costs' }).click()
   await page.getByLabel('Trip budget').fill('1,000')
   await page.getByLabel('Trip budget').blur()
-  await page.getByRole('button', { name: 'Add a cost' }).click()
+  await page.getByRole('button', { name: 'Add a booking' }).click()
   const cost = (n) => page.getByTestId('itin-price').nth(n)
   await cost(0).getByLabel('What').fill('Hotel')
   await cost(0).getByLabel('Amount').fill('450.50')
   await cost(0).getByLabel('Amount').blur()
   await cost(0).getByLabel('Notes').fill('3 nights')
-  await page.getByRole('button', { name: 'Add a cost' }).click()
+  // Step 292: a budget is a cost with nothing to book. A line can move to the other list and back.
+  await page.getByRole('button', { name: 'Add a budget' }).click()
   await cost(1).getByLabel('What').fill('Gas')
+  assert.equal(await page.getByTestId('itin-costs-booking').getByLabel('Booked').count(), 1)
+  assert.equal(await page.getByTestId('itin-costs-budget').getByLabel('Booked').count(), 0)
+  await page.getByRole('button', { name: 'Move Gas to Bookings' }).click()
+  assert.equal(await page.getByTestId('itin-costs-booking').getByLabel('Booked').count(), 2)
+  await page.getByRole('button', { name: 'Move Gas to Budgets' }).click()
+  assert.equal(await page.getByTestId('itin-costs-budget').getByTestId('itin-price').count(), 1)
   await cost(1).getByLabel('Amount').fill('80')
   await cost(1).getByLabel('Amount').blur()
   // Activities & excursions, with a price and a discount.
@@ -4909,6 +4919,18 @@ await step('Travel (Step 86/88): the trip plan updates the page as you type, pri
   await item.getByLabel('Time').fill('10:00 AM')
   await item.getByLabel('What').fill('Kayak tour')
   assert.equal(await item.getByLabel('Booked').count(), 0, 'nothing on the schedule needs booking (Step 247)')
+  // Step 292: an activity with a day is on that day by itself, in its place. Pressing it opens the activities.
+  await page.getByRole('tab', { name: 'Activities' }).click()
+  await page.getByTestId('itin-activity').first().getByLabel('Day').fill(plus(30))
+  await page.getByTestId('itin-activity').first().getByLabel('Time').fill('8:30 AM')
+  await page.getByRole('tab', { name: 'Schedule' }).click()
+  const fromActivity = page.getByTestId('itin-item-activity')
+  assert.match(await fromActivity.textContent(), /8:30 AM.*Test kayak tour/)
+  assert.match(await paper.textContent(), /Daily schedule.*8:30 AM – Test kayak tour.*10:00 AM – Kayak tour/)
+  await page.screenshot({ path: `${OUT}/292-trip-schedule.png` })
+  await fromActivity.click()
+  await page.getByTestId('itin-activity').first().getByLabel('Day').fill('')
+  await page.getByTestId('itin-activity').first().getByLabel('Time').fill('')
   await page.getByRole('tab', { name: 'Trip' }).click()
   await page.getByLabel('Next step').fill('Pack the snorkel gear')
   // The live page, in the Google Docs' order, with booked items in bold.
@@ -10258,7 +10280,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 63)
+  assert.equal((await stored()).version, 64)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10553,7 +10575,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 63)
+  assert.equal(saved.version, 64)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10630,7 +10652,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 63)
+  assert.equal(saved.version, 64)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12471,7 +12493,7 @@ await step('The Heirloom (Step 255): pages are written on the page itself, and t
       assert.ok(form && form.x + form.width < width / 2, `the form is on the left page: ${at}`)
       const paper = await main.getByTestId('itin-page').evaluate((el) => ({ x: el.getBoundingClientRect().left, days: [...el.querySelectorAll('.itin-paper-day')].filter((d) => d.checkVisibility()).length }))
       assert.ok(paper.x > width / 2 && paper.days > 0, `the itinerary is on the right page: ${at}`)
-      assert.ok(await main.getByRole('button', { name: /^(Add (a group|a cost|an activity|a time)|Edit trip)$/ }).last().isVisible(), `what adds one is on the page: ${at}`)
+      assert.ok(await main.getByRole('button', { name: /^(Add (a group|a booking|a budget|an activity|a time)|Edit trip)$/ }).last().isVisible(), `what adds one is on the page: ${at}`)
     }
     // A time you add opens where it landed.
     await main.getByRole('button', { name: 'Add a time' }).click()
@@ -14208,12 +14230,19 @@ await step('JARVIS (Step 268): Settings choose how it looks, sounds and what it 
     await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
     await gone()
     const pane = p.getByTestId('settings-pane-jarvis')
+    // Step 292: a tab at a time. Access is only there while Claude may be asked.
+    await pane.getByRole('tab', { name: 'Papers' }).waitFor()
+    assert.deepEqual(await pane.getByRole('tab').allTextContents(), ['Basics', 'Voice', 'Listening', 'Briefings', 'Claude', 'Memory', 'Papers'])
+    assert.equal(await pane.getByTestId('jarvis-voice').count(), 0)
+    await jarvisTab('Voice', p)
     await pane.getByText('This voice is made online').waitFor()
-    await pane.getByLabel('Voice', { exact: true }).selectOption({ label: 'Daniel (British man · no internet needed)' })
+    await pane.getByRole('combobox', { name: 'Voice' }).selectOption({ label: 'Daniel (British man · no internet needed)' })
     await pane.getByText('This voice is on your device, so nothing it says is sent anywhere.').waitFor()
+    await jarvisTab('Basics', p)
     await pane.getByText('Mind', { exact: true }).click()
     await pane.getByText('Ice blue', { exact: true }).click()
     await pane.getByLabel('What it calls you').selectOption('By name')
+    await jarvisTab('Voice', p)
     await pane.getByRole('button', { name: 'Test' }).click()
     await p.waitForFunction(() => window.said.length === 2)
     assert.deepEqual(await p.evaluate(() => window.said.map((s) => [s.text, s.voice])), [['Good day, Test.', 'Daniel'], ['Everything is in order, and I am at your service.', 'Daniel']])
@@ -14226,6 +14255,7 @@ await step('JARVIS (Step 268): Settings choose how it looks, sounds and what it 
     await gone()
     // Without its voice the answers are only shown.
     await openSettings('JARVIS', p)
+    await jarvisTab('Voice', p)
     await pane.getByRole('switch', { name: 'Speak out loud' }).click()
     await wake()
     await is('ready')
@@ -14235,6 +14265,7 @@ await step('JARVIS (Step 268): Settings choose how it looks, sounds and what it 
     assert.deepEqual(await said(), [])
     await p.keyboard.press('Escape')
     await gone()
+    await jarvisTab('Basics', p)
     await pane.getByRole('switch', { name: 'JARVIS button' }).click()
     assert.equal(await p.getByRole('button', { name: 'Wake JARVIS' }).count(), 0)
     await pane.getByRole('heading', { name: 'JARVIS button' }).click()
@@ -14328,6 +14359,7 @@ await step('JARVIS (Step 269): “Good morning” tells the day, late things fir
     })
     assert.equal(await planOf(p), before, 'nothing in the planner changed')
     await openSettings('JARVIS', p)
+    await jarvisTab('Briefings', p)
     for (const part of ['Bills and payday', 'Habits']) await p.getByTestId('jarvis-parts').getByText(part, { exact: true }).click()
     await wake()
     await is('ready')
@@ -14613,6 +14645,7 @@ await step('JARVIS (Step 271): money amounts are shown and silent until “Say t
     assert.equal(await jarvis.getByRole('button', { name: 'Say the amounts' }).count(), 0)
     await p.keyboard.press('Escape')
     await openSettings('JARVIS', p)
+    await jarvisTab('Voice', p)
     const amounts = p.getByRole('switch', { name: 'Say money amounts' })
     assert.equal(await amounts.isChecked(), true)
     await amounts.click()
@@ -14661,6 +14694,7 @@ await step('JARVIS (Step 273): “Hey Jarvis” is off until it’s turned on, t
   await withJarvis(async ({ p, jarvis, is, type, gone, wake }) => {
     assert.equal(await p.evaluate(() => window.mics.length), 0, 'the microphone is off')
     await openSettings('JARVIS', p)
+    await jarvisTab('Listening', p)
     const row = p.getByTestId('jarvis-wake')
     await row.getByText('the microphone stays on all that time').waitFor()
     await row.getByRole('switch').click()
@@ -14720,6 +14754,7 @@ await step('JARVIS (Step 273): “Hey Jarvis” is off until it’s turned on, t
     await p.locator('.lock-app').evaluate((el) => el.removeAttribute('inert'))
     await until(p, 1)
     await openSettings('JARVIS', p)
+    await jarvisTab('Listening', p)
     await row.getByRole('switch').click()
     await until(p, 0)
     await p.waitForFunction(async () => !(await caches.keys()).includes('jarvis-wake-word'))
@@ -14777,6 +14812,7 @@ await step('JARVIS (Step 273): after it answers what you said it listens again, 
     await gone()
     // Turned off, it waits for a tap.
     await openSettings('JARVIS', p)
+    await jarvisTab('Listening', p)
     await p.getByTestId('jarvis-follow').getByRole('switch').click()
     await wake()
     await again(9)
@@ -14995,6 +15031,7 @@ await step('JARVIS (Step 285): a conversation goes on after his window closes an
           }
           await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
           await gone()
+          await jarvisTab('Memory', p)
           const row = (id) => p.getByTestId(`jarvis-${id}`)
           await row('memory').getByText('Picked up').waitFor()
           await row('talks').scrollIntoViewIfNeeded()
@@ -15072,10 +15109,15 @@ await step('JARVIS (Step 274): talking freely is off until it’s switched on; t
       await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
       await gone()
       const row = (id) => p.getByTestId(`jarvis-${id}`)
+      await jarvisTab('Claude', p)
       await row('free').getByRole('switch').click()
+      await jarvisTab('Voice', p)
       await row('voice').getByText('Lifelike, and made online').waitFor() // the voice picked for it
       assert.equal(await row('voice').getByRole('combobox').inputValue(), 'cloud:draco')
+      await jarvisTab('Claude', p)
       assert.equal(await row('free').getByRole('alert').count(), 0, 'all is ready')
+      assert.equal(await p.getByRole('img', { name: 'needs a look' }).count(), 0)
+      await jarvisTab('Access', p)
       const doors = ['notes', 'money', 'health', 'papers', 'web', 'calendar', 'delete']
       const open = () => Promise.all(doors.map((d) => row(`free-${d}`).getByRole('switch').isChecked()))
       assert.deepEqual(await open(), doors.map(() => false))
@@ -15120,8 +15162,10 @@ await step('JARVIS (Step 274): talking freely is off until it’s switched on; t
       assert.match(JSON.stringify(cloud.asked[3].messages), /The last change is taken back/)
       await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
       await gone()
-      await row('memory').getByText('Likes quiet evenings').waitFor()
+      await jarvisTab('Claude', p)
       await row('cost').getByText('Less than 1¢ on this device').waitFor()
+      await jarvisTab('Memory', p)
+      await row('memory').getByText('Likes quiet evenings').waitFor()
       await row('memory').getByRole('button', { name: 'Forget: Likes quiet evenings' }).click()
       await row('memory').getByText('Nothing yet').waitFor()
     },
@@ -15188,8 +15232,8 @@ await step('JARVIS (Step 274): talking freely on a phone and in the book; stoppi
     if (name === 'book') {
       await p.getByTestId('jarvis-on').waitFor()
       await p.screenshot({ path: `${OUT}/274-book-page.png` })
-      await p.getByRole('button', { name: /more settings/ }).click()
     }
+    await jarvisTab('Claude', p)
     await p.getByTestId('jarvis-free').filter({ visible: true }).scrollIntoViewIfNeeded()
     await p.waitForTimeout(400)
     await p.screenshot({ path: `${OUT}/274-${name}-settings.png` })
@@ -15321,7 +15365,7 @@ await step('JARVIS (Step 281): Haiku answers, or Sonnet: for one question, by sa
     await jarvis.getByText('Haiku answered this one').waitFor()
     await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
     await gone()
-    if (name === 'book') await p.getByRole('button', { name: /more settings/ }).click()
+    await jarvisTab('Claude', p)
     const row = p.getByTestId('jarvis-model').filter({ visible: true })
     await row.scrollIntoViewIfNeeded()
     await row.getByText('Haiku still answers').waitFor()
@@ -15363,6 +15407,7 @@ await step('JARVIS (Step 280): the health log for any day, with effort and a not
       await is('ready')
       await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
       await gone()
+      await jarvisTab('Access', p)
       await p.getByTestId('jarvis-free-health').getByRole('switch').click()
       await wake()
       await is('ready')
@@ -15436,14 +15481,15 @@ await step('JARVIS (Step 277): with full access it reads notes and spending, loo
     await is('ready')
     await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
     await gone()
-    if (name === 'book') await p.getByRole('button', { name: /more settings/ }).click()
+    await jarvisTab('Access', p)
     const row = p.getByTestId('jarvis-everything').filter({ visible: true })
     await row.scrollIntoViewIfNeeded()
     assert.equal(await row.getByRole('switch').isChecked(), true)
-    await p.getByTestId('jarvis-cost').filter({ visible: true }).getByText(/1¢|\$0\.01/).first().waitFor()
     await p.waitForTimeout(400)
     await p.screenshot({ path: `${OUT}/277-${name}-settings.png` })
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await jarvisTab('Claude', p)
+    await p.getByTestId('jarvis-cost').filter({ visible: true }).getByText(/1¢|\$0\.01/).first().waitFor()
   }
   await Promise.all([
     talkingFreely(claude, (t) => all(t, 'phone'), { jarvis: FULL, more, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
@@ -15890,8 +15936,9 @@ await step('Projects at your own pace (Step 290): a template, working on a sessi
       await dialog.getByText('Edit task').waitFor()
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await nav('Upcoming', p)
-      await main.getByTestId('upcoming-nodate').getByText('Test receipts').waitFor()
-      assert.doesNotMatch(await main.getByTestId('upcoming-nodate').textContent(), /Floor|Shelves/)
+      // (Nor another project's tasks until they are in use, since Step 292: a line says how many there are.)
+      await main.getByTestId('nodate-projects').getByText(/without a date (is|are) in your projects/).waitFor()
+      assert.doesNotMatch(await main.getByTestId('upcoming-nodate').textContent(), /Floor|Shelves|Test receipts/)
 
       // A new one from a template, then one copied from your own.
       await nav('Projects', p)
@@ -15987,8 +16034,7 @@ await step('JARVIS (Step 291): he reads the papers you add, on this device only,
     await is('ready')
     await jarvis.getByRole('button', { name: 'JARVIS settings' }).click()
     await gone()
-    const more = p.getByRole('button', { name: /more settings/ })
-    if (await p.locator('.hb-tools').count()) await more.click() // the Heirloom shows as many as fit
+    await jarvisTab('Papers', p)
     const row = p.getByTestId('jarvis-papers').filter({ visible: true })
     await row.scrollIntoViewIfNeeded()
     return row
@@ -16066,7 +16112,9 @@ await step('JARVIS (Step 291): he reads the papers you add, on this device only,
     const { p, jarvis, is, type, cloud } = t
     if (name === 'book') await openBook(p)
     const row = await settings(t)
+    await jarvisTab('Access', p)
     await p.getByTestId('jarvis-free-papers').filter({ visible: true }).getByText('first, and add some').waitFor()
+    await jarvisTab('Papers', p)
     await row.getByRole('switch').click()
     await added(row, [lease])
     await row.scrollIntoViewIfNeeded()

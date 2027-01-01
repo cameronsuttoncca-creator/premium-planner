@@ -1,11 +1,11 @@
 /* One calendar with an Everything / Money switch (Step 219). A colour means the same kind on both sides. */
 :root {
-  --cal-bill: #b08a4e;
-  --cal-date: #a33a4c;
+  --cal-bill: #b3302f;
+  --cal-date: #b08a4e;
 }
 :root:not([data-look='wealth']) {
-  --cal-bill: #d6aa5c;
-  --cal-date: #e07f93;
+  --cal-bill: #f0716c;
+  --cal-date: #d6aa5c;
 }
 
 .cal-switch button[aria-pressed='true'] {
@@ -34,7 +34,7 @@
   min-height: 36px;
 }
 
-/* Important dates in their own colour, now that bills are gold here too */
+/* Bills are red, and important dates gold (Step 292; the other way round before) */
 .date-marker button {
   border-color: color-mix(in srgb, var(--cal-date) 50%, transparent);
   background: color-mix(in srgb, var(--cal-date) 9%, transparent);

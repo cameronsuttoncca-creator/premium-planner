@@ -6,8 +6,8 @@ import { addPapers, learn, removePapers, renamePaper, switchPapers, usePapers } 
 import { SettingsRow } from '../SettingsCard'
 import { Switch } from './JarvisFree'
 
-const OFF = 'Off. Add papers such as a lease, an insurance policy or a booking, and ask about them: “What does my lease say about pets?” Turning it on downloads about 27 MB once, so he can find things by what they mean. Your papers stay on this device.'
-const ON = 'On. Ask “What does my lease say about pets?”, or just ask your question. He shows you the passage it’s from. Papers stay on this device: they aren’t synced, backed up or changed.'
+const OFF = 'Add a lease, an insurance policy or a booking, and ask about it. Turning it on downloads about 27 MB once. Your papers stay on this device.'
+const ON = 'Ask “What does my lease say about pets?” He shows you the passage it’s from. Papers stay on this device: they aren’t synced, backed up or changed.'
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const pagesOf = (n) => (n ? `${n} page${n === 1 ? '' : 's'}, ` : '')

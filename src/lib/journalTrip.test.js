@@ -24,6 +24,10 @@ describe('the next trip’s scrapbook page', () => {
       ['Gas', 90, true],
     ])
   })
+  it('leaves out what is only a budget (Step 292)', () => {
+    const t = createTrip({ id: 't', name: 'Test', costs: [{ id: 'a', category: 'Food', amount: 50 }, { id: 'b', category: 'Flights', amount: 300 }] })
+    expect(tripBookings(t).map((l) => l.name)).toEqual(['Flights'])
+  })
   it('books one line and leaves the others', () => {
     const now = new Date('2026-12-26T12:00:00Z')
     const c = bookedChange(trip, { field: 'costs', id: 'c2' }, true, now)

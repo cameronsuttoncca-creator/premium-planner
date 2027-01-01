@@ -44,11 +44,11 @@ This is separate from a Claude subscription.
 On each device where you want it:
 
 1. Open the planner. If a new version bar appears, press **Reload**.
-2. Go to **Settings → JARVIS** and switch on **Talk freely**. The voice changes to Draco, unless you had picked one yourself; then choose **Draco** under **Voice**.
-3. Press **Test** to hear it.
+2. Go to **Settings → JARVIS → Claude** and switch on **Talk freely**. The voice changes to Draco, unless you had picked one yourself; then choose **Draco** on the **Voice** tab.
+3. On the **Voice** tab, press **Test** to hear it.
 4. Wake JARVIS and say "How does my week look?"
 
-Notes and journal, money, health, the web, Google Calendar and deleting are all off until you switch them on, just below **Talk freely**. **Everything** switches on all of them at once.
+Notes and journal, money, health, the web, Google Calendar and deleting are all off until you switch them on, on the **Access** tab. **Everything** switches on all of them at once.
 
 ## Searching the web
 
@@ -64,7 +64,7 @@ This was added in Step 279. If the page in Part 3 shows `"version":6`, JARVIS wo
 
 This was added in Step 281. If the page in Part 3 doesn't show `"models":["haiku","sonnet"]`, do Part 2 once more; until then, Haiku answers everything. Your key and the voice stay as they are.
 
-JARVIS starts with Haiku. Pick Sonnet under **Settings → JARVIS → Which Claude answers**, or say "switch to Sonnet" and "switch to Haiku". Each device has its own choice. For one question only, start with "Ask Sonnet", like "Ask Sonnet to plan my week".
+JARVIS starts with Haiku. Pick Sonnet under **Settings → JARVIS → Claude → Which Claude answers**, or say "switch to Sonnet" and "switch to Haiku". Each device has its own choice. For one question only, start with "Ask Sonnet", like "Ask Sonnet to plan my week".
 
 Sonnet thinks better, takes longer, and costs about 20 times as much: roughly 2 to 10 cents a question. Check that your monthly limit at https://platform.claude.com/spending/spend-limits leaves room for it. Once the limit is reached, JARVIS goes by its own rules until the next month.
 

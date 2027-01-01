@@ -84,7 +84,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 61 = the Card plan: which cards to carry, their small bills and reminders, and what a place counts as (cardRewards.plan, places, Step 286).
 // 62 = Travel's Map: where your trips start from, and places you put on it by hand (travel.atlas, Step 289).
 // 63 = projects at your own pace: ownPace, paused, startedOn and dated notes on a project (Step 290).
-export const SCHEMA_VERSION = 63
+// 64 = a trip's cost is something to book or only a budget (travel.trips[].costs[].kind, Step 292).
+export const SCHEMA_VERSION = 64
 
 export function emptyData() {
   return {

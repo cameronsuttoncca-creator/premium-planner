@@ -40,7 +40,20 @@ function DateAll({ tasks, today, onSave, onClose }) {
   )
 }
 
-export function NoDateCard({ tasks, today, onToggle, onEdit, onSetDate }) {
+/** How many more wait in projects, which has them (Step 292). */
+export function InProjects({ count, onOpen }) {
+  if (!count) return null
+  return (
+    <p className="nodate-projects" data-testid="nodate-projects">
+      {count} more without a date {count === 1 ? 'is' : 'are'} in your projects.{' '}
+      <button type="button" className="text-button" onClick={onOpen}>
+        Open Projects
+      </button>
+    </p>
+  )
+}
+
+export function NoDateCard({ tasks, inProjects = 0, onOpenProjects, today, onToggle, onEdit, onSetDate }) {
   const categories = useCategories()
   const [dating, setDating] = useState(null) // the task whose quick date box is open
   const [all, setAll] = useState(false)
@@ -58,7 +71,7 @@ export function NoDateCard({ tasks, today, onToggle, onEdit, onSetDate }) {
         )}
       </div>
       {tasks.length === 0 ? (
-        <p className="section-empty">Every open task has a date.</p>
+        <p className="section-empty">{inProjects ? 'Nothing outside your projects.' : 'Every open task has a date.'}</p>
       ) : (
         <ul className="nodate-list">
           {tasks.map((t) => (
@@ -91,6 +104,7 @@ export function NoDateCard({ tasks, today, onToggle, onEdit, onSetDate }) {
           ))}
         </ul>
       )}
+      <InProjects count={inProjects} onOpen={onOpenProjects} />
       {all && (
         <DateAll
           tasks={tasks}

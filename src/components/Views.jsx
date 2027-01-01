@@ -155,7 +155,7 @@ export function TodayView({ tasks, dates = [], habits = [], routines = [], notes
   )
 }
 
-export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], travel = null, now, onAdd, onOpenDay, onSetDate, onOpenItem, toolbar, ...itemProps }) {
+export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, bills = [], paychecks = null, dates = [], travel = null, now, onAdd, onOpenDay, onSetDate, onOpenItem, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [hidden, toggleKind] = usePlanHidden()
@@ -201,7 +201,7 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
   const nextUp = urgent[0]
   const sideCards = (
     <>
-      <NoDateCard tasks={noDate} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
+      <NoDateCard tasks={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
       <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
         <h3 className="section-title tone-waiting">
           Waiting on others
@@ -237,7 +237,7 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
           <p>{total === 0 ? 'Nothing planned yet' : `${total} open ${total === 1 ? 'task' : 'tasks'} after today`}</p>
           {toolbar}
         </div>
-        <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} waiting={waiting} today={today} itemProps={itemProps} />
+        <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} waiting={waiting} today={today} itemProps={itemProps} />
       </div>
     )
   }
@@ -980,7 +980,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </SettingsGroup>
       ),
     },
-    jarvisRows && { id: 'jarvis', title: 'JARVIS', icon: '◎', color: '#1f3a6b', state: jarvisOn ? 'On' : 'Off', blurb: 'The assistant you can talk to: how it looks, its voice and the microphone.', settings: ['JARVIS button', 'Hologram', 'Sphere', 'What it calls you', 'Speak out loud', 'Voice', 'Speed', 'Depth', 'Briefing and wrap-up', 'Open from the morning reminder', 'Sounds', 'Microphone', 'Assistant', 'Talk freely', 'Claude', 'Draco', 'Everything', 'Notes and journal', 'Money', 'Health', 'Search the web', 'Google Calendar', 'Delete', 'What JARVIS remembers'], content: jarvisRows },
+    jarvisRows && { id: 'jarvis', title: 'JARVIS', icon: '◎', color: '#1f3a6b', state: jarvisOn ? 'On' : 'Off', blurb: 'The assistant you can talk to. These choices are for this device.', settings: ['JARVIS button', 'Hologram', 'Sphere', 'What it calls you', 'Personality', 'Speaks first', 'Hey Jarvis', 'Papers', 'Cost', 'Speak out loud', 'Voice', 'Speed', 'Depth', 'Briefing and wrap-up', 'Open from the morning reminder', 'Sounds', 'Microphone', 'Assistant', 'Talk freely', 'Claude', 'Draco', 'Everything', 'Notes and journal', 'Money', 'Health', 'Search the web', 'Google Calendar', 'Delete', 'What JARVIS remembers'], content: jarvisRows },
     claudeRows && { id: 'claude', title: 'Claude', icon: '✳', color: '#8a4a2f', state: claudeOn ? 'On' : 'Off', blurb: 'Let Claude see and change your tasks and calendar, and what it changed.', settings: ['Let Claude use the planner', 'What Claude changed', 'Undo a change by Claude', 'Connector', 'AI'], content: claudeRows(setMessage) },
     workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
     {
