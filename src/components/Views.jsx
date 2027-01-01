@@ -155,7 +155,7 @@ export function TodayView({ tasks, dates = [], habits = [], routines = [], notes
   )
 }
 
-export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, bills = [], paychecks = null, dates = [], travel = null, now, onAdd, onOpenDay, onSetDate, onOpenItem, toolbar, ...itemProps }) {
+export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, trash, onDeleteTasks, bills = [], paychecks = null, dates = [], travel = null, now, onAdd, onOpenDay, onSetDate, onOpenItem, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [hidden, toggleKind] = usePlanHidden()
@@ -201,7 +201,7 @@ export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, bills = []
   const nextUp = urgent[0]
   const sideCards = (
     <>
-      <NoDateCard tasks={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
+      <NoDateCard tasks={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} trash={trash} onDeleteTasks={onDeleteTasks} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
       <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
         <h3 className="section-title tone-waiting">
           Waiting on others
@@ -237,7 +237,7 @@ export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, bills = []
           <p>{total === 0 ? 'Nothing planned yet' : `${total} open ${total === 1 ? 'task' : 'tasks'} after today`}</p>
           {toolbar}
         </div>
-        <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} waiting={waiting} today={today} itemProps={itemProps} />
+        <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} trash={trash} onDeleteTasks={onDeleteTasks} waiting={waiting} today={today} itemProps={itemProps} />
       </div>
     )
   }

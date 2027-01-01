@@ -8,6 +8,7 @@
 // the trash. An entry's id comes from the item's, so deleting the same thing on two devices is one entry.
 
 import { addDays, daysBetween, fromDateKey, toDateKey } from './dates'
+import { isOpen } from './tasks'
 import { DAYS, MEALS, setPlanCell } from './recipes'
 import { followKeys } from './tripSpending'
 import { noteTitle } from './notes'
@@ -125,6 +126,31 @@ export function putInTrash(before, after, kind, at = new Date().toISOString()) {
   return withTrash(after, [...(dropExpired(after, new Date(at)).trash ?? []).filter((e) => e.id !== id), entry].slice(-MAX_ENTRIES))
 }
 
+/** Several tasks at once, as one entry in the trash (Step 294). */
+export function trashTasks(data, ids, at = new Date().toISOString()) {
+  const gone = new Set(ids)
+  return putInTrash(data, { ...data, tasks: data.tasks.filter((t) => !gone.has(t.id)) }, 'task', at)
+}
+
+/**
+ * Delete a project along with its open tasks (Step 294). Finished ones are kept, as part of what you've done. The tasks
+ * are an entry of their own with the same time, and come back when the project does.
+ */
+export function trashProjectAndTasks(data, id, at = new Date().toISOString()) {
+  const after = putInTrash(data, takeOut(data, 'project', id), 'project', at)
+  const open = new Set(data.tasks.filter((t) => t.projectId === id && isOpen(t)).map((t) => t.id))
+  // From the tasks as they were, so that the trash keeps their link to the project.
+  const { trash } = trashTasks({ ...after, tasks: data.tasks }, open, at)
+  return { ...after, tasks: after.tasks.filter((t) => !open.has(t.id)), ...(trash && { trash }) }
+}
+
+/** Which of these tasks are left over from projects that are in the trash, and those projects' names (Step 294). */
+export function leftFromProjects(tasks, trash = []) {
+  const from = new Map(trash.filter((e) => e.kind === 'project').flatMap((e) => (Array.isArray(e.taskIds) ? e.taskIds : []).map((id) => [id, trashName(e)])))
+  const ids = tasks.filter((t) => !t.projectId && from.has(t.id)).map((t) => t.id)
+  return { ids, names: [...new Set(ids.map((id) => from.get(id)))] }
+}
+
 const putBack = {
   project: (d, e) => ({ ...d, tasks: d.tasks.map((t) => (!t.projectId && e.taskIds?.includes(t.id) ? { ...t, projectId: e.items[0].id } : t)) }),
   recipe: (d, e) => {
@@ -166,6 +192,10 @@ export function placeTaken(data, entry) {
 export function restoreFromTrash(data, id, clean = (d) => d) {
   const entry = (data.trash ?? []).find((e) => e.id === id)
   if (!entry || placeTaken(data, entry)) return data
+  if (entry.kind === 'project') {
+    const its = data.trash.find((e) => e.kind === 'task' && e.at === entry.at && e.items.every((t) => t.projectId === entry.items[0].id))
+    if (its) data = restoreFromTrash(data, its.id)
+  }
   const { get, set } = TRASH_KINDS[entry.kind]
   const key = keyOf(entry.kind)
   const list = get(data) ?? []
@@ -184,7 +214,8 @@ export function restoreFromTrash(data, id, clean = (d) => d) {
 /** Delete for good: one entry, or (no id) everything. */
 export const emptyTrash = (data, id = null) => (data.trash?.length ? withTrash(data, id === null ? [] : data.trash.filter((e) => e.id !== id)) : data)
 
-export const trashName = (entry) => String(TRASH_KINDS[entry.kind].name(entry.items[0]) || TRASH_KINDS[entry.kind].label)
+export const trashName = (entry) =>
+  String(TRASH_KINDS[entry.kind].name(entry.items[0]) || TRASH_KINDS[entry.kind].label) + (entry.kind === 'task' && entry.items.length > 1 ? ` and ${entry.items.length - 1} more` : '')
 
 /**
  * After merging two devices: something deleted on one but changed on the other stays deleted, and the

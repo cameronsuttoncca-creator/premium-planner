@@ -11183,7 +11183,7 @@ await step('Trash (Step 214): Undo right after deleting, restore from Settings, 
     await p.locator('.main').getByText('Garden', { exact: true }).first().click()
     await p.getByRole('button', { name: /^Edit/ }).first().click()
     await p.getByRole('dialog').getByRole('button', { name: /Delete/ }).click()
-    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Keep the task' }).click()
     await p.waitForTimeout(700)
     // Still there after the app is opened again.
     await p.reload()
@@ -16149,6 +16149,87 @@ await step('JARVIS (Step 291): he reads the papers you add, on this device only,
     talkingFreely(claude, (t) => free(t, 'phone'), { jarvis, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
     talkingFreely(claude, (t) => free(t, 'book'), { jarvis, journal: true, viewport: { width: 1180, height: 820 } }),
   ])
+})
+
+await step('Deleted projects (Step 294): open tasks can go too, and what stayed behind is cleared from the Agenda in one go', async () => {
+  const at = '2028-02-01T12:00:00.000Z'
+  const task = (id, title, projectId = null, more = {}) => ({ id, title, projectId, dueDate: null, priority: 'medium', category: 'personal', createdAt: at, updatedAt: at, ...more })
+  const project = (id, name) => ({ id, name, color: '#2f7a4f', createdAt: at, updatedAt: at })
+  const seed = {
+    version: 64, settings: { name: 'Test', backupAuto: false },
+    projects: [project('attic', 'Test attic')],
+    tasks: [task('a1', 'Attic boxes', 'attic'), task('a2', 'Attic floor', 'attic'), task('s1', 'Shed tools'), task('s2', 'Shed shelves'), task('l1', 'Test errand')],
+    trash: [{ id: 'project:shed', kind: 'project', at: new Date(Date.now() - 2 * 86400000).toISOString(), index: 0, items: [project('shed', 'Test shed')], taskIds: ['s1', 's2'] }],
+  }
+  const run = async (phone) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } }) })
+    try {
+      const p = await own.newPage()
+      p.setDefaultTimeout(8000)
+      p.on('pageerror', (e) => errors.push(`left over: ${e.message}`))
+      await p.addInitScript((d) => {
+        if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+        sessionStorage.setItem('seeded', '1')
+      }, JSON.stringify(seed))
+      await p.goto(URL)
+      await (phone ? p.getByTestId('phone-home-coming').getByRole('button', { name: 'Agenda' }).click() : nav('Upcoming', p))
+      const dialog = p.getByRole('dialog').last()
+      const undo = p.getByTestId('app-toast').getByRole('button', { name: 'Undo' })
+      const card = p.getByTestId('upcoming-nodate')
+      if (phone) {
+        await card.click()
+        await p.getByTestId('nodate-leftover').getByText('2 are left from a project you deleted (Test shed).').waitFor()
+        await p.screenshot({ path: `${OUT}/294-phone.png` })
+        await p.getByTestId('nodate-leftover').getByRole('button', { name: 'Delete them' }).click()
+        await dialog.getByRole('button', { name: 'Delete 2 tasks' }).waitFor()
+        await p.screenshot({ path: `${OUT}/294-phone-sure.png` })
+        await dialog.getByRole('button', { name: 'Delete 2 tasks' }).click()
+        await p.getByTestId('nodate-leftover').waitFor({ state: 'detached' })
+        assert.equal(await p.getByText('Shed tools').count(), 0)
+        return
+      }
+      const titles = () => card.locator('.nodate-title').allTextContents().then((t) => t.sort())
+      await card.getByText('2 are left from a project you deleted (Test shed).').waitFor()
+      await p.screenshot({ path: `${OUT}/294-leftover.png` })
+      await card.getByRole('button', { name: 'Delete them' }).click()
+      await dialog.getByRole('button', { name: 'Delete 2 tasks' }).click()
+      await p.getByTestId('app-toast').getByText(/^Deleted “Shed \w+ and 1 more”/).waitFor()
+      assert.deepEqual(await titles(), ['Test errand'])
+      assert.equal(await p.getByTestId('nodate-leftover').count(), 0)
+      await undo.click()
+      await card.getByText('Shed tools').waitFor()
+      assert.deepEqual(await titles(), ['Shed shelves', 'Shed tools', 'Test errand'])
+
+      // A project with open tasks: they can go with it, and Undo brings all of it back.
+      const openAttic = async () => {
+        await p.locator('.sidenav .nav-item', { hasText: 'Projects' }).first().click()
+        await p.locator('.main').getByText('Test attic', { exact: true }).first().click()
+        await p.locator('.main').getByText('Attic boxes').first().waitFor()
+      }
+      const remove = async (choice) => {
+        await openAttic()
+        await p.getByRole('button', { name: 'Edit project' }).click()
+        await p.getByRole('button', { name: 'Delete project' }).click()
+        await dialog.getByText('"Test attic" will be deleted. Delete its 2 open tasks too, or keep them without a project?').waitFor()
+        await p.screenshot({ path: `${OUT}/294-delete-project.png` })
+        await dialog.getByRole('button', { name: choice }).click()
+        await undo.waitFor()
+      }
+      await remove('Delete tasks too')
+      await undo.click()
+      await openAttic()
+      await remove('Delete tasks too')
+      await p.waitForTimeout(700)
+      await p.reload()
+      await nav('Upcoming', p)
+      await card.waitFor()
+      assert.deepEqual(await titles(), ['Shed shelves', 'Shed tools', 'Test errand'])
+      assert.equal(await p.getByTestId('nodate-projects').count(), 0)
+    } finally {
+      await own.close()
+    }
+  }
+  await Promise.all([run(false), run(true)])
 })
 
 await step('No errors in the browser console', async () => {

@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { useCategories } from '../hooks/useCategories'
 import { subtaskProgress } from '../lib/tasks'
 import { CheckIcon } from './Icons'
-import { Modal } from './Modal'
+import { leftFromProjects } from '../lib/trash'
+import { ConfirmDialog, Modal } from './Modal'
 
 function extras(task, label) {
   const steps = subtaskProgress(task)
@@ -53,7 +54,36 @@ export function InProjects({ count, onOpen }) {
   )
 }
 
-export function NoDateCard({ tasks, inProjects = 0, onOpenProjects, today, onToggle, onEdit, onSetDate }) {
+/** Tasks that stayed behind when their projects were deleted, and deleting them all at once (Step 294). */
+export function LeftOver({ tasks, trash, onDelete }) {
+  const [sure, setSure] = useState(false)
+  const { ids, names } = leftFromProjects(tasks, trash)
+  if (!ids.length || !onDelete) return null
+  const one = ids.length === 1
+  const from = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(', ')
+  return (
+    <div className="nodate-projects" data-testid="nodate-leftover">
+      {ids.length} {one ? 'is' : 'are'} left from {names.length === 1 ? 'a project' : 'projects'} you deleted ({from}).{' '}
+      <button type="button" className="text-button" onClick={() => setSure(true)}>
+        Delete {one ? 'it' : 'them'}
+      </button>
+      {sure && (
+        <ConfirmDialog
+          title={one ? 'Delete this task?' : `Delete ${ids.length} tasks?`}
+          message={`${one ? 'The open task' : 'The open tasks without a date'} left from ${from} will be deleted. You can get ${one ? 'it' : 'them'} back from Settings → Trash for 30 days.`}
+          confirmLabel={one ? 'Delete' : `Delete ${ids.length} tasks`}
+          onCancel={() => setSure(false)}
+          onConfirm={() => {
+            setSure(false)
+            onDelete(ids)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+export function NoDateCard({ tasks, trash, onDeleteTasks, inProjects = 0, onOpenProjects, today, onToggle, onEdit, onSetDate }) {
   const categories = useCategories()
   const [dating, setDating] = useState(null) // the task whose quick date box is open
   const [all, setAll] = useState(false)
@@ -70,6 +100,7 @@ export function NoDateCard({ tasks, inProjects = 0, onOpenProjects, today, onTog
           </button>
         )}
       </div>
+      <LeftOver tasks={tasks} trash={trash} onDelete={onDeleteTasks} />
       {tasks.length === 0 ? (
         <p className="section-empty">{inProjects ? 'Nothing outside your projects.' : 'Every open task has a date.'}</p>
       ) : (
