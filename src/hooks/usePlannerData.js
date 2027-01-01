@@ -24,7 +24,7 @@ import {
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import { setChargeOk as chargeOk } from '../lib/chargeAlerts'
-import { dropExpired, emptyTrash as emptyTrashOf, putInTrash, restoreFromTrash, takeOut } from '../lib/trash'
+import { dropExpired, emptyTrash as emptyTrashOf, putInTrash, restoreFromTrash, takeOut, trashProjectAndTasks, trashTasks } from '../lib/trash'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
@@ -611,6 +611,17 @@ export function usePlannerData() {
 
   /** Delete a project. Its tasks are kept and become "No project". */
   const deleteProject = useCallback((id) => trashFrom('project', id), [trashFrom])
+  /** Or along with its open tasks; and several tasks at once (Step 294). */
+  const deleteProjectAndTasks = useCallback((id) => {
+    const at = new Date().toISOString()
+    setData((d) => trashProjectAndTasks(d, id, at))
+    setJustDeleted({ kind: 'project', at })
+  }, [])
+  const deleteTasks = useCallback((ids) => {
+    const at = new Date().toISOString()
+    setData((d) => trashTasks(d, ids, at))
+    setJustDeleted({ kind: 'task', at })
+  }, [])
 
   // ---------- Categories ----------
   const addCategory = useCallback((fields) => {
@@ -928,6 +939,8 @@ export function usePlannerData() {
     editProject,
     toggleProjectComplete,
     deleteProject,
+    deleteProjectAndTasks,
+    deleteTasks,
     updateAirforce,
     addCategory,
     editCategory,

@@ -148,7 +148,8 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
   return book ? createPortal(popUp, book) : popUp
 }
 
-export function ConfirmDialog({ title, message, confirmLabel = 'Delete', danger = true, onConfirm, onCancel }) {
+/** `other`: a second way to go ahead, { label, onClick }. */
+export function ConfirmDialog({ title, message, confirmLabel = 'Delete', danger = true, other = null, onConfirm, onCancel }) {
   return (
     <Modal title={title} onClose={onCancel} width={420} labelledBy="confirm-title" sheet={false}>
       <p className="modal-message">{message}</p>
@@ -156,6 +157,11 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Delete', danger 
         <button type="button" className="button button-ghost" onClick={onCancel}>
           Cancel
         </button>
+        {other && (
+          <button type="button" className="button" onClick={other.onClick}>
+            {other.label}
+          </button>
+        )}
         <button
           type="button"
           className={`button ${danger ? 'button-danger' : 'button-primary'}`}

@@ -1,7 +1,7 @@
 // The trash (Step 214). Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { TRASH_KINDS, daysLeft, dropExpired, emptyTrash, normalizeTrash, placeTaken, putInTrash, restoreFromTrash, trashName } from './trash'
+import { TRASH_KINDS, daysLeft, dropExpired, emptyTrash, normalizeTrash, leftFromProjects, placeTaken, putInTrash, restoreFromTrash, takeOut, trashName, trashProjectAndTasks, trashTasks } from './trash'
 import { emptyData, normalizeData } from './storage'
 import { mergeData } from './syncMerge'
 import { createTask } from './tasks'
@@ -57,6 +57,35 @@ describe('deleting and restoring', () => {
     const gone = putInTrash(before, { ...before, projects: [other], tasks: before.tasks.map((t) => ({ ...t, projectId: null })) }, 'project', at)
     const moved = { ...gone, tasks: gone.tasks.map((t) => (t.title === 'Plant' ? { ...t, projectId: other.id } : t)) }
     expect(back(moved, `project:${p.id}`).tasks.map((t) => t.projectId)).toEqual([p.id, other.id, null])
+  })
+  it('deletes a project with its open tasks, and brings them back together (Step 294)', () => {
+    const p = createProject({ name: 'Closet' })
+    const tasks = [task('Loose'), task('Sort', { projectId: p.id }), task('Donate', { projectId: p.id }), { ...task('Measure', { projectId: p.id }), status: 'completed', completed: true, completedAt: at }]
+    const before = normalizeData({ ...base(), projects: [p], tasks })
+    const gone = trashProjectAndTasks(before, p.id, at)
+    expect(gone.projects).toEqual([])
+    expect(gone.tasks.map((t) => [t.title, t.projectId])).toEqual([['Loose', null], ['Measure', null]])
+    expect(gone.trash.map(trashName)).toEqual(['Closet', 'Sort and 1 more'])
+    expect(normalizeData(JSON.parse(JSON.stringify(gone)))).toEqual(gone)
+    expect(back(gone, `project:${p.id}`)).toEqual(before)
+    // The tasks first, then the project: they find each other again.
+    const loose = back(gone, `task:${tasks[1].id}`)
+    expect(loose.tasks.find((t) => t.title === 'Sort').projectId).toBeNull()
+    expect(back(loose, `project:${p.id}`)).toEqual(before)
+    // Nothing open: only the project goes.
+    expect(trashProjectAndTasks({ ...before, tasks: [before.tasks[0], before.tasks[3]] }, p.id, at).trash).toHaveLength(1)
+  })
+  it('finds what stayed behind from deleted projects, and deletes it in one go (Step 294)', () => {
+    const [p, q] = [createProject({ name: 'Closet' }), createProject({ name: 'Garage' })]
+    const before = normalizeData({ ...base(), projects: [p, q], tasks: [task('Loose'), task('Sort', { projectId: p.id }), task('Donate', { projectId: p.id }), task('Sweep', { projectId: p.id })] })
+    const kept = putInTrash(before, takeOut(before, 'project', p.id), 'project', at)
+    const moved = { ...kept, tasks: kept.tasks.map((t) => (t.title === 'Sweep' ? { ...t, projectId: q.id } : t)) }
+    const left = leftFromProjects(moved.tasks, moved.trash)
+    expect(left).toEqual({ ids: [before.tasks[1].id, before.tasks[2].id], names: ['Closet'] })
+    expect(leftFromProjects(before.tasks, undefined)).toEqual({ ids: [], names: [] })
+    const clean = trashTasks(moved, left.ids, '2026-12-25T12:00:00.000Z')
+    expect(clean.tasks.map((t) => t.title)).toEqual(['Loose', 'Sweep'])
+    expect(back(clean, `task:${left.ids[0]}`)).toEqual(moved)
   })
   it('puts a recipe back in the meals it was planned for', () => {
     const r = createRecipe({ name: 'Chili' })

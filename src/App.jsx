@@ -860,7 +860,7 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={datedTasks} inProjects={visibleTasks.length - datedTasks.length} onOpenProjects={() => selectView('projects')} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
+            <UpcomingView tasks={datedTasks} inProjects={visibleTasks.length - datedTasks.length} onOpenProjects={() => selectView('projects')} trash={data.trash} onDeleteTasks={planner.deleteTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
           )}
           {shownView === 'planner' && (
             // One calendar with two sides, Schedule and Finances (Steps 219, 234).
@@ -1444,24 +1444,33 @@ export default function App() {
           />
         )}
 
-        {projectToDelete && (
-          <ConfirmDialog
-            title="Delete project?"
-            message={(() => {
-              const n = data.tasks.filter((t) => t.projectId === projectToDelete.id).length
-              return `"${projectToDelete.name}" will be deleted. ${
-                n === 0 ? 'It has no tasks.' : `Its ${n} ${n === 1 ? 'task' : 'tasks'} will be kept and moved to "No project".`
-              }`
-            })()}
-            confirmLabel="Delete project"
-            onCancel={() => setProjectToDelete(null)}
-            onConfirm={() => {
-              planner.deleteProject(projectToDelete.id)
+        {projectToDelete &&
+          (() => {
+            const its = data.tasks.filter((t) => t.projectId === projectToDelete.id)
+            const open = its.filter(isOpen).length
+            const count = (n, kind) => `${n} ${kind}${n === 1 ? 'task' : 'tasks'}`
+            const done = (remove) => () => {
+              remove(projectToDelete.id)
               setProjectToDelete(null)
               setView('projects')
-            }}
-          />
-        )}
+            }
+            // Step 294: open tasks can go with it, so that they don't stay behind on the Agenda.
+            const message = open
+              ? `"${projectToDelete.name}" will be deleted. Delete its ${count(open, 'open ')} too, or keep ${open === 1 ? 'it' : 'them'} without a project?${
+                  its.length > open ? ` Its ${count(its.length - open, 'finished ')} will be kept.` : ''
+                } You can get what you delete back from Settings → Trash for 30 days.`
+              : `"${projectToDelete.name}" will be deleted. ${its.length ? `Its ${count(its.length, '')} will be kept and moved to "No project".` : 'It has no tasks.'}`
+            return (
+              <ConfirmDialog
+                title="Delete project?"
+                message={message}
+                confirmLabel={open ? 'Delete tasks too' : 'Delete project'}
+                other={open ? { label: open === 1 ? 'Keep the task' : 'Keep tasks', onClick: done(planner.deleteProject) } : null}
+                onCancel={() => setProjectToDelete(null)}
+                onConfirm={done(open ? planner.deleteProjectAndTasks : planner.deleteProject)}
+              />
+            )
+          })()}
         </PopupSafety>
       </div>
     </CategoriesContext.Provider>
