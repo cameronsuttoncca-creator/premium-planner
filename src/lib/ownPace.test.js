@@ -48,10 +48,10 @@ describe('nothing in it is ever late', () => {
     expect(withoutWaiting(tasks, [easy]).map((t) => t.id)).toEqual(['dated', 'other'])
     expect(withoutWaiting(tasks, [])).toBe(tasks)
   })
-  it('so do the tasks of any other project, until they are in use (Step 292)', () => {
+  it('so do the tasks of any other project, whatever their status (Step 293)', () => {
     const mine = (id, more) => ({ ...task(id, { projectId: plain.id }), ...more })
     const tasks = [mine('idle'), mine('dated', { dueDate: today }), mine('begun', { status: 'in-progress' }), mine('asked', { status: 'waiting' }), mine('done', { completed: true, status: 'completed' }), task('loose', { projectId: null })]
-    expect(withoutWaiting(tasks, [easy, plain]).map((t) => t.id)).toEqual(['dated', 'begun', 'asked', 'done', 'loose'])
+    expect(withoutWaiting(tasks, [easy, plain]).map((t) => t.id)).toEqual(['dated', 'done', 'loose'])
     // One whose project is gone isn't hidden anywhere.
     expect(withoutWaiting(tasks, [easy])).toBe(tasks)
   })

@@ -47,14 +47,12 @@ export function keepOwnPace(data, today) {
 }
 
 /**
- * The tasks for the lists of things without a date. What waits in a project without a day stays on the project's page
- * (Step 292; before that, only an own-pace project's sessions did). One you've begun, or that waits on someone else, is
- * in use, so it's still on them, unless the project goes at your own pace.
+ * The tasks for the Agenda and the lists of things without a date. A project's task without a day stays on the project's
+ * page, whatever its status (Step 293; in Step 292 a begun or waiting one was still listed).
  */
 export function withoutWaiting(tasks, projects) {
-  const easy = ownPaceIds(projects)
   const ids = new Set(projects.map((p) => p.id))
-  const parked = (t) => !t.dueDate && isOpen(t) && ids.has(t.projectId) && (easy.has(t.projectId) || (t.status !== 'waiting' && !isBegun(t)))
+  const parked = (t) => !t.dueDate && isOpen(t) && ids.has(t.projectId)
   return tasks.some(parked) ? tasks.filter((t) => !parked(t)) : tasks
 }
 

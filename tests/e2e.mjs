@@ -15830,7 +15830,7 @@ await step('Projects at your own pace (Step 290): a template, working on a sessi
       task('t2', 'Shelves', { dueDate: '2028-02-08', time: '10:00' }), // missed, two days ago
       task('t3', 'Boxes', { dueDate: '2028-02-10' }),
       task('t4', 'Floor'),
-      task('x1', 'Test receipts', { projectId: 'x' }),
+      task('x1', 'Test receipts', { projectId: 'x', status: 'in-progress' }),
     ],
   }
   const open = async (options = {}, journal = false) => {
@@ -15936,7 +15936,7 @@ await step('Projects at your own pace (Step 290): a template, working on a sessi
       await dialog.getByText('Edit task').waitFor()
       await dialog.getByRole('button', { name: 'Cancel' }).click()
       await nav('Upcoming', p)
-      // (Nor another project's tasks until they are in use, since Step 292: a line says how many there are.)
+      // (Nor another project's tasks, even one in progress, since Step 293: a line says how many there are.)
       await main.getByTestId('nodate-projects').getByText(/without a date (is|are) in your projects/).waitFor()
       assert.doesNotMatch(await main.getByTestId('upcoming-nodate').textContent(), /Floor|Shelves|Test receipts/)
 
