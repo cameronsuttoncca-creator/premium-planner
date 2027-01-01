@@ -6,7 +6,7 @@ import { useCategories } from '../hooks/useCategories'
 import { subtaskProgress } from '../lib/tasks'
 import { CheckIcon } from './Icons'
 import { leftFromProjects } from '../lib/trash'
-import { ConfirmDialog, Modal } from './Modal'
+import { Modal } from './Modal'
 
 function extras(task, label) {
   const steps = subtaskProgress(task)
@@ -54,28 +54,68 @@ export function InProjects({ count, onOpen }) {
   )
 }
 
-/** Tasks that stayed behind when their projects were deleted, and deleting them all at once (Step 294). */
+/** Pick which tasks to delete. The ones left from deleted projects are ticked already. */
+function DeleteSeveral({ tasks, ticked, onDelete, onClose }) {
+  const categories = useCategories()
+  const [picked, setPicked] = useState(() => new Set(ticked))
+  const ids = tasks.filter((t) => picked.has(t.id)).map((t) => t.id)
+  const all = ids.length === tasks.length
+  const toggle = (id) => setPicked((old) => new Set(old.has(id) ? [...old].filter((x) => x !== id) : [...old, id]))
+  return (
+    <Modal title="Delete several" onClose={onClose} width={480}>
+      <div className="nodate-all" data-testid="nodate-several">
+        <p className="field-hint">
+          {ticked.length > 0 && 'The ones that look left from deleted projects are ticked. '}Ticked tasks are deleted. You can get them back from Settings → Trash for 30 days.
+        </p>
+        <button type="button" className="text-button" onClick={() => setPicked(new Set(all ? [] : tasks.map((t) => t.id)))}>
+          {all ? 'Tick none' : 'Tick all'}
+        </button>
+        <ul className="nodate-all-list">
+          {tasks.map((t) => (
+            <li key={t.id}>
+              <label className="nodate-several-row">
+                <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
+                <span>
+                  <span className="nodate-all-title">{t.title}</span>
+                  <span className="nodate-sub">{extras(t, categories.get(t.category).label)}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="modal-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="button button-danger" disabled={!ids.length} onClick={() => onDelete(ids)}>
+            {ids.length ? `Delete ${ids.length} ${ids.length === 1 ? 'task' : 'tasks'}` : 'Delete tasks'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/** Deleting several tasks at once, and how many stayed behind when their projects were deleted (Steps 294, 295). */
 export function LeftOver({ tasks, trash, onDelete }) {
-  const [sure, setSure] = useState(false)
+  const [open, setOpen] = useState(false)
   const { ids, names } = leftFromProjects(tasks, trash)
-  if (!ids.length || !onDelete) return null
-  const one = ids.length === 1
+  if (!onDelete || (!ids.length && tasks.length < 2)) return null
   const from = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(', ')
   return (
     <div className="nodate-projects" data-testid="nodate-leftover">
-      {ids.length} {one ? 'is' : 'are'} left from {names.length === 1 ? 'a project' : 'projects'} you deleted ({from}).{' '}
-      <button type="button" className="text-button" onClick={() => setSure(true)}>
-        Delete {one ? 'it' : 'them'}
+      {ids.length > 0 && `${ids.length} ${ids.length === 1 ? 'looks' : 'look'} left from deleted projects (${from}). `}
+      <button type="button" className="text-button" onClick={() => setOpen(true)}>
+        Delete several
       </button>
-      {sure && (
-        <ConfirmDialog
-          title={one ? 'Delete this task?' : `Delete ${ids.length} tasks?`}
-          message={`${one ? 'The open task' : 'The open tasks without a date'} left from ${from} will be deleted. You can get ${one ? 'it' : 'them'} back from Settings → Trash for 30 days.`}
-          confirmLabel={one ? 'Delete' : `Delete ${ids.length} tasks`}
-          onCancel={() => setSure(false)}
-          onConfirm={() => {
-            setSure(false)
-            onDelete(ids)
+      {open && (
+        <DeleteSeveral
+          tasks={tasks}
+          ticked={ids}
+          onClose={() => setOpen(false)}
+          onDelete={(chosen) => {
+            setOpen(false)
+            onDelete(chosen)
           }}
         />
       )}
