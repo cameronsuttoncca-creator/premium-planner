@@ -83,6 +83,10 @@ describe('deleting and restoring', () => {
     const left = leftFromProjects(moved.tasks, moved.trash)
     expect(left).toEqual({ ids: [before.tasks[1].id, before.tasks[2].id], names: ['Closet'] })
     expect(leftFromProjects(before.tasks, undefined)).toEqual({ ids: [], names: [] })
+    // Without the trash, only sessions of ready-made projects: the title and a step (Step 295).
+    const session = task('Quick checks', { subtasks: [{ title: 'Change the air filter' }] })
+    const own = [task('Quick checks'), task('Clothes', { subtasks: [{ title: 'Buy socks' }] }), { ...session, id: 'in', projectId: q.id }]
+    expect(leftFromProjects([session, ...own])).toEqual({ ids: [session.id], names: ['Seasonal clean'] })
     const clean = trashTasks(moved, left.ids, '2026-12-25T12:00:00.000Z')
     expect(clean.tasks.map((t) => t.title)).toEqual(['Loose', 'Sweep'])
     expect(back(clean, `task:${left.ids[0]}`)).toEqual(moved)

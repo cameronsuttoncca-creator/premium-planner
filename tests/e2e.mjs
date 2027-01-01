@@ -16151,14 +16151,16 @@ await step('JARVIS (Step 291): he reads the papers you add, on this device only,
   ])
 })
 
-await step('Deleted projects (Step 294): open tasks can go too, and what stayed behind is cleared from the Agenda in one go', async () => {
+await step('Deleted projects (Steps 294, 295): open tasks can go too, and what stayed behind is ticked for deleting on the Agenda', async () => {
   const at = '2028-02-01T12:00:00.000Z'
   const task = (id, title, projectId = null, more = {}) => ({ id, title, projectId, dueDate: null, priority: 'medium', category: 'personal', createdAt: at, updatedAt: at, ...more })
   const project = (id, name) => ({ id, name, color: '#2f7a4f', createdAt: at, updatedAt: at })
   const seed = {
     version: 64, settings: { name: 'Test', backupAuto: false },
     projects: [project('attic', 'Test attic')],
-    tasks: [task('a1', 'Attic boxes', 'attic'), task('a2', 'Attic floor', 'attic'), task('s1', 'Shed tools'), task('s2', 'Shed shelves'), task('l1', 'Test errand')],
+    tasks: [task('a1', 'Attic boxes', 'attic'), task('a2', 'Attic floor', 'attic'), task('s1', 'Shed tools'), task('s2', 'Shed shelves'),
+      // No project in the trash had this one, but it's a session of a ready-made project.
+      task('r1', 'Quick checks', null, { subtasks: [{ id: 'r1a', title: 'Change the air filter', completed: false }] }), task('l1', 'Test errand')],
     trash: [{ id: 'project:shed', kind: 'project', at: new Date(Date.now() - 2 * 86400000).toISOString(), index: 0, items: [project('shed', 'Test shed')], taskIds: ['s1', 's2'] }],
   }
   const run = async (phone) => {
@@ -16178,27 +16180,32 @@ await step('Deleted projects (Step 294): open tasks can go too, and what stayed 
       const card = p.getByTestId('upcoming-nodate')
       if (phone) {
         await card.click()
-        await p.getByTestId('nodate-leftover').getByText('2 are left from a project you deleted (Test shed).').waitFor()
+        await p.getByTestId('nodate-leftover').getByText('3 look left from deleted projects (Test shed, Seasonal clean).').waitFor()
         await p.screenshot({ path: `${OUT}/294-phone.png` })
-        await p.getByTestId('nodate-leftover').getByRole('button', { name: 'Delete them' }).click()
-        await dialog.getByRole('button', { name: 'Delete 2 tasks' }).waitFor()
+        await p.getByTestId('nodate-leftover').getByRole('button', { name: 'Delete several' }).click()
+        await dialog.getByRole('button', { name: 'Delete 3 tasks' }).waitFor()
         await p.screenshot({ path: `${OUT}/294-phone-sure.png` })
-        await dialog.getByRole('button', { name: 'Delete 2 tasks' }).click()
+        await dialog.getByRole('button', { name: 'Delete 3 tasks' }).click()
         await p.getByTestId('nodate-leftover').waitFor({ state: 'detached' })
         assert.equal(await p.getByText('Shed tools').count(), 0)
         return
       }
       const titles = () => card.locator('.nodate-title').allTextContents().then((t) => t.sort())
-      await card.getByText('2 are left from a project you deleted (Test shed).').waitFor()
+      await card.getByText('3 look left from deleted projects (Test shed, Seasonal clean).').waitFor()
       await p.screenshot({ path: `${OUT}/294-leftover.png` })
-      await card.getByRole('button', { name: 'Delete them' }).click()
-      await dialog.getByRole('button', { name: 'Delete 2 tasks' }).click()
-      await p.getByTestId('app-toast').getByText(/^Deleted “Shed \w+ and 1 more”/).waitFor()
+      await card.getByRole('button', { name: 'Delete several' }).click()
+      assert.deepEqual(await dialog.getByRole('checkbox').evaluateAll((l) => l.map((x) => x.checked)), [true, true, true, false])
+      await dialog.getByRole('button', { name: 'Tick all' }).click()
+      await dialog.getByRole('button', { name: 'Delete 4 tasks' }).waitFor()
+      await dialog.getByRole('checkbox', { name: 'Test errand' }).uncheck()
+      await p.screenshot({ path: `${OUT}/295-several.png` })
+      await dialog.getByRole('button', { name: 'Delete 3 tasks' }).click()
+      await p.getByTestId('app-toast').getByText(/^Deleted “Shed \w+ and 2 more”/).waitFor()
       assert.deepEqual(await titles(), ['Test errand'])
       assert.equal(await p.getByTestId('nodate-leftover').count(), 0)
       await undo.click()
       await card.getByText('Shed tools').waitFor()
-      assert.deepEqual(await titles(), ['Shed shelves', 'Shed tools', 'Test errand'])
+      assert.deepEqual(await titles(), ['Quick checks', 'Shed shelves', 'Shed tools', 'Test errand'])
 
       // A project with open tasks: they can go with it, and Undo brings all of it back.
       const openAttic = async () => {
@@ -16223,7 +16230,7 @@ await step('Deleted projects (Step 294): open tasks can go too, and what stayed 
       await p.reload()
       await nav('Upcoming', p)
       await card.waitFor()
-      assert.deepEqual(await titles(), ['Shed shelves', 'Shed tools', 'Test errand'])
+      assert.deepEqual(await titles(), ['Quick checks', 'Shed shelves', 'Shed tools', 'Test errand'])
       assert.equal(await p.getByTestId('nodate-projects').count(), 0)
     } finally {
       await own.close()

@@ -26304,6 +26304,10 @@ button.rp-check-foot {
 .nodate-add { flex: none; }
 .nodate-projects { margin: 12px 0 0; font-size: max(13px, var(--min-text)); color: var(--text-muted); }
 .nodate-projects .text-button { font-size: inherit; }
+.nodate-projects:has(+ .phone-list) { margin: 0 0 10px; }
+.nodate-several-row { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.nodate-several-row input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.nodate-several-row > span { min-width: 0; display: grid; gap: 2px; }
 .nodate-pick { flex: none; width: 150px; }
 .nodate-all-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
 .nodate-all-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

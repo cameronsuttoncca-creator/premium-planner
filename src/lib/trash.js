@@ -14,6 +14,7 @@ import { followKeys } from './tripSpending'
 import { noteTitle } from './notes'
 import { formatMoney } from './money'
 import { deleteTransaction } from './transactions'
+import { PROJECT_TEMPLATES } from './projectTemplates'
 
 export const TRASH_DAYS = 30
 const MAX_ENTRIES = 1000
@@ -144,11 +145,17 @@ export function trashProjectAndTasks(data, id, at = new Date().toISOString()) {
   return { ...after, tasks: after.tasks.filter((t) => !open.has(t.id)), ...(trash && { trash }) }
 }
 
-/** Which of these tasks are left over from projects that are in the trash, and those projects' names (Step 294). */
+/** The ready-made project a task is a session of: the same title, and a step in common (Step 295). */
+const readyMade = (t) => PROJECT_TEMPLATES.find((p) => p.sessions.some((s) => s.title === t.title && s.steps.some((step) => t.subtasks?.some((x) => x.title === step))))
+
+/**
+ * Which of these tasks look left over from deleted projects, and those projects' names (Step 294). The trash knows, for
+ * 30 days or until it's emptied; after that, sessions of ready-made projects are still recognized (Step 295).
+ */
 export function leftFromProjects(tasks, trash = []) {
   const from = new Map(trash.filter((e) => e.kind === 'project').flatMap((e) => (Array.isArray(e.taskIds) ? e.taskIds : []).map((id) => [id, trashName(e)])))
-  const ids = tasks.filter((t) => !t.projectId && from.has(t.id)).map((t) => t.id)
-  return { ids, names: [...new Set(ids.map((id) => from.get(id)))] }
+  const left = tasks.filter((t) => !t.projectId).map((t) => [t.id, from.get(t.id) ?? readyMade(t)?.name]).filter(([, name]) => name)
+  return { ids: left.map(([id]) => id), names: [...new Set(left.map(([, name]) => name))] }
 }
 
 const putBack = {
