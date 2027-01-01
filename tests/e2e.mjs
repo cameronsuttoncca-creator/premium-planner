@@ -215,6 +215,8 @@ async function nav(name, pg = page) {
   if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^(${tab})$`) }) }).click()
 }
 
+// Step 296: a task tapped on the Agenda opens as an overview; its Edit opens the form.
+const editFromOverview = (pg = page) => pg.getByTestId('task-overview').getByRole('button', { name: 'Edit' }).click()
 // Step 296: the two calendars, each a page of its own: 'Schedule' (Calendar) and 'Finances' (Finance calendar). On a phone
 // one is the button at the top, the other a page of Wealth.
 async function calendarOf(name, pg = page) {
@@ -454,6 +456,7 @@ await step('Upcoming (Step 78): a countdown grouped This week / Next week / Late
 await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting card, and a date opens the Planner', async () => {
   assert.equal(await page.getByTestId('urgent-cards').count(), 0, 'no High or Critical tasks yet')
   await taskByTitle('Book dentist').locator('.task-body').click()
+  await editFromOverview()
   await page.getByRole('dialog').locator('.segment', { hasText: 'High' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
   const card = page.getByTestId('urgent-card')
@@ -466,6 +469,7 @@ await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting ca
   const waiting = page.getByTestId('upcoming-waiting')
   assert.match(await waiting.textContent(), /Waiting on others1Book dentist/)
   await waiting.getByTestId('waiting-item').click()
+  await editFromOverview()
   assert.equal(await page.getByRole('dialog').getByPlaceholder('What needs to get done?').inputValue(), 'Book dentist')
   await page.getByRole('dialog').locator('.segment', { hasText: 'Medium' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
@@ -558,6 +562,7 @@ await step('Upcoming (Batch 3, UP1): undated tasks are two-line rows with "+ Dat
 
 await step('Delete from inside the edit form', async () => {
   await taskByTitle('Plan summer trip').locator('.task-body').click()
+  await editFromOverview()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await taskByTitle('Plan summer trip').count(), 0)
@@ -703,6 +708,7 @@ await step('Repeat: completing "every 2 weeks" puts the next one 14 days out', a
 
 await step('Repeat: editing shows the saved repeat, and "Doesn\'t repeat" stops it', async () => {
   await taskByTitle('Water plants').locator('.task-body').click()
+  await editFromOverview() // the Agenda opens a task as an overview (Step 296)
   assert.equal(await page.getByLabel('Repeat', { exact: true }).inputValue(), 'custom')
   assert.equal(await page.getByLabel('Repeat every (number)').inputValue(), '2')
   await page.getByLabel('Repeat', { exact: true }).selectOption({ label: "Doesn't repeat" })
@@ -4565,6 +4571,7 @@ await step('Chores: "Count from when it\'s done" makes a late chore\'s next copy
   // Editing shows the box ticked.
   await goTo('Upcoming')
   await taskByTitle('Mop floors').locator('.task-body').click()
+  await editFromOverview()
   assert.equal(await page.getByRole('dialog').getByRole('checkbox', { name: /Count from when it.s done/ }).isChecked(), true)
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 })
