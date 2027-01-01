@@ -17,7 +17,7 @@ import { useJournalLook } from '../lib/journalLook'
 import { bringIntoView, toPageTop } from '../lib/fitPages'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { FOLDER_NAME, saveItineraryDoc } from '../lib/itineraryDrive'
-import { CloseIcon, PlusIcon } from './Icons'
+import { ChevronIcon, CloseIcon, PlusIcon } from './Icons'
 import { Spread } from './JournalMoney'
 import { Modal } from './Modal'
 
@@ -31,6 +31,12 @@ const TABS = [
   { id: 'costs', label: 'Costs', sections: ['itin-prices'], paper: ['Prices'] },
   { id: 'activities', label: 'Activities', sections: ['itin-acts'], paper: ['Activities'] },
   { id: 'schedule', label: 'Schedule', sections: ['itin-days'], paper: ['Daily schedule'] },
+]
+
+/** The two lists of costs (Step 292): only what gets booked can be ticked. */
+const COST_LISTS = [
+  { kind: 'booking', title: 'Bookings', about: 'Flights, a hotel, a car', example: 'Flights', add: 'Add a booking', other: 'Budgets' },
+  { kind: 'budget', title: 'Budgets', about: 'Food, gas, souvenirs: nothing to book', example: 'Food', add: 'Add a budget', other: 'Bookings' },
 ]
 
 export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, google, now = new Date(), startTab = TABS[0].id }) {
@@ -67,6 +73,8 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, googl
   // Step 223: a tab at a time on a computer, and a day at a time in the schedule.
   const [tab, setTab] = useState(startTab)
   const [dayPicked, setDayPicked] = useState(null)
+  const [sheet, setSheet] = useState(null) // the section open on a phone
+  const openActivities = () => (setTab('activities'), setSheet('itin-acts'))
   const today = todayKey(now)
   const dayShown = [dayPicked, today].find((k) => days.some((d) => d.key === k)) ?? days[0]?.key
   const statusLabel = TRIP_STATUSES.find((x) => x.id === trip.status)?.label ?? ''
@@ -221,25 +229,43 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, googl
             <span className="field-label">Trip budget</span>
             <Amount label="Trip budget" value={trip.budget} onChange={(budget) => saveTrip({ budget })} />
           </label>
-          <Rows of="costs">
-            {trip.costs.map((c) => (
-              <div key={c.id} className="itin-line is-cost" data-testid="itin-price">
-                <Grow label="What" value={c.category} placeholder="Flights" maxLength={200} onChange={(v) => setList('costs', c.id, { category: v })} />
-                <Amount value={c.amount || null} onChange={(amount) => setList('costs', c.id, { amount: amount ?? 0 })} />
-                <Grow label="Notes" value={c.notes} placeholder="Notes" maxLength={500} onChange={(v) => setList('costs', c.id, { notes: v })} />
-                <Booked on={c.booked} onChange={(booked) => setList('costs', c.id, { booked })} />
-                <Remove label={`Remove ${c.category.trim() || 'cost'}`} onClick={() => dropFrom('costs', c.id)} />
-              </div>
-            ))}
-          </Rows>
+          {COST_LISTS.map((list) => (
+            <div key={list.kind} className="itin-costs" role="group" aria-label={list.title} data-testid={`itin-costs-${list.kind}`}>
+              <h3>
+                {list.title} <small>{list.about}</small>
+              </h3>
+              <Rows of="costs">
+                {trip.costs
+                  .filter((c) => c.kind === list.kind)
+                  .map((c) => (
+                    <div key={c.id} className="itin-line is-cost" data-testid="itin-price">
+                      <Grow label="What" value={c.category} placeholder={list.example} maxLength={200} onChange={(v) => setList('costs', c.id, { category: v })} />
+                      <Amount value={c.amount || null} onChange={(amount) => setList('costs', c.id, { amount: amount ?? 0 })} />
+                      <Grow label="Notes" value={c.notes} placeholder="Notes" maxLength={500} onChange={(v) => setList('costs', c.id, { notes: v })} />
+                      {list.kind === 'booking' && <Booked on={c.booked} onChange={(booked) => setList('costs', c.id, { booked })} />}
+                      <button
+                        type="button"
+                        className={`icon-button itin-move ${list.kind === 'budget' ? 'is-up' : ''}`}
+                        title={`Move to ${list.other}`}
+                        aria-label={`Move ${c.category.trim() || 'this cost'} to ${list.other}`}
+                        onClick={() => setList('costs', c.id, { kind: list.kind === 'booking' ? 'budget' : 'booking', booked: false })}
+                      >
+                        <ChevronIcon size={15} />
+                      </button>
+                      <Remove label={`Remove ${c.category.trim() || 'cost'}`} onClick={() => dropFrom('costs', c.id)} />
+                    </div>
+                  ))}
+              </Rows>
+              <Add onClick={() => addTo('costs', { category: '', amount: 0, notes: '', kind: list.kind, booked: false })}>{list.add}</Add>
+            </div>
+          ))}
           <div className="itin-foot">
-            <Add onClick={() => addTo('costs', { category: '', amount: 0, notes: '', booked: false })}>Add a cost</Add>
             <span data-testid="itin-total">
               Planned {money(m.estimated)}
               {m.left !== null && (m.left < 0 ? <b className="tone-danger"> · {money(-m.left)} over</b> : <b className="tone-success"> · {money(m.left)} left</b>)}
             </span>
           </div>
-          <p className="field-hint itin-hint">Activities with a price are added in too.</p>
+          <p className="field-hint itin-hint">Activities with a price are added in too. The arrow on a cost moves it to the other list.</p>
         </>
       ),
     },
@@ -271,6 +297,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, googl
               </div>
             ))}
           </Rows>
+          <p className="field-hint itin-hint">One with a day is on the daily schedule too.</p>
           <Add onClick={() => addTo('excursions', { name: '', port: '', listPrice: 0, discount: 0, duration: '', day: null, time: '', booked: false })}>Add an activity</Add>
         </>
       ),
@@ -296,15 +323,23 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, googl
             <div key={d.key} className="itin-day" data-testid="itin-day">
               <h3>{longDay(d.key)}</h3>
               <Rows of="times">
-                {d.items.map((x) => (
+                {d.items.map((x) => x.activity ? (
+                  <div key={x.id} className="itin-line is-time" data-testid="itin-item-activity">
+                    <button type="button" className="itin-from-act" onClick={openActivities} aria-label={`${[x.time, x.text].filter(Boolean).join(' ')}: change it under Activities`}>
+                      {x.time && <b>{x.time}</b>}
+                      <span>{x.text}</span>
+                      <small>Activity{x.booked ? ', booked' : ''} ›</small>
+                    </button>
+                  </div>
+                ) : (
                   <div key={x.id} className="itin-line is-time" data-testid="itin-item">
-                    <input type="text" aria-label="Time" value={x.time} placeholder="9:00 AM" onChange={(e) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, time: e.target.value } : y)))} />
-                    <Grow label="What" value={x.text} placeholder="What's happening" onChange={(v) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, text: v } : y)))} />
-                    <Remove label={`Remove ${x.text || 'item'}`} onClick={() => setDay(d.key, d.items.filter((y) => y.id !== x.id))} />
+                    <input type="text" aria-label="Time" value={x.time} placeholder="9:00 AM" onChange={(e) => setDay(d.key, d.own.map((y) => (y.id === x.id ? { ...y, time: e.target.value } : y)))} />
+                    <Grow label="What" value={x.text} placeholder="What's happening" onChange={(v) => setDay(d.key, d.own.map((y) => (y.id === x.id ? { ...y, text: v } : y)))} />
+                    <Remove label={`Remove ${x.text || 'item'}`} onClick={() => setDay(d.key, d.own.filter((y) => y.id !== x.id))} />
                   </div>
                 ))}
               </Rows>
-              <Add onClick={() => (setAdded((n) => n + 1), setDay(d.key, [...d.items, { id: makeId(), time: '', text: '' }]))}>Add a time</Add>
+              <Add onClick={() => (setAdded((n) => n + 1), setDay(d.key, [...d.own, { id: makeId(), time: '', text: '' }]))}>Add a time</Add>
             </div>
           ))}
         </>
@@ -358,7 +393,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, googl
             <h1>{trip.name}</h1>
           </div>
         </header>
-        <PhonePlan trip={trip} it={it} days={days} m={m} sections={sections} />
+        <PhonePlan trip={trip} it={it} days={days} m={m} sections={sections} open={sheet} setOpen={setSheet} />
         <button type="button" className="button button-primary phone-wide-button" onClick={printPdf} data-testid="itin-pdf">
           Save as PDF
         </button>
@@ -646,7 +681,7 @@ export function ItineraryPage({ trip, it, print = false, book = false }) {
                   {d.items
                     .filter((x) => x.text)
                     .map((x) => (
-                      <li key={x.id}>
+                      <li key={x.id} className={b(x.activity && x.booked)}>
                         {x.time ? `${x.time} – ` : ''}
                         {x.text}
                       </li>
@@ -820,8 +855,7 @@ function savedWhen(iso, now) {
 }
 
 /** Step 99: the trip plan on a phone. Each section is a row showing what's in it; tap to fill it in a bottom panel. */
-function PhonePlan({ trip, it, days, m, sections }) {
-  const [open, setOpen] = useState(null)
+function PhonePlan({ trip, it, days, m, sections, open, setOpen }) {
   const n = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
   const booked = trip.excursions.filter((x) => x.booked).length
   const filled = (list) => list.filter((x) => x && String(x).trim()).join(' · ')

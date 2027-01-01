@@ -12,6 +12,7 @@ import { Modal } from './Modal'
 import { GroupTitle, PhoneCard, PhoneRow, Rows } from './MoneyPhone'
 import { PhoneHabits, PhoneRoutines } from './TodayHabits'
 import { Countdown } from './ImportantDates'
+import { InProjects } from './NoDateCard'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const shortDay = (key) => fromDateKey(key).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -112,7 +113,7 @@ export function PhoneToday({ groups, rows, reminders, time, today, toolbar, habi
 
 const UP_SHOWN = 3
 
-export function PhoneUpcoming({ groups, urgent, noDate, waiting, today, itemProps }) {
+export function PhoneUpcoming({ groups, urgent, noDate, inProjects = 0, onOpenProjects, waiting, today, itemProps }) {
   const [open, setOpen] = useState({}) // group id → showing all
   const [sheet, setSheet] = useState(null) // 'later' | 'nodate' | 'waiting'
   const first = urgent[0]
@@ -195,6 +196,7 @@ export function PhoneUpcoming({ groups, urgent, noDate, waiting, today, itemProp
         <Modal title="No due date" onClose={() => setSheet(null)}>
           <TaskRows tasks={noDate} label="No due date" today={today} itemProps={itemProps} />
           <p className="phone-note">Open a task to give it a date.</p>
+          <InProjects count={inProjects} onOpen={onOpenProjects} />
         </Modal>
       )}
       {sheet === 'waiting' && (

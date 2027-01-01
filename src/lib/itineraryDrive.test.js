@@ -28,6 +28,11 @@ describe('itineraries in Google Drive (Step 87)', () => {
     expect(m.body).toBe('--b\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"name":"x"}\r\n--b\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<p>hi</p>\r\n--b--\r\n')
   })
 
+  it('has the activities in the daily schedule, the booked ones in bold (Step 292)', () => {
+    const t = normalizeTrip({ ...trip, excursions: [{ name: 'Boat tour', day: '2027-03-12', time: '2:00 PM', booked: true }, { name: 'Park', day: '2027-03-12' }] })
+    expect(itineraryHtml(t, it1)).toContain('<ul><li>9:00 AM – Museum</li><li><b>2:00 PM – Boat tour</b></li><li>Park</li></ul>')
+  })
+
   it('keeps where it was saved, and knows when there are newer changes', () => {
     const a = normalizeItinerary({ drive: { fileId: 'doc-12345', link: 'https://evil.example/x', savedAt: '2026-12-12T10:00:00.000Z' }, updatedAt: '2026-12-12T11:00:00.000Z' })
     expect(a.drive).toEqual({ fileId: 'doc-12345', folderId: null, link: 'https://docs.google.com/document/d/doc-12345/edit', savedAt: '2026-12-12T10:00:00.000Z' })

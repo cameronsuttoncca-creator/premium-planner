@@ -68,7 +68,7 @@ export function itineraryHtml(trip, it) {
     'Daily schedule',
     scheduleDays(it, trip)
       .filter((d) => d.items.some((x) => x.text))
-      .map((d) => `<h3><b><i>${esc(longDay(d.key))}</i></b></h3>${ul(d.items.filter((x) => x.text).map((x) => li(`${x.time ? `${esc(x.time)} – ` : ''}${esc(x.text)}`)))}`)
+      .map((d) => `<h3><b><i>${esc(longDay(d.key))}</i></b></h3>${ul(d.items.filter((x) => x.text).map((x) => li(`${x.time ? `${esc(x.time)} – ` : ''}${esc(x.text)}`, Boolean(x.activity && x.booked))))}`)
       .join(''),
   )
   section('Notes', ul(linesOf(trip.notes).map((l) => li(esc(l)))))

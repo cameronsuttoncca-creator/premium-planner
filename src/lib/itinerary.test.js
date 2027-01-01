@@ -29,6 +29,32 @@ describe('itineraries (Step 86)', () => {
     expect(scheduleDays(it1, { ...trip, startDate: null, endDate: null }).map((d) => d.key)).toEqual(['2027-03-13', '2027-03-20'])
   })
 
+  it('puts the activities with a day on the schedule, in their place (Step 292)', () => {
+    const t = normalizeTrip({
+      ...trip,
+      excursions: [
+        { id: 'a', name: 'Beach walk', day: '2027-03-13' },
+        { id: 'b', name: 'Kayak tour', day: '2027-03-13', time: '1:00 PM', booked: true },
+        { id: 'c', name: 'Museum', day: '2027-03-13', time: '10:00 AM' },
+        { id: 'd', name: 'Some day' },
+        { id: 'e', name: 'After the trip', day: '2027-03-20' },
+        { id: 'f', name: 'Zoo', day: '2027-03-14', time: '9:00 AM' },
+        { id: 'g', name: 'Zoo', day: '2027-03-14', time: '3:00 PM' },
+      ],
+    })
+    const it1 = normalizeItinerary({
+      days: { '2027-03-13': [{ time: '8:00 AM', text: 'Breakfast' }, { time: '10:00 AM', text: 'City museum with Dana' }, { time: '6:00 PM', text: 'Dinner' }], '2027-03-14': [{ time: '9:00 AM', text: 'zoo' }] },
+    })
+    const days = scheduleDays(it1, t)
+    expect(days.map((d) => d.key)).toEqual(['2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15', '2027-03-20'])
+    expect(days[1].items.map((x) => x.text)).toEqual(['Breakfast', 'City museum with Dana', 'Kayak tour', 'Dinner', 'Beach walk'])
+    expect(days[1].items[2]).toEqual({ id: 'b', time: '1:00 PM', text: 'Kayak tour', booked: true, activity: true })
+    expect(days[1].own).toHaveLength(3)
+    expect(days[2].items.map((x) => x.time)).toEqual(['9:00 AM', '3:00 PM'])
+    expect(days[4].items.map((x) => x.text)).toEqual(['After the trip'])
+    expect(filledSections(normalizeItinerary({}), t)).toContain('Daily schedule')
+  })
+
   it('formats dates and lines like the Google Docs, and leaves empty sections out', () => {
     expect(travelDates(trip)).toBe('March 12, 2027 – March 15, 2027')
     expect(linesOf('- Uber to airport\n\n• Walk\n  ')).toEqual(['Uber to airport', 'Walk'])

@@ -3,7 +3,7 @@
 //
 // Saved as data.travel = { trips: [trip], bucket: [item], places: { states: [name], countries: [country] } }
 // trip:    { id, name, destination, startDate, endDate, status, companions, transport, stay, budget,
-//            costs: [{ id, category, amount, notes, booked }],
+//            costs: [{ id, category, amount, notes, kind: 'booking' | 'budget', booked }],  (a budget is never booked, Step 292)
 //            excursions: [{ id, port, name, listPrice, discount, duration, day, time, booked }],
 //            finalCost, nextStep, notes, itinerary, voyage (day by day, see voyage.js), createdAt, updatedAt }
 // Step 88: the trip plan (the itinerary page) edits all of these except name, status and final
@@ -72,14 +72,24 @@ export const SOVEREIGN_COUNTRIES = 195
 // edits as you type isn't trimmed (trimming would swallow the space between two words).
 const raw_ = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '')
 
+const BOOKED_WORDS = /\b(?:flights?|air(?:fare|line|bnb)?|planes?|hotels?|motels?|hostels?|resorts?|lodg(?:e|ing)|cabins?|cruises?|rentals?|rent|cars?|trains?|bus|ferry|tickets?|tours?|excursions?|reserv\w*|book\w*|deposit|campsites?|shuttle|transfers?|insurance|pass(?:es)?)\b/i
+const BUDGET_WORDS = /\b(?:budget\w*|allowance|estimated?|spending|cash|money|food|meals?|groceries|snacks?|drinks?|dining|restaurants?|breakfasts?|lunch(?:es)?|dinners?|coffee|gas|fuel|tolls?|tips?|gratuit\w*|souvenirs?|gifts?|shopping|casino|entertainment|fun|misc\w*|extras?|other|emergency|laundry|taxis?|uber|lyft)\b/i
+/**
+ * What a cost is when nobody has said (Step 292): a booking, unless it was never booked and its name is for something
+ * nobody books, like food, gas or souvenirs. You can move it to the other list.
+ */
+export const costKind = (c) => (c?.kind === 'booking' || c?.kind === 'budget' ? c.kind : c?.booked !== true && BUDGET_WORDS.test(c?.category ?? '') && !BOOKED_WORDS.test(c.category) ? 'budget' : 'booking')
+
 function cleanCost(raw) {
   if (!raw || typeof raw !== 'object') return null
+  const kind = costKind(raw)
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : makeId(),
     category: raw_(raw.category),
     amount: normalizeAmount(raw.amount) ?? 0,
     notes: raw_(raw.notes, 500),
-    booked: raw.booked === true,
+    kind,
+    booked: kind === 'booking' && raw.booked === true,
   }
 }
 
@@ -115,8 +125,8 @@ function fromOldItinerary(raw) {
     const name = text(p?.name)
     if (!name) continue
     const match = costs.find((c) => same(c.category, name))
-    if (match) match.booked = match.booked || p.booked === true
-    else costs.push(cleanCost({ id: p.id, category: name, amount: p.amount, booked: p.booked }))
+    if (match && p.booked === true) Object.assign(match, { kind: 'booking', booked: true })
+    else if (!match) costs.push(cleanCost({ id: p.id, category: name, amount: p.amount, booked: p.booked }))
   }
   for (const a of Array.isArray(it.activities) ? it.activities : []) {
     const name = text(a?.text)

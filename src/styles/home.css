@@ -331,7 +331,7 @@ button.hr-row-label {
 }
 
 .hr-day-item.is-bill {
-  border-left-color: var(--accent);
+  border-left-color: var(--cal-bill);
 }
 
 .hr-day-item.is-payday {

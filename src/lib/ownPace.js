@@ -46,10 +46,16 @@ export function keepOwnPace(data, today) {
   }
 }
 
-/** The tasks for the lists of things without a date: sessions waiting for you to pick a day aren't on them. */
+/**
+ * The tasks for the lists of things without a date. What waits in a project without a day stays on the project's page
+ * (Step 292; before that, only an own-pace project's sessions did). One you've begun, or that waits on someone else, is
+ * in use, so it's still on them, unless the project goes at your own pace.
+ */
 export function withoutWaiting(tasks, projects) {
-  const ids = ownPaceIds(projects)
-  return ids.size ? tasks.filter((t) => t.dueDate || !isOpen(t) || !ids.has(t.projectId)) : tasks
+  const easy = ownPaceIds(projects)
+  const ids = new Set(projects.map((p) => p.id))
+  const parked = (t) => !t.dueDate && isOpen(t) && ids.has(t.projectId) && (easy.has(t.projectId) || (t.status !== 'waiting' && !isBegun(t)))
+  return tasks.some(parked) ? tasks.filter((t) => !parked(t)) : tasks
 }
 
 /** What there is to do next, for the figures: how long it takes and what's left of it. */

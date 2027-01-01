@@ -9708,12 +9708,12 @@ circle.bd-big {
 }
 
 .fincal-view {
-  --fc-bill: #f3e6cf;
-  --fc-bill-t: #7a5a24;
+  --fc-bill: #f8dcd9;
+  --fc-bill-t: #8f2322;
   --fc-pay: #dcefe2;
   --fc-pay-t: #245c3a;
-  --fc-date: #f6dde0;
-  --fc-date-t: #8a2f3c;
+  --fc-date: #f3e6cf;
+  --fc-date-t: #7a5a24;
   --fc-line: var(--border);
   --d-serif: var(--font-serif, var(--font));
   --d-dark: var(--band);
@@ -9721,12 +9721,12 @@ circle.bd-big {
 }
 
 :root:not([data-look='wealth']) .fincal-view {
-  --fc-bill: rgba(214, 170, 92, 0.2);
-  --fc-bill-t: #e6c48a;
+  --fc-bill: rgba(240, 113, 108, 0.2);
+  --fc-bill-t: #ffaba6;
   --fc-pay: rgba(92, 184, 128, 0.2);
   --fc-pay-t: #9adbb3;
-  --fc-date: rgba(220, 110, 130, 0.2);
-  --fc-date-t: #f0a8b6;
+  --fc-date: rgba(214, 170, 92, 0.2);
+  --fc-date-t: #e6c48a;
 }
 
 .fincal-view.is-desk {
@@ -9832,9 +9832,9 @@ circle.bd-big {
   background: var(--text-muted);
 }
 
-.fc-dot.is-bill { background: #b08a4e; }
+.fc-dot.is-bill { background: var(--cal-bill); }
 .fc-dot.is-pay { background: #2f6b47; }
-.fc-dot.is-date { background: #a33a4c; }
+.fc-dot.is-date { background: var(--cal-date); }
 .fc-dot.is-spend { background: var(--text-muted); }
 
 .fc-connect {
@@ -20180,6 +20180,9 @@ span.of-card-title {
 .itin-line.is-cost .itin-grow[aria-label='Notes'] {
   flex: 0.8 1 0;
 }
+.itin-line.is-cost input[aria-label='Amount'] {
+  flex-basis: 92px;
+}
 .itin-act {
   display: grid;
   grid-template-columns: minmax(140px, 1.3fr) repeat(3, minmax(0, 1fr));
@@ -20277,23 +20280,92 @@ span.of-card-title {
   align-items: flex-start;
 }
 .itin-line > .itin-booked,
+.itin-line > .itin-move,
 .itin-line > .itin-remove {
   align-self: center;
 }
+/* Step 292: a trip's costs in two lists, what needs booking and what is only a budget */
+.itin-costs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.itin-costs h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: max(14px, var(--min-text));
+}
+.itin-costs h3 small {
+  color: var(--text-muted);
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 400;
+}
+.itin-move {
+  flex: none;
+}
+.itin-move.is-up svg {
+  transform: rotate(180deg);
+}
+/* … and the activities that have a day, among the times of that day */
+.itin-from-act {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.itin-from-act:hover {
+  border-color: var(--gold);
+}
+.itin-from-act > span {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.itin-from-act > b {
+  flex: 0 0 84px;
+  font-weight: 500;
+}
+.itin-from-act > small {
+  color: var(--text-muted);
+  font-size: max(12px, var(--min-text));
+}
 @media (max-width: 760px) {
-  .itin-line.is-cost {
+  /* A cost: what it is and how much, then its notes, then the tick and the two buttons (Step 292). */
+  .itin-line.is-cost,
+  .itin-sheet .itin-line.is-cost {
     display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 40px 40px 40px;
     gap: 8px;
   }
-  .itin-line.is-cost > .itin-grow[aria-label='What'] {
+  .itin-line.is-cost > input {
+    grid-column: 2 / -1;
+    width: 100%;
+  }
+  .itin-line.is-cost > .itin-grow[aria-label='Notes'] {
+    grid-column: 1 / 3;
+  }
+  .itin-line.is-cost:has(.itin-booked) > .itin-grow[aria-label='Notes'] {
     grid-column: 1 / -1;
   }
   .itin-line.is-cost > .itin-booked {
+    grid-column: 1 / 3;
     justify-self: start;
-  }
-  .itin-line.is-cost > .itin-remove {
-    justify-self: end;
   }
   .itin-line.is-time > .itin-grow {
     flex: 1 1 60%;
@@ -22652,11 +22724,14 @@ summary:active {
   }
 
   .itin-sheet .itin-flight,
-  .itin-sheet .itin-act,
-  .itin-sheet .itin-line.is-cost {
+  .itin-sheet .itin-act {
     display: grid;
     grid-template-columns: 1fr;
     gap: 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .itin-sheet .itin-line.is-cost {
     padding: 12px 0;
     border-bottom: 1px solid var(--border);
   }
@@ -26227,6 +26302,8 @@ button.rp-check-foot {
 .nodate-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nodate-sub { font-size: max(0.8rem, var(--min-text)); color: var(--text-muted); }
 .nodate-add { flex: none; }
+.nodate-projects { margin: 12px 0 0; font-size: max(13px, var(--min-text)); color: var(--text-muted); }
+.nodate-projects .text-button { font-size: inherit; }
 .nodate-pick { flex: none; width: 150px; }
 .nodate-all-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
 .nodate-all-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
