@@ -9,7 +9,7 @@ import { BookIcon, CalendarIcon, CardIcon, ChecklistIcon, FlagIcon, GaugeIcon, H
 const tabs = (...pairs) => pairs.map(([id, label]) => ({ id, label }))
 
 export const NAV = [
-  // Step 234: the Calendar holds plans and money alike, so it sits on its own under Home, in no section.
+  // The Calendar sits on its own under Home, in no section (Step 234). The one for money is a page under Wealth (Step 296).
   {
     id: 'calendar',
     title: 'Calendar',
@@ -24,6 +24,7 @@ export const NAV = [
       { id: 'budget', label: 'Budget', Icon: WalletIcon, WingsIcon },
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['paychecks', 'Paychecks']) },
+      { id: 'fincal', label: 'Finance calendar', Icon: CalendarIcon },
       { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']) },
       { id: 'whichcard', label: 'Cards', Icon: CardIcon, tabs: tabs(['whichcard', 'Card guide'], ['cardplan', 'Card plan']) },
       { id: 'report', label: 'Reports', Icon: NoteIcon, tabs: tabs(['report', 'Reports'], ['vault', 'Money Vault'], ['close', 'Month close']) },

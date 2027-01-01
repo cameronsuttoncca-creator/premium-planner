@@ -134,7 +134,7 @@ export function PhoneUpcoming({ groups, urgent, noDate, inProjects = 0, onOpenPr
         <button
           type="button"
           className="phone-summary phone-summary-button"
-          onClick={() => itemProps.onEdit(first)}
+          onClick={() => itemProps.onOpen(first)}
           data-testid="urgent-card"
           aria-label={`Soonest ${getPriority(first.priority).label.toLowerCase()} priority: ${first.title}, in ${plural(daysLeft(first, today), 'day')}`}
         >
@@ -211,7 +211,7 @@ export function PhoneUpcoming({ groups, urgent, noDate, inProjects = 0, onOpenPr
                   subTone={t.dueDate && t.dueDate < today ? 'danger' : null}
                   onClick={() => {
                     setSheet(null)
-                    itemProps.onEdit(t)
+                    itemProps.onOpen(t)
                   }}
                   testId="waiting-item"
                 />

@@ -39,7 +39,7 @@ export function WrittenAgenda({ next, kinds, agenda, empty, foot, today, onOpenD
                 next!
               </span>
               <p data-testid="urgent-card">
-                <button type="button" onClick={() => itemProps.onEdit(next.task)}>
+                <button type="button" onClick={() => itemProps.onOpen(next.task)}>
                   <mark>{next.task.title}</mark>
                 </button>
                 <small>

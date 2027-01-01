@@ -8,6 +8,7 @@ const VIEWS = {
   transactions: ['transactions', 'wealth', false],
   bills: ['bills', 'wealth', true],
   paychecks: ['bills', 'wealth', true],
+  fincal: ['fincal', 'wealth', false],
   networth: ['networth', 'wealth', true],
   savings: ['networth', 'wealth', true],
   debt: ['networth', 'wealth', true],
@@ -40,7 +41,7 @@ describe('the sidebar (Step 196, Meridian)', () => {
     expect(NAV.filter((g) => g.alone).map((g) => g.id)).toEqual(['calendar'])
     expect(NAV.map((g) => g.items.map((i) => i.label))).toEqual([
       ['Calendar'],
-      ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'],
+      ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Finance calendar', 'Net worth', 'Cards', 'Reports'],
       ['Today', 'Projects', 'Habits', 'Notes'],
       ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'],
     ])

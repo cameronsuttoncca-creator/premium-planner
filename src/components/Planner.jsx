@@ -413,7 +413,7 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, on
 }
 
 /** The Calendar's Schedule side. The view, the day it is on and the project filter are held by CalendarView. */
-export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills = [], paychecks = null, travel = null, onOpenItem: openPage, calendar = null, calendarActions, startAdding = false, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, onAdd, onMove, onReschedule, toolbar, habits, recipes, onLogHabit, onOpenPage, ...itemProps }) {
+export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills = [], paychecks = null, travel = null, onOpenItem: openPage, calendar = null, calendarActions, startAdding = false, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, onAdd, onMove, onReschedule, toolbar, habits, recipes, onLogHabit, onOpenPage, ...itemProps }) {
   const today = todayKey(now)
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
@@ -437,7 +437,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
   const [chosen, toggleKind] = usePlanHidden()
   const hidden = narrow ? NONE_HIDDEN : chosen
   const categories = useCategories()
-  // Whatever is about money is on the Finances side (Step 234), unless you filter by a money category: then you asked for it.
+  // Whatever is about money is on the Finance calendar (Step 296), unless you filter by a money category: then you asked for it.
   const asked = categoryFilter !== 'all' && isMoneyTask({ title: '', category: categoryFilter }, categories.get(categoryFilter)?.label)
   const shownTasks = asked ? tasks : tasks.filter((t) => !isMoneyTask(t, categories.get(t.category)?.label))
   const taskDays = getPlannerDays(shownTasks, from, to, today, shownFilter)
@@ -784,7 +784,6 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
           <div className="jb-binder">
             <BinderRings />
             <MonthHead month={month} onStep={step} back={thisButton} sub={facts}>
-              {switcher}
               {showKinds}
             </MonthHead>
             {monthPages()}
@@ -843,7 +842,6 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
     <div className={`view is-wide ${narrow ? '' : 'pn-desk'}`}>
       {narrow ? (
         <>
-          {switcher}
           <header className="view-header keeps-title pn-phone-head">
             <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
               <ArrowIcon dir="left" size={18} />
@@ -937,7 +935,6 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
       )}
       {!narrow && (
         <div className="plx-calbar">
-          {switcher}
           {showKinds}
           {events.button}
           <span className="planner-hint">{SUBTITLES[mode]}</span>

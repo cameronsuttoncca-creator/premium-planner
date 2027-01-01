@@ -164,6 +164,14 @@
   background: var(--gold, var(--accent));
   color: var(--bg);
 }
+/* Step 296: a task at a glance. */
+.tov { display: grid; gap: 18px; }
+.tov h3 { margin: 0 0 6px; }
+.tov-facts { display: grid; margin: 0; }
+.tov-facts > div { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.tov-facts dt { color: var(--text-muted); }
+.tov-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tov-facts .dot { display: inline-block; margin-right: 4px; }
 .op-pick {
   display: flex;
   flex-wrap: wrap;

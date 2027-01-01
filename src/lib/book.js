@@ -15,6 +15,7 @@ export const CHAPTERS = [
       { place: 'upcoming', n: 107, label: 'Agenda' },
       { place: 'dates', n: 108, label: 'Dates' },
       { place: 'completed', n: 109, label: 'Done' },
+      { place: 'fincal', n: 111, label: 'Finance calendar' },
     ],
   },
   {
