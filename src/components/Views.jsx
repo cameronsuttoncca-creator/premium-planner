@@ -201,7 +201,7 @@ export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, trash, onD
   const nextUp = urgent[0]
   const sideCards = (
     <>
-      <NoDateCard tasks={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} trash={trash} onDeleteTasks={onDeleteTasks} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
+      <NoDateCard tasks={noDate} inProjects={inProjects} onOpenProjects={onOpenProjects} trash={trash} onDeleteTasks={onDeleteTasks} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onOpen} onSetDate={onSetDate} />
       <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
         <h3 className="section-title tone-waiting">
           Waiting on others
@@ -213,7 +213,7 @@ export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, trash, onD
           <ul className="waiting-list">
             {waiting.map((t) => (
               <li key={t.id}>
-                <button type="button" onClick={() => itemProps.onEdit(t)} data-testid="waiting-item">
+                <button type="button" onClick={() => itemProps.onOpen(t)} data-testid="waiting-item">
                   <span className="waiting-title">{t.title}</span>
                   <span className={`waiting-when ${t.dueDate && t.dueDate < today ? 'is-overdue' : ''}`}>
                     {t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}
@@ -295,7 +295,7 @@ export function UpcomingView({ tasks, inProjects = 0, onOpenProjects, trash, onD
         <section className="upn" aria-label="Next up" data-testid="urgent-cards">
           <div className="upn-inner is-first" data-testid="urgent-card">
             <span className="upn-kicker">Next up · {getPriority(nextUp.priority).label}</span>
-            <button type="button" className="upn-title" onClick={() => itemProps.onEdit(nextUp)}>
+            <button type="button" className="upn-title" onClick={() => itemProps.onOpen(nextUp)}>
               {nextUp.title}
             </button>
             <span className="upn-when">

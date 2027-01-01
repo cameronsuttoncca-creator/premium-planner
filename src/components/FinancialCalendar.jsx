@@ -1,4 +1,4 @@
-// The Calendar's Finances side (Step 234; Money from Step 219; the Financial Calendar page of Steps 54 and 166 before that): one
+// The Finance calendar, a page of its own (Step 296; a side of the Calendar from Step 219, and a page before that): one
 // month of bills, paydays and what you spent each day, with the next 7 days beside it. Step 233: and your
 // tasks and events about money, which open where they are.
 
@@ -115,8 +115,8 @@ function DayList({ day, pay, today, plansOn }) {
   )
 }
 
-/** `month` ("YYYY-MM") is held by the Calendar, so both of its sides stay on the same month. */
-export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now, month, onMonth, mode, onMode, switcher, planner }) {
+/** `month` is "YYYY-MM". */
+export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now, month, onMonth, mode, onMode, planner }) {
   const today = todayKey(now)
   const thisMonth = today.slice(0, 7)
   const [openDay, setOpenDay] = useState(null) // computer: "+N more"
@@ -174,7 +174,6 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   if (narrow) {
     return (
       <div className="view is-wide fincal-view">
-        {switcher}
         <header className={`view-header keeps-title pn-phone-head ${agenda ? 'is-plain' : ''}`}>
           {!agenda && arrow(-1, 18)}
           <h1>{agenda ? 'Next 14 days' : label(month)}</h1>
@@ -370,9 +369,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
               )
             }
             sub={<span data-testid="fincal-headline">{counts}</span>}
-          >
-            {switcher}
-          </MonthHead>
+          />
           {monthPages()}
           <MonthTabs month={month} onMonth={onMonth} />
         </div>
@@ -384,7 +381,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
     <div className="view is-wide fincal-view is-desk fc-page">
       <header className="page-head nw-head pn-head">
         <div>
-          <p className="nw-eyebrow">Calendar · Finances</p>
+          <p className="nw-eyebrow">Wealth · Finance calendar</p>
           <h1 data-testid="fincal-headline">
             {monthName(month)}: {counts}
           </h1>
@@ -407,10 +404,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
           {addTask}
         </div>
       </header>
-      <div className="plx-calbar">
-        {switcher}
-        {events.button}
-      </div>
+      {events.button && <div className="plx-calbar">{events.button}</div>}
 
       {monthPages()}
 

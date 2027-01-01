@@ -8,10 +8,6 @@
   --cal-date: #d6aa5c;
 }
 
-.cal-switch button[aria-pressed='true'] {
-  background: var(--band);
-  color: #fff;
-}
 .plx-calbar {
   justify-content: flex-start;
 }
@@ -108,13 +104,6 @@
 }
 
 @media (max-width: 760px) {
-  .cal-switch {
-    display: flex;
-    margin: 0 0 12px;
-  }
-  .cal-switch button {
-    flex: 1;
-  }
   .gcal-button {
     display: block;
     min-height: var(--tap-box, 44px);

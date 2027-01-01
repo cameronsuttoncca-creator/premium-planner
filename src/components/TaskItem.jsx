@@ -22,6 +22,7 @@ export function TaskItem({
   onToggleSubtask,
   onSetStatus,
   onEdit,
+  onOpen = onEdit, // what tapping the task does, when that isn't the form (Step 296: the Agenda's overview)
   onDelete,
   group,
   aside,
@@ -71,7 +72,7 @@ export function TaskItem({
           </button>
         )}
 
-        <button type="button" className="task-body" onClick={() => onEdit(task)}>
+        <button type="button" className="task-body" onClick={() => onOpen(task)}>
           <span className="task-title">{task.title}</span>
           <span className="task-meta">
             <span className="chip" style={{ '--chip': category.color }}>

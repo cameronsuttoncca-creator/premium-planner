@@ -40,6 +40,7 @@ import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView, ProjectsView } from './components/Projects'
 import { SessionWindow } from './components/OwnPace'
+import { TaskOverview } from './components/TaskOverview'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
 import { YearReviewView } from './components/YearReview'
@@ -97,6 +98,7 @@ function lazyPage(load, name) {
 const BooksView = lazyPage(() => import('./components/Books'), 'BooksView')
 const RecipesView = lazyPage(() => import('./components/Recipes'), 'RecipesView')
 const CalendarView = lazyPage(() => import('./components/Calendar'), 'CalendarView')
+const FinanceCalendarView = lazyPage(() => import('./components/Calendar'), 'FinanceCalendarView')
 const HabitsView = lazyPage(() => import('./components/Habits'), 'HabitsView')
 const BillsView = lazyPage(() => import('./components/Bills'), 'BillsView')
 const PaychecksView = lazyPage(() => import('./components/Paychecks'), 'PaychecksView')
@@ -124,8 +126,7 @@ if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((l
 
 // Pages that no longer exist: an old link or Back entry pointing at one opens Home instead.
 const RETIRED_VIEWS = ['learning']
-// The money calendar is a side of the one Calendar (Step 234); an old link to it opens that.
-const movedView = (id) => (id === 'fincal' ? 'planner' : RETIRED_VIEWS.includes(id) ? 'home' : null)
+const movedView = (id) => (RETIRED_VIEWS.includes(id) ? 'home' : null)
 
 export default function App() {
   const planner = usePlannerData()
@@ -163,6 +164,7 @@ export default function App() {
   const [noteToOpen, setNoteToOpen] = useState(null) // a note to open on the Notes page (from the Planner or Search)
   const [form, setForm] = useState(null) // null | { task } | { defaultDueDate }
   const [toDelete, setToDelete] = useState(null)
+  const [overview, setOverview] = useState(null) // the id of the task shown as an overview (Step 296)
   const [session, setSession] = useState(null) // null | { id, choosing }: a session of an own-pace project (Step 290)
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
   const [projectToDelete, setProjectToDelete] = useState(null)
@@ -268,6 +270,9 @@ export default function App() {
   // Step 290: an open session of an own-pace project opens in its own window, wherever it's tapped.
   const sessionTask = session ? data.tasks.find((t) => t.id === session.id && isOpen(t) && projectsById[t.projectId]) : null
   const openTask = (task) => (isOpen(task) && projectsById[task.projectId]?.ownPace ? setSession({ id: task.id }) : setForm({ task }))
+  // Step 296: on the Agenda a task opens as an overview; its pencil still opens the form.
+  const seenTask = overview ? data.tasks.find((t) => t.id === overview && isOpen(t)) : null
+  const showTask = (task) => (projectsById[task.projectId]?.ownPace ? openTask(task) : setOverview(task.id))
   const noteSession = (text) => text.trim() && planner.addProjectNote(sessionTask.projectId, { day: today, title: sessionTask.title, text })
   // Working on a paused project goes on with it.
   const workOn = (change) => {
@@ -297,6 +302,7 @@ export default function App() {
     dates: datesShown,
     onOpenItem: (kind) => selectView({ bill: 'bills', payday: 'paychecks', date: 'dates', trip: 'travel' }[kind]),
   }
+  const calendarActions = { change: planner.updateCalendar, remove: planner.deleteEvent, copy: planner.copyGoogleCalendar, say: (text) => setToast({ text }) }
   const onAdd = (defaultDueDate, defaultTime, defaultCategory) => setForm({ defaultDueDate, defaultTime, defaultCategory })
   // The + New menu: which page should open with its add form showing ({ view, n }), so a page
   // already on screen opens its form again on a second pick.
@@ -720,7 +726,7 @@ export default function App() {
         {!wide && !phoneSearch && jarvisButton('float')}
         {(inBook || phoneSearch) && <WakeSign closed={inBook} />}
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && (['today', 'planner', 'budget', 'habits'].includes(shownView) || scrapAt(shownView, openPage)) ? 'is-book' : ''} ${inBook && scrapAt(shownView, openPage) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${['planner', 'fincal'].includes(shownView) ? 'is-onepage' : ''} ${inBook && (['today', 'planner', 'fincal', 'budget', 'habits'].includes(shownView) || scrapAt(shownView, openPage)) ? 'is-book' : ''} ${inBook && scrapAt(shownView, openPage) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={(inBook && shownView === 'fincal' ? 'calendar' : sectionOf(shownView)) ?? undefined /* in the book both calendars are a ring binder */} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${!inBook && pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -860,17 +866,15 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={datedTasks} inProjects={visibleTasks.length - datedTasks.length} onOpenProjects={() => selectView('projects')} trash={data.trash} onDeleteTasks={planner.deleteTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
+            <UpcomingView tasks={datedTasks} inProjects={visibleTasks.length - datedTasks.length} onOpenProjects={() => selectView('projects')} trash={data.trash} onDeleteTasks={planner.deleteTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} onOpen={showTask} />
           )}
           {shownView === 'planner' && (
-            // One calendar with two sides, Schedule and Finances (Steps 219, 234).
             <CalendarView
               key={addReq?.view === 'planner' ? addKey('planner') : (plannerDate ?? 'this-week')}
               startAdding={addReq?.view === 'planner'}
               calendar={data.calendar ?? null}
-              calendarActions={{ change: planner.updateCalendar, remove: planner.deleteEvent, copy: planner.copyGoogleCalendar, say: (text) => setToast({ text }) }}
+              calendarActions={calendarActions}
               initialDate={plannerDate}
-              money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks, tasks: data.tasks }}
               google={google}
               tasks={datedTasks}
               {...planExtras}
@@ -891,6 +895,19 @@ export default function App() {
               onLogHabit={planner.logHabit}
               onOpenPage={selectView}
               {...itemProps}
+            />
+          )}
+          {shownView === 'fincal' && (
+            <FinanceCalendarView
+              now={now}
+              money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks, tasks: data.tasks }}
+              google={google}
+              calendar={data.calendar ?? null}
+              calendarActions={calendarActions}
+              dates={datesShown}
+              onAdd={onAdd}
+              onToggle={itemProps.onToggle}
+              onEdit={itemProps.onEdit}
             />
           )}
           {shownView === 'habits' && (
@@ -1345,6 +1362,7 @@ export default function App() {
             setProjectForm(null)
             setProjectToDelete(null)
             setSession(null)
+            setOverview(null)
             if (sync.choice) sync.decideLater()
           }}
         >
@@ -1367,6 +1385,30 @@ export default function App() {
             onDelete={() => {
               setToDelete(form.task)
               setForm(null)
+            }}
+          />
+        )}
+
+        {seenTask && (
+          <TaskOverview
+            key={seenTask.id}
+            task={seenTask}
+            project={projectsById[seenTask.projectId]}
+            today={today}
+            onClose={() => setOverview(null)}
+            onToggleStep={(id) => planner.toggleSubtask(seenTask.id, id)}
+            onEdit={() => {
+              setOverview(null)
+              setForm({ task: seenTask })
+            }}
+            onDelete={() => {
+              setOverview(null)
+              setToDelete(seenTask)
+            }}
+            onDone={() => {
+              setOverview(null)
+              planner.toggleComplete(seenTask.id)
+              setToast({ text: `“${seenTask.title}” is done`, undo: () => planner.toggleComplete(seenTask.id) })
             }}
           />
         )}
