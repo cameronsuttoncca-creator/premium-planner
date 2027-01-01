@@ -263,7 +263,7 @@ export default function App() {
   const scrapAt = (view, page) => view === 'bucket' || (view === 'travel' && ((page === 'next' && nextTrip(data.travel.trips, today)) || tripPlanOpen))
   const openPage = inBook && bookPage?.view === shownView ? bookPage.id : ''
 
-  // What waits in a project without a day is on the project's page, not on the lists of things without a date (Steps 290, 292).
+  // What waits in a project without a day is on the project's page, not on the lists of things without a date (Steps 290, 293).
   const datedTasks = withoutWaiting(visibleTasks, data.projects)
   // Step 290: an open session of an own-pace project opens in its own window, wherever it's tapped.
   const sessionTask = session ? data.tasks.find((t) => t.id === session.id && isOpen(t) && projectsById[t.projectId]) : null
